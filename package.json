@@ -5,9 +5,15 @@
   "dependencies": {
     "@cap-js-community/odata-v2-adapter": "^1.16.3",
     "@cap-js/postgres": "^3.1.3",
-    "@sap/cds": "^10"
+    "@sap/cds": "^10",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3"
   },
   "devDependencies": {
+    "@cap-js/cds-test": "^1.0.2",
     "@cap-js/sqlite": "^3",
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
@@ -17,7 +23,7 @@
   "scripts": {
     "start": "cds-serve",
     "lint": "eslint .",
-    "test": "jest --passWithNoTests"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests"
   },
   "private": true,
   "jest": {
@@ -31,6 +37,10 @@
   },
   "cds": {
     "requires": {
+      "auth": {
+        "kind": "custom",
+        "impl": "srv/lib/auth.js"
+      },
       "db": {
         "kind": "sqlite",
         "credentials": {
