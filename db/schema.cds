@@ -5,90 +5,103 @@ using {
     managed,
 } from '@sap/cds/common';
 
+@assert.range
 type PlayerStatus : String(10) enum {
-    @title: 'Invited' INVITED;
-    @title: 'Active' ACTIVE;
-    @title: 'Inactive' INACTIVE;
+    @title: 'Convidado' INVITED;
+    @title: 'Ativo' ACTIVE;
+    @title: 'Inativo' INACTIVE;
 }
 
+@assert.range
 type PlayerTypes  : String(10) enum {
-    @title: 'Monthly' MONTHLY;
-    @title: 'Drop-in' DROP_IN;
-} // MONTHLY, DROP_IN
+    @title: 'Mensalista' MONTHLY;
+    @title: 'Avulso' DROP_IN;
+}
 
+@assert.range
 type Positions : String(10) enum {
-    @title: 'Goalkeeper' GOALKEEPER;
-    @title: 'Outfield' OUTFIELD;
+    @title: 'Goleiro' GOALKEEPER;
+    @title: 'Linha' OUTFIELD;
 }
 
+@assert.range
 type FieldRoles : String(10) enum {
-    @title: 'Defense' DEFENSE;
-    @title: 'Midfield' MIDFIELD;
-    @title: 'Attack' ATTACK;
-} // DEFENSE, MIDFIELD, ATTACK (posição preferida na linha, opcional)
+    @title: 'Defesa' DEFENSE;
+    @title: 'Meio' MIDFIELD;
+    @title: 'Ataque' ATTACK;
+} // posição preferida na linha (opcional)
 
+@assert.range
 type DrawModes : String(12) enum {
-    @title: 'Balanced' BALANCED;
-    @title: 'Random' RANDOM;
-    @title: 'First Come' FIRST_COME;
-    @title: 'Captains' CAPTAINS;
+    @title: 'Equilibrado' BALANCED;
+    @title: 'Aleatório' RANDOM;
+    @title: 'Ordem de chegada' FIRST_COME;
+    @title: 'Capitães' CAPTAINS;
 }
 
+@assert.range
 type GoalStatus : String(10) enum {
-    @title: 'Valid' VALID;
-    @title: 'Pending' PENDING;
-    @title: 'Disputed' DISPUTED;
-    @title: 'Rejected' REJECTED;
+    @title: 'Válido' VALID;
+    @title: 'Pendente' PENDING;
+    @title: 'Contestado' DISPUTED;
+    @title: 'Rejeitado' REJECTED;
 }
 
+@assert.range
 type EventCategories : String(10) enum {
-    @title: 'Match' MATCH;
+    @title: 'Jogo' MATCH;
     @title: 'Social' SOCIAL;
 }
 
+@assert.range
 type ChargeModes : String(12) enum {
-    @title: 'Game Fee' GAME_FEE;
-    @title: 'Split' SPLIT;
-    @title: 'Free' FREE;
-} // GAME_FEE, SPLIT, FREE
+    @title: 'Por pessoa' PER_PERSON;
+    @title: 'Rateio' SPLIT;
+    @title: 'Gratuito' FREE;
+}
 
+@assert.range
 type EventStatus : String(10) enum {
-    @title: 'Draft' DRAFT;
-    @title: 'Open' OPEN;
-    @title: 'Closed' CLOSED;
-    @title: 'Completed' COMPLETED;
-    @title: 'Cancelled' CANCELLED;
+    @title: 'Rascunho' DRAFT;
+    @title: 'Aberto' OPEN;
+    @title: 'Fechado' CLOSED;
+    @title: 'Realizado' COMPLETED;
+    @title: 'Cancelado' CANCELLED;
 }
 
+@assert.range
 type AttendanceStatus : String(10) enum {
-    @title: 'Pending' PENDING;
-    @title: 'Confirmed' CONFIRMED;
-    @title: 'Declined' DECLINED;
-    @title: 'Waitlist' WAITLIST;
+    @title: 'Pendente' PENDING;
+    @title: 'Confirmado' CONFIRMED;
+    @title: 'Recusado' DECLINED;
+    @title: 'Lista de espera' WAITLIST;
 }
 
+@assert.range
 type ChargeTypes : String(12) enum {
-    @title: 'Monthly Fee' MONTHLY_FEE;
-    @title: 'Per Game' PER_GAME;
-    @title: 'Event' EVENT;
-    @title: 'Other' OTHER;
+    @title: 'Mensalidade' MONTHLY_FEE;
+    @title: 'Diária' PER_GAME;
+    @title: 'Evento' EVENT;
+    @title: 'Outro' OTHER;
 }
 
+@assert.range
 type ChargeStatus : String(10) enum {
-    @title: 'Pending' PENDING;
-    @title: 'Reported' REPORTED;
-    @title: 'Approved' APPROVED;
-    @title: 'Rejected' REJECTED;
-    @title: 'Cancelled' CANCELLED;
+    @title: 'Pendente' PENDING;
+    @title: 'Em análise' REPORTED;
+    @title: 'Aprovado' APPROVED;
+    @title: 'Rejeitado' REJECTED;
+    @title: 'Cancelado' CANCELLED;
 }
 
+@assert.range
 type PixKeyTypes : String(10) enum {
     @title: 'CPF' CPF;
     @title: 'CNPJ' CNPJ;
-    @title: 'EMAIL' EMAIL;
-    @title: 'PHONE' PHONE;
-    @title: 'RANDOM' RANDOM;
-} // CPF, CNPJ, EMAIL, PHONE, RANDOM
+    @title: 'E-mail' EMAIL;
+    @title: 'Telefone' PHONE;
+    @title: 'Aleatória' RANDOM;
+}
 
 entity Players : cuid, managed {
     fullName             : String(120) not null;
@@ -133,7 +146,9 @@ entity PasswordResets : cuid {
     tokenHash : String(100);
     expiresAt : Timestamp;
     usedAt    : Timestamp;
-} // ---------- Configuração ----------
+}
+
+// ---------- Configuração ----------
 
 entity PixKeys : cuid, managed {
     description  : String(60);
@@ -272,7 +287,7 @@ entity Settings : managed {
         // Infra (somente leitura na tela)
         dbCreatedAt                 : Date;
 }
-// Os padrões ficam em db/data/futebol-Settings.csv (seção 7.0), não no código.
+// Padrões da seção 7.0: vão como `default` em cada campo; o seed só cria a linha ID = 1 (seção 4.0).
 
 entity NotificationRules : cuid { // matriz tipo de aviso x canal
     notificationType : String(30); // NEW_EVENT, CONFIRMATION_REMINDER, CHARGE, PAYMENT_APPROVED, VOTING_OPEN, PROMOTED_FROM_WAITLIST...
