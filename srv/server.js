@@ -1,5 +1,6 @@
 // Middlewares do Express antes dos serviços CAP (issue #5; seção 3.2 da especificação):
 // helmet, rate limit no AuthService, GET /auth/me, os apps UI5 (#8) e o admin de desenvolvimento.
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import cds from '@sap/cds';
 import express from 'express';
@@ -8,7 +9,7 @@ import rateLimit from 'express-rate-limit';
 import auth from './lib/auth.js';
 import { hashPassword } from './lib/password.js';
 
-const { SELECT, INSERT } = cds.ql;
+const { SELECT, INSERT, UPDATE } = cds.ql;
 const LOG = cds.log('server');
 
 // Valores padrão do rate limit, por IP. Só contam as tentativas que falharam
@@ -63,6 +64,22 @@ function authRateLimit() {
   });
 }
 
+/**
+ * GET /health (issue #10): healthCheckPath do Render e alvo do keep-alive
+ * (ping a cada 14 min, seção 3.6). Testa o banco: se ele cair ou expirar
+ * (Postgres free, 30 dias), o Render vê o serviço como não saudável.
+ */
+async function health(_req, res) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    await cds.db.run(SELECT.one.from('futebol.Settings').columns('ID'));
+    res.json({ status: 'ok' });
+  } catch (err) {
+    LOG.error('health: banco indisponível:', err.message);
+    res.status(503).json({ status: 'error', db: 'unavailable' });
+  }
+}
+
 /** GET /auth/me: quem está logado, para o guard de rotas dos apps (#8). */
 async function me(req, res) {
   res.set('Cache-Control', 'no-store');
@@ -91,6 +108,7 @@ cds.prependListener('bootstrap', (app) => {
   app.use('/odata/v2', dropWildcardLanguage);
   app.use('/odata/v2/auth', rejectSecretsInUrl);
   app.get('/auth/me', auth, (req, res, next) => me(req, res).catch(next));
+  app.get('/health', health);
   serveApps(app);
 });
 
@@ -119,7 +137,14 @@ function rejectSecretsInUrl(req, res, next) {
 // Apps UI5 (issue #8; seção 3.1): /player e /admin, mais o código comum em /common.
 // O CAP já serviria a pasta app/ inteira, mas em /player/webapp/; aqui os
 // endereços ficam curtos e iguais aos dos links dos e-mails (/player/#/convite/...).
-const APPS = { '/player': 'app/player/webapp', '/admin': 'app/admin/webapp', '/common': 'app/common' };
+// Em produção, se o ui5 build rodou (npm run build:ui no Render), serve o dist/:
+// código minificado e Component-preload.js (menos requests no celular). Em dev,
+// sempre o webapp/, para nunca servir um dist/ esquecido e desatualizado.
+const appDir = (app) => {
+  const dist = `app/${app}/dist`;
+  return cds.env.production && existsSync(join(cds.root, dist)) ? dist : `app/${app}/webapp`;
+};
+const APPS = { '/player': appDir('player'), '/admin': appDir('admin'), '/common': 'app/common' };
 
 function staticHeaders(res, path) {
   // HTML sempre revalidado: depois de um deploy, ninguém fica preso na versão antiga.
@@ -135,6 +160,21 @@ function serveApps(app) {
   // Em produção a raiz abre o app do jogador. Em dev fica a página do CAP, que lista os serviços.
   if (cds.env.production) app.get('/', (_req, res) => res.redirect('/player/'));
 }
+
+// Data de criação do banco (issue #10; seção 9.5): o Postgres free do Render
+// expira 30 dias depois, e o aviso de renovação (#37) conta a partir daqui.
+// Gravada no primeiro start em produção, que é logo depois de o banco ser criado.
+cds.on('served', async () => {
+  if (!cds.env.production) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const settings = await cds.db.run(SELECT.one.from('futebol.Settings', 1).columns('ID', 'dbCreatedAt'));
+  if (!settings) {
+    await cds.db.run(INSERT.into('futebol.Settings').entries({ ID: 1, dbCreatedAt: today }));
+  } else if (!settings.dbCreatedAt) {
+    await cds.db.run(UPDATE('futebol.Settings', 1).with({ dbCreatedAt: today }));
+  } else return;
+  LOG.info('data de criação do banco registrada:', today);
+});
 
 // Admin de desenvolvimento com senha conhecida (issue #5). Só local: precisa de
 // DEV_ADMIN_EMAIL e DEV_ADMIN_PASSWORD no .env, e nunca roda em produção nem nos testes.

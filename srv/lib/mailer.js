@@ -77,7 +77,13 @@ async function failIfNotOk(res, what) {
 function sendConsole(message) {
   outbox.push(message);
   if (outbox.length > OUTBOX_MAX) outbox.shift();
-  LOG.info(`[e-mail não enviado: MAIL_PROVIDER=console] Para: ${message.to} | ${message.subject}\n${message.html}`);
+  // Em produção o corpo NÃO vai para o log: ele tem links com token (redefinir
+  // senha, convite), e o log do Render fica guardado no painel.
+  if (process.env.NODE_ENV === 'production') {
+    LOG.warn(`E-mail NÃO enviado (MAIL_PROVIDER=console em produção) para ${message.to}: ${message.subject}`);
+  } else {
+    LOG.info(`[e-mail não enviado: MAIL_PROVIDER=console] Para: ${message.to} | ${message.subject}\n${message.html}`);
+  }
   return { provider: 'console' };
 }
 

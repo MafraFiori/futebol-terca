@@ -1,0 +1,53 @@
+# Blueprint do Render (issue #10; seções 9.4 e 9.5 da especificação).
+# Render → New → Blueprint → este repositório. Cria o banco e o Web Service,
+# os dois no plano gratuito, e publica a cada push na main.
+#
+# Diferenças em relação à seção 9.4, e por quê:
+# - região virginia: a do Render mais perto do Brasil (banco e serviço juntos);
+# - DATABASE_URL vem do banco (fromDatabase): com sync: false o Render pediria a
+#   URL antes de o banco existir. A renovação do banco (#37) revisa isto;
+# - build sem "cds build": o CAP em Node roda do código-fonte, e o comando
+#   baixaria o @sap/cds-dk inteiro. No lugar, o ui5 build dos apps;
+# - start pelo srv/start.js, que converte a DATABASE_URL antes do cds-deploy.
+databases:
+  - name: futebol-db # Postgres free expira em 30 dias: renovação na #37 (seção 9.5)
+    databaseName: futebol
+    plan: free
+    region: virginia
+
+services:
+  - type: web
+    name: futebol-terca
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci && npm run build:ui
+    startCommand: npm run start:prod # cds-deploy (schema) e depois cds-serve
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL # URL interna do banco (mesma região, sem SSL)
+        fromDatabase:
+          name: futebol-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JOB_SECRET # usado pelos jobs de hora em hora (#36)
+        generateValue: true
+      - key: APP_BASE_URL # ex.: https://futebol-terca.onrender.com (links dos e-mails)
+        sync: false
+      - key: MAIL_PROVIDER
+        value: gmail
+      - key: MAIL_FROM # ex.: Futebol de Terça <futeboldeterca.xxx@gmail.com>
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false

@@ -24,7 +24,9 @@
   "scripts": {
     "start": "cds-serve",
     "lint": "eslint .",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests",
+    "start:prod": "node srv/start.js",
+    "build:ui": "cd app/player && npx --yes @ui5/cli@4 build --clean-dest && cd ../admin && npx --yes @ui5/cli@4 build --clean-dest"
   },
   "private": true,
   "jest": {

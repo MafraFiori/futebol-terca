@@ -43,3 +43,10 @@ test("senha ou token na URL do /odata/v2/auth é recusado antes de ir para o log
     expect(res.data.error.message).toMatch(/no corpo/);
   }
 });
+
+test("GET /health: 200 com o banco no ar, sem cache", async () => {
+  const res = await GET("/health");
+  expect(res.status).toBe(200);
+  expect(res.data).toEqual({ status: "ok" });
+  expect(res.headers["cache-control"]).toBe("no-store");
+});

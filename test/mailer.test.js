@@ -40,6 +40,21 @@ describe("console (padrão)", () => {
     expect(calls).toHaveLength(0);
   });
 
+  test("em produção o corpo (com links e tokens) não vai para o log", async () => {
+    const savedNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const spies = ["info", "warn", "log"].map((m) => jest.spyOn(console, m).mockImplementation(() => {}));
+    try {
+      await send({ ...message, html: "<a href='https://app/#/redefinir/TOKEN-SECRETO'>x</a>" });
+      const logged = spies.flatMap((s) => s.mock.calls.flat()).join(" ");
+      expect(logged).toContain("NÃO enviado");
+      expect(logged).not.toContain("TOKEN-SECRETO");
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+      process.env.NODE_ENV = savedNodeEnv;
+    }
+  });
+
   test("provedor desconhecido dá erro", async () => {
     process.env.MAIL_PROVIDER = "smtp";
     await expect(send(message)).rejects.toThrow("MAIL_PROVIDER inválido");
