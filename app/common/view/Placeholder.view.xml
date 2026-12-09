@@ -1,0 +1,7 @@
+<mvc:View controllerName="futebol.common.controller.Placeholder"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
+  <Page title="{view>/title}">
+    <IllustratedMessage illustrationType="sapIllus-SimpleTask"
+      title="{i18n>placeholder.title}" description="{i18n>placeholder.text}"/>
+  </Page>
+</mvc:View>

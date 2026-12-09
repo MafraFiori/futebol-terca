@@ -1,6 +1,8 @@
 // Middlewares do Express antes dos serviços CAP (issue #5; seção 3.2 da especificação):
-// helmet, rate limit no AuthService, GET /auth/me e o admin de desenvolvimento.
+// helmet, rate limit no AuthService, GET /auth/me, os apps UI5 (#8) e o admin de desenvolvimento.
+import { join } from 'node:path';
 import cds from '@sap/cds';
+import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import auth from './lib/auth.js';
@@ -86,8 +88,53 @@ cds.prependListener('bootstrap', (app) => {
   if (cds.env.production) app.set('trust proxy', 1); // Render: um proxy na frente, req.ip = IP do cliente
   app.use(securityHeaders());
   app.use(AUTH_PATHS, authRateLimit());
+  app.use('/odata/v2', dropWildcardLanguage);
+  app.use('/odata/v2/auth', rejectSecretsInUrl);
   app.get('/auth/me', auth, (req, res, next) => me(req, res).catch(next));
+  serveApps(app);
 });
+
+// "Accept-Language: *" (o padrão do fetch do Node) quebra o $metadata do adapter
+// V2 no CAP 10: com "*" o cds.localize devolve todos os idiomas, e o adapter
+// tenta enviar isso como texto (500). Sem o cabeçalho, ele usa o idioma padrão.
+// Navegadores mandam o idioma de verdade (pt-BR) e não passam por aqui.
+function dropWildcardLanguage(req, _res, next) {
+  if (req.headers['accept-language']?.trim() === '*') delete req.headers['accept-language'];
+  next();
+}
+
+// No OData V2, parâmetros de action vão na URL (?password=...), e a URL vai
+// para os logs (o adapter registra cada uma; o Render guarda). Os apps mandam
+// senha só no corpo, pela action V4 (#9). Isto barra, antes de qualquer log,
+// quem tentar pela URL: o erro aparece na hora em vez de vazar em silêncio.
+const SECRET_PARAMS = ['password', 'newPassword', 'currentPassword', 'token'];
+
+function rejectSecretsInUrl(req, res, next) {
+  if (SECRET_PARAMS.some((name) => name in req.query)) {
+    return res.status(400).json({ error: { code: '400', message: 'Envie senha e token no corpo da requisição, não na URL' } });
+  }
+  next();
+}
+
+// Apps UI5 (issue #8; seção 3.1): /player e /admin, mais o código comum em /common.
+// O CAP já serviria a pasta app/ inteira, mas em /player/webapp/; aqui os
+// endereços ficam curtos e iguais aos dos links dos e-mails (/player/#/convite/...).
+const APPS = { '/player': 'app/player/webapp', '/admin': 'app/admin/webapp', '/common': 'app/common' };
+
+function staticHeaders(res, path) {
+  // HTML sempre revalidado: depois de um deploy, ninguém fica preso na versão antiga.
+  if (path.endsWith('.html')) res.set('Cache-Control', 'no-cache');
+  // Os textos (i18n) estão em UTF-8; sem o charset, acento pode virar lixo.
+  if (path.endsWith('.properties')) res.set('Content-Type', 'text/plain; charset=utf-8');
+}
+
+function serveApps(app) {
+  for (const [path, dir] of Object.entries(APPS)) {
+    app.use(path, express.static(join(cds.root, dir), { setHeaders: staticHeaders }));
+  }
+  // Em produção a raiz abre o app do jogador. Em dev fica a página do CAP, que lista os serviços.
+  if (cds.env.production) app.get('/', (_req, res) => res.redirect('/player/'));
+}
 
 // Admin de desenvolvimento com senha conhecida (issue #5). Só local: precisa de
 // DEV_ADMIN_EMAIL e DEV_ADMIN_PASSWORD no .env, e nunca roda em produção nem nos testes.

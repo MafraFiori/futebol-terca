@@ -1,0 +1,86 @@
+/*
+ * Identidade visual (issue #8; seção 6.0.1): verde gramado sobre o tema Horizon.
+ * O Horizon usa variáveis CSS, então basta sobrescrever as de marca.
+ * ":root:root" tem especificidade maior que o ":root" do tema; sem isso, o CSS
+ * do tema, que carrega depois deste arquivo, venceria.
+ */
+:root:root {
+  --sapBrandColor: #1B8A3A;
+  --sapHighlightColor: #1B8A3A;
+  --sapSelectedColor: #1B8A3A;
+  --sapActiveColor: #1B8A3A;
+  --sapButton_Emphasized_Background: #1B8A3A;
+  --sapButton_Emphasized_BorderColor: #1B8A3A;
+  --sapButton_Emphasized_Hover_Background: #16752F;
+  --sapButton_Emphasized_Hover_BorderColor: #16752F;
+  --sapButton_Emphasized_Active_Background: #125F26;
+  --sapButton_Emphasized_Active_BorderColor: #125F26;
+  --sapContent_FocusColor: #1B8A3A;
+}
+
+/*
+ * Só no tema claro: links, item selecionado do menu e título também em verde.
+ * No escuro, o verde-escuro sobre fundo escuro ficaria ilegível; lá vale o
+ * padrão do Horizon. O UI5 põe a classe sapUiTheme-<tema> no <html>.
+ */
+html.sapUiTheme-sap_horizon:root {
+  --sapLinkColor: #16752F;
+  --sapLink_Hover_Color: #125F26;
+  --sapLink_Active_Color: #125F26;
+  --sapList_SelectionBorderColor: #1B8A3A;
+  --sapList_SelectionBackgroundColor: #EAF6EE;
+  --sapList_Hover_SelectionBackground: #DCF0E2;
+}
+
+/* Título do ToolHeader sem quebrar em telas estreitas. */
+.ftAppTitle {
+  font-weight: bold;
+}
+
+html.sapUiTheme-sap_horizon .ftAppTitle {
+  color: #16752F;
+}
+
+/* ---------- Telas públicas: login, esqueci a senha, redefinir, convite (#9) ---------- */
+
+/* Fundo de gramado: faixas de corte claras e escuras sobre um gradiente verde. */
+.sapMPage.ftAuthPage > section {
+  background-color: #1B8A3A;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 4rem, transparent 4rem 8rem),
+    radial-gradient(circle at 50% 0%, #2FAE52 0%, #1B8A3A 45%, #0E5A24 100%);
+}
+
+.ftAuthCenter {
+  min-height: 100%;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.ftAuthCard {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.ftAuthBody {
+  padding: 0 1rem 1rem;
+  box-sizing: border-box;
+}
+
+.ftAuthLink {
+  align-self: center;
+}
+
+/* No celular o card ocupa a tela inteira (seção 6.2). */
+@media (max-width: 599px) {
+  .ftAuthCenter {
+    padding: 0;
+    align-items: stretch !important;
+  }
+
+  .ftAuthCard {
+    max-width: none;
+    min-height: 100%;
+    border-radius: 0;
+  }
+}

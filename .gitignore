@@ -20,3 +20,6 @@ mta_archives/
 
 # Credenciais locais
 .env
+
+# Build dos apps UI5 (ui5 build)
+app/*/dist/

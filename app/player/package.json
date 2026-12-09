@@ -1,0 +1,6 @@
+{
+  "name": "futebol-player",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App UI5 do futebol-terca. Existe só para o ui5 build (CI) achar o projeto; o servidor é o da raiz."
+}
