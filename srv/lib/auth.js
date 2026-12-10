@@ -9,15 +9,16 @@
 import cds from '@sap/cds';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
+import * as settings from './settings.js';
 
 const { SELECT } = cds.ql;
 
 export const COOKIE_NAME = 'ft_session';
 
-// Valores padrão da sessão. A issue #11 troca por settings.get() (Settings.sessionDays).
-export function sessionConfig() {
-  return { days: 7, refreshAfterHours: 24 };
-}
+// Duração da sessão vem da Central de Configurações (Settings.sessionDays).
+// O intervalo da renovação é técnico (não é regra do grupo): no máximo um
+// cookie novo por dia para quem está usando o app.
+export const REFRESH_AFTER_HOURS = 24;
 
 function secret() {
   const value = process.env.JWT_SECRET;
@@ -30,8 +31,8 @@ function cookieOptions() {
 }
 
 /** Cria (ou renova) a sessão: assina o JWT e grava o cookie. */
-export function issueSession(res, playerId) {
-  const { days } = sessionConfig();
+export async function issueSession(res, playerId) {
+  const days = await settings.get('sessionDays');
   const token = jwt.sign({}, secret(), { subject: String(playerId), expiresIn: `${days}d` });
   res.cookie(COOKIE_NAME, token, { ...cookieOptions(), maxAge: days * 24 * 60 * 60 * 1000 });
 }
@@ -75,7 +76,7 @@ export default async function auth(req, res, next) {
 
   // Refresh deslizante: quem usa o app não é deslogado depois de 7 dias.
   const ageHours = (Date.now() / 1000 - payload.iat) / 3600;
-  if (ageHours > sessionConfig().refreshAfterHours) issueSession(res, player.ID);
+  if (ageHours > REFRESH_AFTER_HOURS) await issueSession(res, player.ID);
 
   next();
 }

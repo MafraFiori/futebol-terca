@@ -1,0 +1,118 @@
+// Handlers do AdminService. Por enquanto, a Central de Configurações (issue #11; seção 7.0).
+//
+// Faixas e listas válidas de cada campo ficam no modelo (@assert.range,
+// @assert.format em db/schema.cds) e o CAP já valida. Aqui ficam as regras
+// que olham mais de um campo, as chaves PIX e o histórico no AuditLog.
+import cds from '@sap/cds';
+import { ENTITY, defaults, normalize, invalidateNowAndAtEnd } from './lib/settings.js';
+
+const { SELECT, INSERT } = cds.ql;
+
+// Linha antes da edição, guardada no before para o after montar o histórico.
+const previous = new WeakMap();
+
+// Só controle: não entram no histórico.
+const NOT_AUDITED = new Set(['ID', 'createdAt', 'createdBy', 'modifiedAt', 'modifiedBy', 'logoMimeType']);
+
+const PIX_FIELDS = ['monthlyFeePix_ID', 'gameFeePix_ID', 'defaultBarbecuePix_ID'];
+
+export default class AdminService extends cds.ApplicationService {
+  init() {
+    const { Settings } = this.entities;
+
+    this.on(['CREATE', 'DELETE'], Settings, (req) =>
+      req.reject(405, 'As configurações têm uma linha só: dá para editar, não para criar nem apagar'),
+    );
+
+    this.before('UPDATE', Settings, async (req) => {
+      // Lê pelo modelo do banco: a projeção do serviço não traz o logo.
+      const old = await SELECT.one.from(ENTITY, 1);
+      if (!old) return req.reject(404, 'Configurações não encontradas');
+      previous.set(req, old);
+      await validateSettings(req, old);
+    });
+
+    this.after('UPDATE', Settings, async (_result, req) => {
+      invalidateNowAndAtEnd();
+      const changes = diff(previous.get(req), req.data);
+      if (!changes.length) return;
+      await INSERT.into('futebol.AuditLog').entries({
+        action: 'UPDATE_SETTINGS',
+        entityName: 'Settings',
+        entityKey: '1',
+        details: JSON.stringify(changes),
+      });
+    });
+
+    return super.init();
+  }
+}
+
+/**
+ * Regras da seção 7.0 que dependem do estado final (o que já está gravado +
+ * o que chegou agora). Cada erro aponta o campo, para a tela marcar.
+ */
+async function validateSettings(req, old) {
+  const { data } = req;
+  const elements = cds.model.definitions[ENTITY].elements;
+  const value = (name) => normalize(elements[name], name in data ? data[name] : old[name]);
+
+  // Campo com padrão nunca fica vazio: o código conta com ele.
+  for (const name of Object.keys(defaults())) {
+    if (name in data && data[name] == null) {
+      req.error(400, 'Este campo não pode ficar vazio. Para voltar ao padrão, use "Restaurar padrões"', name);
+    }
+  }
+
+  // Ligou o recurso? Então o que ele usa precisa estar preenchido.
+  if (value('blockDelinquent')) {
+    if (value('blockGraceDays') == null) req.error(400, 'Informe a tolerância em dias para bloquear', 'blockGraceDays');
+    if (!(value('blockMinAmount') > 0)) req.error(400, 'Informe o valor mínimo em aberto para bloquear', 'blockMinAmount');
+  }
+  if (value('lateFee')) {
+    if (!value('lateFeeType')) req.error(400, 'Escolha se a multa é percentual ou valor fixo', 'lateFeeType');
+    if (!(value('lateFeeAmount') > 0)) req.error(400, 'Informe o valor da multa', 'lateFeeAmount');
+    if (value('lateFeeType') === 'P' && value('lateFeeAmount') > 100) {
+      req.error(400, 'A multa percentual não pode passar de 100%', 'lateFeeAmount');
+    }
+  }
+  if (value('absenceFee') && !(value('absenceFeeAmount') > 0)) {
+    req.error(400, 'Informe o valor da multa por falta', 'absenceFeeAmount');
+  }
+  if (!value('autoTeamCount') && value('fixedTeamCount') == null) {
+    req.error(400, 'Informe o número fixo de times', 'fixedTeamCount');
+  }
+  if (value('ratingMethod') === 'LAST_N' && value('lastNGames') == null) {
+    req.error(400, 'Informe quantos jogos entram no rating', 'lastNGames');
+  }
+  if (value('termsVersion') < old.termsVersion) {
+    req.error(400, 'A versão dos termos só pode aumentar', 'termsVersion');
+  }
+
+  // Chave PIX escolhida precisa existir e estar ativa.
+  const pixIds = PIX_FIELDS.filter((f) => data[f] != null).map((f) => data[f]);
+  if (pixIds.length) {
+    const active = await SELECT.from('futebol.PixKeys').columns('ID').where({ ID: { in: pixIds }, active: true });
+    const ok = new Set(active.map((k) => k.ID));
+    for (const f of PIX_FIELDS) {
+      if (data[f] != null && !ok.has(data[f])) req.error(400, 'Escolha uma chave PIX ativa', f);
+    }
+  }
+}
+
+/** [{ field, old, new }] só do que mudou de verdade. */
+function diff(old, data) {
+  const elements = cds.model.definitions[ENTITY].elements;
+  const changes = [];
+  for (const [field, raw] of Object.entries(data)) {
+    if (NOT_AUDITED.has(field) || !(field in elements)) continue;
+    if (field === 'logo') {
+      changes.push({ field, old: old.logo ? '(imagem)' : null, new: raw ? '(nova imagem)' : null });
+      continue;
+    }
+    const before = normalize(elements[field], old[field]);
+    const after = normalize(elements[field], raw);
+    if (before !== after) changes.push({ field, old: before, new: after });
+  }
+  return changes;
+}

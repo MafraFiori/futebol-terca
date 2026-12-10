@@ -5,24 +5,19 @@ import { hashPassword, verifyPassword } from './lib/password.js';
 import { newToken, hashToken, resetLink } from './lib/tokens.js';
 import { send } from './lib/mailer.js';
 import { passwordReset } from './lib/mail-templates.js';
+import * as settings from './lib/settings.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const LOG = cds.log('auth');
 
-// Valores padrão do bloqueio. A issue #11 troca por settings.get()
-// (Settings.maxLoginAttempts / Settings.loginLockMinutes).
-export function loginConfig() {
-  return { maxAttempts: 5, lockMinutes: 15 };
-}
+// Bloqueio de login, validade do link e tamanho da senha vêm da Central de
+// Configurações (settings.get). Fica fixo só o intervalo mínimo entre dois
+// e-mails de redefinição para o mesmo jogador: é proteção contra abuso, não
+// regra do grupo.
+export const RESET_COOLDOWN_MINUTES = 2;
 
 // Mensagem única para e-mail inexistente, senha errada, convidado sem senha ou
 // inativo: assim a resposta não revela quais e-mails estão cadastrados.
-// Valores padrão de senha, links e termos. A issue #11 troca por settings.get()
-// (Settings.resetValidityMinutes / minPasswordLength; termsVersion já vem do Settings).
-export function accountConfig() {
-  return { resetMinutes: 30, resetCooldownMinutes: 2, minPasswordLength: 8 };
-}
-
 const INVALID = 'E-mail ou senha inválidos';
 const LOCKED = 'Muitas tentativas. Tente de novo em alguns minutos';
 
@@ -41,7 +36,7 @@ export default class AuthService extends cds.ApplicationService {
       if (result.error) return req.reject(401, INVALID);
 
       const { player } = result;
-      if (req.http?.res) issueSession(req.http.res, player.ID);
+      if (req.http?.res) await issueSession(req.http.res, player.ID);
       return { mustChangePassword: !!player.mustChangePassword, isAdmin: !!player.isAdmin };
     });
 
@@ -51,7 +46,7 @@ export default class AuthService extends cds.ApplicationService {
 
     this.on('changePassword', async (req) => {
       const { currentPassword, newPassword } = req.data;
-      checkPasswordPolicy(req, newPassword);
+      await checkPasswordPolicy(req, newPassword);
       if (req.errors) return;
 
       const player = await SELECT.one.from('futebol.Players', req.user.id).columns('ID', 'passwordHash');
@@ -83,7 +78,7 @@ export default class AuthService extends cds.ApplicationService {
 
     this.on('resetPassword', async (req) => {
       const { token, newPassword } = req.data;
-      checkPasswordPolicy(req, newPassword);
+      await checkPasswordPolicy(req, newPassword);
       if (req.errors) return;
 
       const reset = await SELECT.one
@@ -107,7 +102,7 @@ export default class AuthService extends cds.ApplicationService {
 
     this.on('acceptInvitation', async (req) => {
       const { token, password, lgpdAccepted } = req.data;
-      checkPasswordPolicy(req, password);
+      await checkPasswordPolicy(req, password);
       if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
       if (req.errors) return;
 
@@ -120,13 +115,12 @@ export default class AuthService extends cds.ApplicationService {
         invitation && (await UPDATE('futebol.Invitations', invitation.ID).with({ acceptedAt: now() }).where({ acceptedAt: null }));
       if (!accepted) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
 
-      const settings = await SELECT.one.from('futebol.Settings').columns('termsVersion');
       await UPDATE('futebol.Players', invitation.player_ID).with({
         passwordHash: await hashPassword(password),
         status: 'ACTIVE',
         mustChangePassword: false,
         lgpdAcceptedAt: now(),
-        acceptedTermsVersion: settings?.termsVersion ?? 1,
+        acceptedTermsVersion: await settings.get('termsVersion'),
       });
       return startSession(req, invitation.player_ID);
     });
@@ -152,7 +146,8 @@ async function checkCredentials(tx, email, password) {
   if (player.lockedUntil && new Date(player.lockedUntil) > new Date()) return { error: 'LOCKED' };
 
   if (!(await verifyPassword(password, player.passwordHash))) {
-    const { maxAttempts, lockMinutes } = loginConfig();
+    const maxAttempts = await settings.get('maxLoginAttempts');
+    const lockMinutes = await settings.get('loginLockMinutes');
     const attempts = (player.loginAttempts ?? 0) + 1;
     const lock = attempts >= maxAttempts;
     await tx.run(
@@ -173,8 +168,8 @@ async function checkCredentials(tx, email, password) {
 const now = () => new Date().toISOString();
 const minutesFromNow = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-function checkPasswordPolicy(req, password) {
-  const { minPasswordLength } = accountConfig();
+async function checkPasswordPolicy(req, password) {
+  const minPasswordLength = await settings.get('minPasswordLength');
   if (typeof password !== 'string' || password.length < minPasswordLength) {
     req.error(400, `A senha precisa ter pelo menos ${minPasswordLength} caracteres`, 'password');
   }
@@ -182,7 +177,7 @@ function checkPasswordPolicy(req, password) {
 
 async function startSession(req, playerId) {
   const player = await SELECT.one.from('futebol.Players', playerId).columns('isAdmin');
-  if (req.http?.res) issueSession(req.http.res, playerId);
+  if (req.http?.res) await issueSession(req.http.res, playerId);
   return { mustChangePassword: false, isAdmin: !!player.isAdmin };
 }
 
@@ -204,11 +199,11 @@ async function createPasswordReset({ email, cpf, birthDate }) {
 
   // Limite por jogador: o rate limit por IP só conta falhas, e esta action
   // sempre responde 200. Sem isso daria para encher a caixa de alguém.
-  const { resetMinutes, resetCooldownMinutes } = accountConfig();
+  const resetMinutes = await settings.get('resetValidityMinutes');
   const recent = await SELECT.one
     .from('futebol.PasswordResets')
     .columns('ID')
-    .where`player_ID = ${player.ID} and usedAt is null and expiresAt > ${minutesFromNow(resetMinutes - resetCooldownMinutes)}`;
+    .where`player_ID = ${player.ID} and usedAt is null and expiresAt > ${minutesFromNow(resetMinutes - RESET_COOLDOWN_MINUTES)}`;
   if (recent) return;
 
   // Só o link mais novo vale.
@@ -219,11 +214,17 @@ async function createPasswordReset({ email, cpf, birthDate }) {
     tokenHash,
     expiresAt: minutesFromNow(resetMinutes),
   });
-  return { to: player.email, name: player.nickname || player.fullName, token, minutes: resetMinutes };
+  return {
+    to: player.email,
+    name: player.nickname || player.fullName,
+    token,
+    minutes: resetMinutes,
+    groupName: await settings.get('groupName'),
+  };
 }
 
-function sendLater({ to, name, token, minutes }) {
+function sendLater({ to, name, token, minutes, groupName }) {
   Promise.resolve()
-    .then(() => send({ to, ...passwordReset({ name, link: resetLink(token), minutes }) }))
+    .then(() => send({ to, ...passwordReset({ name, link: resetLink(token), minutes, groupName }) }))
     .catch((err) => LOG.error('Falha ao enviar o e-mail de redefinição de senha:', err.message));
 }

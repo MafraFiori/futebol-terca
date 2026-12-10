@@ -8,8 +8,10 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import auth from './lib/auth.js';
 import { hashPassword } from './lib/password.js';
+import { seedSettings } from './lib/seed.js';
+import { watch } from './lib/settings.js';
 
-const { SELECT, INSERT, UPDATE } = cds.ql;
+const { SELECT, INSERT } = cds.ql;
 const LOG = cds.log('server');
 
 // Valores padrão do rate limit, por IP. Só contam as tentativas que falharam
@@ -161,19 +163,11 @@ function serveApps(app) {
   if (cds.env.production) app.get('/', (_req, res) => res.redirect('/player/'));
 }
 
-// Data de criação do banco (issue #10; seção 9.5): o Postgres free do Render
-// expira 30 dias depois, e o aviso de renovação (#37) conta a partir daqui.
-// Gravada no primeiro start em produção, que é logo depois de o banco ser criado.
+// Seed das configurações (issue #11; seção 4.0) e cache do Settings limpo a
+// cada gravação. Roda em todo ambiente: dev e testes também precisam da linha ID = 1.
 cds.on('served', async () => {
-  if (!cds.env.production) return;
-  const today = new Date().toISOString().slice(0, 10);
-  const settings = await cds.db.run(SELECT.one.from('futebol.Settings', 1).columns('ID', 'dbCreatedAt'));
-  if (!settings) {
-    await cds.db.run(INSERT.into('futebol.Settings').entries({ ID: 1, dbCreatedAt: today }));
-  } else if (!settings.dbCreatedAt) {
-    await cds.db.run(UPDATE('futebol.Settings', 1).with({ dbCreatedAt: today }));
-  } else return;
-  LOG.info('data de criação do banco registrada:', today);
+  watch(cds.db);
+  await seedSettings(cds.db);
 });
 
 // Admin de desenvolvimento com senha conhecida (issue #5). Só local: precisa de

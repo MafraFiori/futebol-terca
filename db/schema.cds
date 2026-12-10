@@ -159,135 +159,234 @@ entity PixKeys : cuid, managed {
     active       : Boolean default true;
 }
 
+// Central de Configurações (seção 7.0). Uma única linha (ID = 1), criada pelo
+// srv/lib/seed.js. Os padrões da tabela da seção 7.0 ficam como `default` no
+// próprio campo. Campo com `default` nunca fica vazio: o seed preenche o que
+// faltar e o AdminService recusa gravar null nele ("Restaurar padrões" grava o
+// padrão). Campo sem `default` (ex.: valores em R$, "a definir") pode ser vazio.
+// Leitura nos handlers: settings.get('<campo>') (srv/lib/settings.js).
 @cds.singleton // uma única linha; campos agrupados por @UI.FieldGroup (ver seção 7.0)
 entity Settings : managed {
     key ID                          : Integer default 1;
         // Geral
-        groupName                   : String(60);
+        groupName                   : String(60)    default 'Futebol de Terça';
         logo                        : LargeBinary @Core.MediaType: logoMimeType;
         logoMimeType                : String      @Core.IsMediaType;
-        accentColor                 : String(7);
-        defaultWeekday              : Integer;
-        defaultTime                 : Time;
-        durationMin                 : Integer;
+        @assert.format: '^#[0-9A-Fa-f]{6}$'
+        accentColor                 : String(7)     default '#1B8A3A';
+        @assert.range: [1, 7] // 1 = segunda ... 7 = domingo (ISO 8601)
+        defaultWeekday              : Integer       default 2;
+        defaultTime                 : Time          default '20:00:00';
+        @assert.range: [15, 300]
+        durationMin                 : Integer       default 60;
         defaultLocation             : String(120);
+        // Tipos de evento
+        groupedCharges              : Boolean       default true; // uma cobrança com o total do jogador + convidados
         // Agenda automática
-        autoSchedule                : Boolean;
-        weeksAhead                  : Integer;
-        autoPublish                 : Boolean;
-        barbecueWithGame            : Boolean;
+        autoSchedule                : Boolean       default true;
+        @assert.range: [1, 8]
+        weeksAhead                  : Integer       default 2;
+        autoPublish                 : Boolean       default true;
+        barbecueWithGame            : Boolean       default false;
         // Presença
-        defaultOutfieldSlots        : Integer;
-        defaultGoalkeeperSlots      : Integer;
-        confirmationDeadlineHours   : Integer;
-        allowConfirmAfterDeadline   : Boolean;
-        autoWaitlist                : Boolean;
-        allowWithdrawAfterDeadline  : Boolean;
-        allowBarbecueOnly           : Boolean;
-        suggestBarbecue             : Boolean;
+        @assert.range: [0, 100]
+        defaultOutfieldSlots        : Integer       default 14;
+        @assert.range: [0, 10]
+        defaultGoalkeeperSlots      : Integer       default 2;
+        @assert.range: [0, 168]
+        confirmationDeadlineHours   : Integer       default 4;
+        allowConfirmAfterDeadline   : Boolean       default true;
+        autoWaitlist                : Boolean       default true;
+        allowWithdrawAfterDeadline  : Boolean       default true;
+        allowBarbecueOnly           : Boolean       default true;
+        suggestBarbecue             : Boolean       default true;
         // Convidados
-        guestsInGames               : Boolean;
-        guestsInBarbecue            : Boolean;
-        maxGuestsPerPlayer          : Integer;
-        guestsOnlyAfterDeadline     : Boolean;
-        guestGameFee                : Decimal(9, 2);
-        guestBarbecueFee            : Decimal(9, 2);
-        chargeHost                  : Boolean;
-        // Financeiro
+        guestsInGames               : Boolean       default true;
+        guestsInBarbecue            : Boolean       default true;
+        @assert.range: [0, 20]
+        maxGuestsPerPlayer          : Integer       default 2;
+        guestsOnlyAfterDeadline     : Boolean       default true;
+        @assert.range: [0, _]
+        guestGameFee                : Decimal(9, 2); // vazio = igual à diária do avulso
+        @assert.range: [0, _]
+        guestBarbecueFee            : Decimal(9, 2); // vazio = igual ao churrasco padrão
+        chargeHost                  : Boolean       default true;
+        // Financeiro (valores "a definir": começam vazios)
+        @assert.range: [0, _]
         monthlyFee                  : Decimal(9, 2);
+        @assert.range: [0, _]
         dropInGameFee               : Decimal(9, 2);
+        @assert.range: [0, _]
         defaultBarbecueFee          : Decimal(9, 2);
-        dueDay                      : Integer;
-        autoGenerateMonthlyFees     : Boolean;
-        monthlyFeeGenerationDay     : Integer;
-        paymentDeadlineDays         : Integer;
+        @assert.range: [1, 28]
+        dueDay                      : Integer       default 10;
+        autoGenerateMonthlyFees     : Boolean       default true;
+        @assert.range: [1, 28]
+        monthlyFeeGenerationDay     : Integer       default 1;
+        @assert.range: [0, 60]
+        paymentDeadlineDays         : Integer       default 3;
         monthlyFeePix               : Association to PixKeys;
         gameFeePix                  : Association to PixKeys;
         defaultBarbecuePix          : Association to PixKeys;
-        requireReceipt              : Boolean;
-        receiptRetentionMonths      : Integer;
+        requireReceipt              : Boolean       default true;
+        @assert.range: [1, 60]
+        receiptRetentionMonths      : Integer       default 6;
         // Inadimplência (bloqueio/multa desligados por padrão)
-        dueReminders                : Boolean;
-        remindDaysBefore            : Integer;
-        remindEveryDaysAfter        : Integer;
-        blockDelinquent             : Boolean;
-        blockGraceDays              : Integer;
-        blockMinAmount              : Decimal(9, 2);
-        blockBarbecue               : Boolean;
-        blockVoting                 : Boolean;
-        lateFee                     : Boolean;
-        lateFeeType                 : String(1) /* P=percentual F=valor fixo */;
+        dueReminders                : Boolean       default true;
+        @assert.range: [0, 30]
+        remindDaysBefore            : Integer       default 2;
+        @assert.range: [1, 30]
+        remindEveryDaysAfter        : Integer       default 3;
+        blockDelinquent             : Boolean       default false;
+        @assert.range: [0, 120]
+        blockGraceDays              : Integer       default 15;
+        @assert.range: [0.01, _]
+        blockMinAmount              : Decimal(9, 2) default 0.01;
+        blockBarbecue               : Boolean       default false;
+        blockVoting                 : Boolean       default false;
+        lateFee                     : Boolean       default false;
+        @assert.range
+        lateFeeType                 : String(1) enum {
+            PERCENT = 'P';
+            FIXED   = 'F';
+        };
+        @assert.range: [0, _]
         lateFeeAmount               : Decimal(9, 2);
-        showGroupPendingCharges     : Boolean;
+        showGroupPendingCharges     : Boolean       default false;
         // Faltas
-        trackAbsences               : Boolean;
-        withdrawWithoutAbsenceHours : Integer;
-        absenceFee                  : Boolean;
+        trackAbsences               : Boolean       default false;
+        @assert.range: [0, 168]
+        withdrawWithoutAbsenceHours : Integer       default 4;
+        absenceFee                  : Boolean       default false;
+        @assert.range: [0, _]
         absenceFeeAmount            : Decimal(9, 2);
-        suspendForAbsences          : Boolean;
-        absencesToSuspend           : Integer;
-        suspensionGames             : Integer;
+        suspendForAbsences          : Boolean       default false;
+        @assert.range: [1, 20]
+        absencesToSuspend           : Integer       default 3;
+        @assert.range: [1, 20]
+        suspensionGames             : Integer       default 1;
         // Votação
-        votingEnabled               : Boolean;
-        openVotingHoursAfter        : Integer;
-        votingWindowHours           : Integer;
-        anonymousVotes              : Boolean;
-        mvpEnabled                  : Boolean;
-        minGamesForRating           : Integer;
-        ratingMethod                : String(10) /* GAME_AVG, SIMPLE, LAST_N */;
-        lastNGames                  : Integer;
-        ratingVisibility            : String(10) /* ALL, OWN */;
+        votingEnabled               : Boolean       default true;
+        @assert.range: [0, 168]
+        openVotingHoursAfter        : Integer       default 2;
+        @assert.range: [1, 336]
+        votingWindowHours           : Integer       default 48;
+        anonymousVotes              : Boolean       default true;
+        mvpEnabled                  : Boolean       default true;
+        @assert.range: [0, 100]
+        minGamesForRating           : Integer       default 3;
+        @assert.range
+        ratingMethod                : String(10) enum {
+            GAME_AVG;
+            SIMPLE;
+            LAST_N;
+        } default 'GAME_AVG';
+        @assert.range: [1, 200]
+        lastNGames                  : Integer; // usado só com ratingMethod = LAST_N
+        @assert.range
+        ratingVisibility            : String(10) enum {
+            ![ALL];
+            OWN;
+        } default 'ALL';
         // Dia do jogo / sorteio de times
-        whoDraws                    : String(12) /* ADMIN, ORGANIZER, CONFIRMED */;
-        selfCheckin                 : Boolean;
-        checkinMinBefore            : Integer;
-        checkinMinAfter             : Integer;
-        drawMode                    : DrawModes;
-        outfieldPlayersPerTeam      : Integer;
-        goalkeepersPerTeam          : Integer;
-        autoTeamCount               : Boolean;
-        fixedTeamCount              : Integer;
-        leftoverPlayers             : String(12) /* WAIT_TEAM, DISTRIBUTE */;
-        noGoalkeeper                : String(12) /* ROTATION, NONE */;
-        bibColors                   : String(200);
-        defaultNewcomerRating       : Decimal(3, 2);
-        strengthLastNGames          : Integer;
-        statsWeight                 : Decimal(3, 2);
-        balancePositions            : Boolean;
-        avoidRepeatPairs            : Boolean;
-        pairMemoryGames             : Integer;
-        drawSolutions               : Integer;
-        drawTolerancePct            : Decimal(5, 2);
-        latecomerGoesTo             : String(12) /* WAITLIST, WEAKEST */;
+        @assert.range
+        whoDraws                    : String(12) enum {
+            ADMIN;     // só admins
+            ORGANIZER; // admins + organizador do dia
+            CONFIRMED; // qualquer confirmado
+        } default 'ORGANIZER';
+        selfCheckin                 : Boolean       default true;
+        @assert.range: [0, 240]
+        checkinMinBefore            : Integer       default 30;
+        @assert.range: [0, 240]
+        checkinMinAfter             : Integer       default 30;
+        drawMode                    : DrawModes     default 'BALANCED';
+        @assert.range: [1, 11]
+        outfieldPlayersPerTeam      : Integer       default 6;
+        @assert.range: [0, 1]
+        goalkeepersPerTeam          : Integer       default 1;
+        autoTeamCount               : Boolean       default true;
+        @assert.range: [2, 10]
+        fixedTeamCount              : Integer; // usado só com autoTeamCount desligado
+        @assert.range
+        leftoverPlayers             : String(12) enum {
+            WAIT_TEAM;
+            DISTRIBUTE;
+        } default 'WAIT_TEAM';
+        @assert.range
+        noGoalkeeper                : String(12) enum {
+            ROTATION;
+            NONE;
+        } default 'ROTATION';
+        bibColors                   : String(200)   default 'Laranja,Verde,Sem colete'; // separadas por vírgula
+        @assert.range: [1, 5]
+        defaultNewcomerRating       : Decimal(3, 2) default 3.0;
+        @assert.range: [1, 100]
+        strengthLastNGames          : Integer       default 10;
+        @assert.range: [0, 1]
+        statsWeight                 : Decimal(3, 2) default 0;
+        balancePositions            : Boolean       default true;
+        avoidRepeatPairs            : Boolean       default true;
+        @assert.range: [1, 20]
+        pairMemoryGames             : Integer       default 3;
+        @assert.range: [1, 5000]
+        drawSolutions               : Integer       default 300;
+        @assert.range: [0, 100]
+        drawTolerancePct            : Decimal(5, 2) default 3;
+        @assert.range
+        latecomerGoesTo             : String(12) enum {
+            WAITLIST;
+            WEAKEST;
+        } default 'WAITLIST';
         // Artilharia e assistências
-        statsEnabled                : Boolean;
-        whoRecordsGoals             : String(12) /* SELF, PARTICIPANTS, ORGANIZER */;
-        goalValidation              : String(12) /* AUTOMATIC, TEAMMATE, ADMIN */;
-        disputeHours                : Integer;
-        maxGoalsPerGame             : Integer;
-        trackOwnGoals               : Boolean;
-        trackMatches                : Boolean;
-        seasonStart                 : Date;
-        rankingTiebreaker           : String(30);
+        statsEnabled                : Boolean       default true;
+        @assert.range
+        whoRecordsGoals             : String(12) enum {
+            SELF;
+            PARTICIPANTS;
+            ORGANIZER;
+        } default 'SELF';
+        @assert.range
+        goalValidation              : String(12) enum {
+            AUTOMATIC;
+            TEAMMATE;
+            ADMIN;
+        } default 'AUTOMATIC';
+        @assert.range: [1, 168]
+        disputeHours                : Integer       default 24;
+        @assert.range: [1, 50]
+        maxGoalsPerGame             : Integer       default 15;
+        trackOwnGoals               : Boolean       default false;
+        trackMatches                : Boolean       default false;
+        seasonStart                 : Date; // vazio = 1º de janeiro do ano corrente
+        rankingTiebreaker           : String(30)    default 'FEWER_GAMES,MORE_ASSISTS'; // critérios em ordem
         // Notificações
-        confirmationReminderHours   : Integer;
-        quietHoursStart             : Time;
-        quietHoursEnd               : Time;
+        @assert.range: [1, 168]
+        confirmationReminderHours   : Integer       default 24;
+        quietHoursStart             : Time          default '23:00:00';
+        quietHoursEnd               : Time          default '07:00:00';
         // Segurança
-        maxLoginAttempts            : Integer;
-        loginLockMinutes            : Integer;
-        inviteValidityDays          : Integer;
-        resetValidityMinutes        : Integer;
-        sessionDays                 : Integer;
-        minPasswordLength           : Integer;
+        @assert.range: [3, 20]
+        maxLoginAttempts            : Integer       default 5;
+        @assert.range: [1, 1440]
+        loginLockMinutes            : Integer       default 15;
+        @assert.range: [1, 30]
+        inviteValidityDays          : Integer       default 7;
+        @assert.range: [5, 1440]
+        resetValidityMinutes        : Integer       default 30;
+        @assert.range: [1, 30]
+        sessionDays                 : Integer       default 7;
+        @assert.range: [8, 64] // abaixo de 8 a senha fica fraca demais
+        minPasswordLength           : Integer       default 8;
         // Privacidade
         termsText                   : LargeString;
-        termsVersion                : Integer;
-        requireReacceptance         : Boolean;
+        @assert.range: [1, _]
+        termsVersion                : Integer       default 1;
+        requireReacceptance         : Boolean       default true;
         // Infra (somente leitura na tela)
+        @readonly
         dbCreatedAt                 : Date;
 }
-// Padrões da seção 7.0: vão como `default` em cada campo; o seed só cria a linha ID = 1 (seção 4.0).
 
 entity NotificationRules : cuid { // matriz tipo de aviso x canal
     notificationType : String(30); // NEW_EVENT, CONFIRMATION_REMINDER, CHARGE, PAYMENT_APPROVED, VOTING_OPEN, PROMOTED_FROM_WAITLIST...

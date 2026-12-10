@@ -875,7 +875,7 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 | | Exigir novo aceite quando a versão mudar | switch | Ligado |
 
 **Regras técnicas da configuração**
-- **Leitura centralizada:** `srv/lib/settings.js` com cache em memória, invalidado no `after('UPDATE', 'Settings')`. Nenhum handler lê constantes; todos chamam `settings.get('grupo.parametro')`.
+- **Leitura centralizada:** `srv/lib/settings.js` com cache em memória, invalidado no `after('UPDATE', 'Settings')`. Nenhum handler lê constantes; todos chamam `settings.get('<campo do Settings>')`, ex.: `settings.get('maxLoginAttempts')`. Campo com padrão nunca fica vazio (o seed completa e o AdminService recusa null).
 - **Validação no backend** (`before('UPDATE', 'Settings')`): faixas válidas (ex.: vencimento entre 1 e 28), dependências (bloqueio ligado exige tolerância definida) e chaves PIX ativas.
 - **Sem efeito retroativo:** ao criar um evento ou uma cobrança, os valores vigentes (vagas, prazo, valores, PIX) são **copiados** para o registro. Mudar a configuração afeta só o que for criado depois. O admin pode ajustar manualmente um evento já criado.
 - **Jogos e jobs seguem a configuração:** o GitHub Actions chama um único `POST /jobs/tick` **a cada hora**, e o backend decide o que rodar naquele momento com base nos parâmetros (dia de gerar mensalidade, horário de lembrete, horário silencioso etc.). Assim os horários também ficam configuráveis pelo app, sem mexer no workflow.
