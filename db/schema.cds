@@ -103,6 +103,22 @@ type PixKeyTypes : String(10) enum {
     @title: 'Aleatória' RANDOM;
 }
 
+// Lista de valores dos enums para os smart controls (seção 4.0). Não tem
+// tabela: srv/lib/fixed-values.js monta as linhas a partir do próprio modelo.
+// list = nome do tipo (ex.: PlayerStatus) ou Entidade.campo para enum direto no campo.
+@cds.persistence.skip
+entity FixedValues {
+    key list : String(60);
+    key code : String(20);
+        text : String(60);
+}
+
+// E-mail e CPF únicos também no banco; o AdminService confere antes, com
+// mensagem amigável (srv/admin-service.js).
+@assert.unique: {
+    email: [email],
+    cpf  : [cpf],
+}
 entity Players : cuid, managed {
     fullName             : String(120) not null;
     nickname             : String(40);

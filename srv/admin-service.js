@@ -1,12 +1,23 @@
-// Handlers do AdminService. Por enquanto, a Central de Configurações (issue #11; seção 7.0).
+// Handlers do AdminService: jogadores (issue #12) e Central de Configurações (issue #11).
 //
 // Faixas e listas válidas de cada campo ficam no modelo (@assert.range,
 // @assert.format em db/schema.cds) e o CAP já valida. Aqui ficam as regras
-// que olham mais de um campo, as chaves PIX e o histórico no AuditLog.
+// que olham mais de um campo ou o banco: CPF, e-mail e CPF únicos, chaves PIX
+// e o histórico no AuditLog.
 import cds from '@sap/cds';
 import { ENTITY, defaults, normalize, invalidateNowAndAtEnd } from './lib/settings.js';
+import { register as registerFixedValues } from './lib/fixed-values.js';
+import { isValidCpf } from './lib/cpf.js';
 
 const { SELECT, INSERT } = cds.ql;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Cor do status na tabela (UI.Criticality): 3 verde, 2 amarelo, 0 neutro.
+const STATUS_CRITICALITY = { ACTIVE: 3, INVITED: 2, INACTIVE: 0 };
+
+// Cobrança ainda não quitada: pendente, em análise ou rejeitada.
+const OPEN_CHARGE = ['PENDING', 'REPORTED', 'REJECTED'];
 
 // Linha antes da edição, guardada no before para o after montar o histórico.
 const previous = new WeakMap();
@@ -18,7 +29,12 @@ const PIX_FIELDS = ['monthlyFeePix_ID', 'gameFeePix_ID', 'defaultBarbecuePix_ID'
 
 export default class AdminService extends cds.ApplicationService {
   init() {
-    const { Settings } = this.entities;
+    const { Settings, Players } = this.entities;
+
+    registerFixedValues(this);
+
+    this.before(['CREATE', 'UPDATE'], Players, validatePlayer);
+    this.after('READ', Players, addPlayerFigures);
 
     this.on(['CREATE', 'DELETE'], Settings, (req) =>
       req.reject(405, 'As configurações têm uma linha só: dá para editar, não para criar nem apagar'),
@@ -45,6 +61,79 @@ export default class AdminService extends cds.ApplicationService {
     });
 
     return super.init();
+  }
+}
+
+/**
+ * E-mail em minúsculas e com formato de e-mail; CPF com 11 dígitos válidos
+ * (o String(11) do modelo já barra pontuação, e a tela limita a 11 caracteres);
+ * e os dois sem repetir.
+ */
+async function validatePlayer(req) {
+  const { data } = req;
+  const id = data.ID ?? req.params?.at(-1)?.ID ?? req.params?.at(-1);
+
+  if (typeof data.email === 'string') data.email = data.email.trim().toLowerCase();
+
+  if (data.email != null && !EMAIL.test(data.email)) req.error(400, 'Informe um e-mail válido', 'email');
+  if (data.cpf != null && !isValidCpf(data.cpf)) req.error(400, 'CPF inválido. Confira os números', 'cpf');
+  if (req.errors) return;
+
+  for (const field of ['email', 'cpf']) {
+    if (data[field] == null) continue;
+    const other = SELECT.one.from('futebol.Players').columns('ID').where({ [field]: data[field] });
+    if (id) other.where({ ID: { '!=': id } });
+    if (await other) {
+      req.error(409, field === 'email' ? 'Já existe um jogador com este e-mail' : 'Já existe um jogador com este CPF', field);
+    }
+  }
+}
+
+/**
+ * Colunas calculadas da lista (#12), só quando pedidas no $select:
+ * - statusCriticality: cor do status;
+ * - attendanceRate: % dos jogos realizados (desde o cadastro) em que confirmou presença;
+ * - openAmount: soma das cobranças ainda não quitadas.
+ */
+/** A consulta pediu esta coluna? Sem $select (ou com *), pediu todas. */
+function selects(req, name) {
+  const columns = req.query.SELECT.columns;
+  return !columns || columns.some((c) => c === '*' || c.ref?.at(-1) === name);
+}
+
+async function addPlayerFigures(result, req) {
+  const rows = [result].flat().filter((r) => r?.ID);
+  if (!rows.length) return;
+  const wants = (name) => selects(req, name);
+
+  if (wants('statusCriticality')) for (const r of rows) r.statusCriticality = STATUS_CRITICALITY[r.status] ?? 0;
+
+  const ids = rows.map((r) => r.ID);
+  if (wants('openAmount')) {
+    const sums = await SELECT.from('futebol.Charges')
+      .columns('player_ID', 'sum(amount) as total')
+      .where({ player_ID: { in: ids }, status: { in: OPEN_CHARGE } })
+      .groupBy('player_ID');
+    const byPlayer = new Map(sums.map((s) => [s.player_ID, Number(s.total)]));
+    for (const r of rows) r.openAmount = byPlayer.get(r.ID) ?? 0;
+  }
+
+  if (wants('attendanceRate')) {
+    const games = await SELECT.from('futebol.Events')
+      .columns('ID', 'eventDate')
+      .where({ status: 'COMPLETED', 'eventType.category': 'MATCH' });
+    const confirmed = games.length
+      ? await SELECT.from('futebol.Attendances')
+          .columns('player_ID', 'event_ID')
+          .where({ player_ID: { in: ids }, status: 'CONFIRMED', event_ID: { in: games.map((g) => g.ID) } })
+      : [];
+    const since = await SELECT.from('futebol.Players').columns('ID', 'createdAt').where({ ID: { in: ids } });
+    const createdAt = new Map(since.map((p) => [p.ID, String(p.createdAt ?? '').slice(0, 10)]));
+    for (const r of rows) {
+      const played = games.filter((g) => g.eventDate >= (createdAt.get(r.ID) ?? '')).map((g) => g.ID);
+      const went = confirmed.filter((a) => a.player_ID === r.ID && played.includes(a.event_ID)).length;
+      r.attendanceRate = played.length ? Math.round((went / played.length) * 100) : null;
+    }
   }
 }
 

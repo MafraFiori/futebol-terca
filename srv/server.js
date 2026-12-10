@@ -44,6 +44,9 @@ function securityHeaders() {
         imgSrc: ["'self'", 'data:', 'blob:', 'https://ui5.sap.com'],
         fontSrc: ["'self'", 'data:', 'https://ui5.sap.com'],
         connectSrc: ["'self'", 'https://ui5.sap.com'],
+        // "Exportar para Excel" (sap.ui.export, #12) monta a planilha num Web
+        // Worker criado a partir de um blob:. Só workers; scripts seguem sem blob:.
+        workerSrc: ["'self'", 'blob:'],
         upgradeInsecureRequests: cds.env.production ? [] : null,
       },
     },

@@ -72,3 +72,22 @@ test("iniciais do avatar", () => {
   expect(formatter.initials("  zé ")).toBe("Z");
   expect(formatter.initials(null)).toBe("");
 });
+
+test("cor do status a partir do UI.Criticality", () => {
+  expect(formatter.criticalityState(3)).toBe("Success");
+  expect(formatter.criticalityState("2")).toBe("Warning");
+  expect(formatter.criticalityState(1)).toBe("Error");
+  expect(formatter.criticalityState(0)).toBe("None");
+  expect(formatter.criticalityState(null)).toBe("None");
+});
+
+test("erro dentro do $batch do submitChanges", () => {
+  const failed = {
+    __batchResponses: [
+      { response: { statusCode: "409", body: JSON.stringify({ error: { message: { value: "CPF repetido" } } }) } },
+    ],
+  };
+  expect(errors.batchMessage(failed, "x")).toBe("CPF repetido");
+  expect(errors.batchMessage({ __batchResponses: [{ __changeResponses: [{ statusCode: "201" }] }] }, "x")).toBeNull();
+  expect(errors.batchMessage(undefined, "x")).toBeNull();
+});

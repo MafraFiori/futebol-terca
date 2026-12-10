@@ -30,6 +30,7 @@ test("CSP: script só do próprio site e da CDN do UI5, nada embutido", async ()
   const csp = res.headers["content-security-policy-report-only"] ?? res.headers["content-security-policy"];
   expect(csp).toMatch(/script-src 'self' https:\/\/ui5\.sap\.com/);
   expect(csp).not.toMatch(/script-src[^;]*unsafe/); // nem unsafe-inline nem unsafe-eval
+  expect(csp).toMatch(/worker-src 'self' blob:/); // exportar para Excel (#12)
   expect(res.data).not.toMatch(/<script>(?!<\/script>)/); // nenhum <script> com código dentro
 });
 

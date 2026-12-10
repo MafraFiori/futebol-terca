@@ -228,14 +228,14 @@
           "level": 1
         },
         "players": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Players",
           "id": "players",
           "level": 1
         },
         "playerDetail": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "PlayerDetail",
           "id": "playerDetail",
           "level": 2
         },

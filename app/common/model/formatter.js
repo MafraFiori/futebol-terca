@@ -12,6 +12,14 @@ sap.ui.define([], function () {
       var sFirst = aParts[0].charAt(0);
       var sLast = aParts.length > 1 ? aParts[aParts.length - 1].charAt(0) : "";
       return (sFirst + sLast).toUpperCase();
+    },
+
+    /**
+     * UI.Criticality do backend → ValueState do ObjectStatus (#12):
+     * 1 vermelho, 2 amarelo, 3 verde; o resto fica neutro.
+     */
+    criticalityState: function (iCriticality) {
+      return { 1: "Error", 2: "Warning", 3: "Success" }[Number(iCriticality)] || "None";
     }
   };
 });
