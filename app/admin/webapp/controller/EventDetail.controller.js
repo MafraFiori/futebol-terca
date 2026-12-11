@@ -1,5 +1,5 @@
 // Detalhe do evento (issue #14): ObjectPage ligado a /Events(guid'...'),
-// edição no grupo adiado "changes" e as actions publicar/cancelar.
+// edição no grupo adiado "changes" e as actions publicar/cancelar; votação (#22).
 sap.ui.define(
   [
     "futebol/common/controller/BaseController",
@@ -7,10 +7,15 @@ sap.ui.define(
     "sap/ui/core/Messaging",
     "sap/m/MessageToast",
     "sap/m/MessageBox",
+    "sap/ui/model/Filter",
+    "sap/ui/model/FilterOperator",
+    "sap/ui/core/format/DateFormat",
     "futebol/common/model/errors"
   ],
-  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, errors) {
+  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, DateFormat, errors) {
     "use strict";
+
+    var WHEN = DateFormat.getDateTimeInstance({ pattern: "dd/MM HH:mm" });
 
     return BaseController.extend("futebol.admin.controller.EventDetail", {
       onInit: function () {
@@ -40,6 +45,12 @@ sap.ui.define(
                   this._setBusy(false);
                   if (!oEvent.getParameter("data")) {
                     this.getRouter().getTargets().display("notFound");
+                    return;
+                  }
+                  // Notas da partida: o filtro depende do evento carregado.
+                  var oRatings = this.byId("stRatings");
+                  if (oRatings.isInitialised && oRatings.isInitialised()) {
+                    oRatings.rebindTable();
                   }
                 }.bind(this)
               }
@@ -188,10 +199,76 @@ sap.ui.define(
       /** Recarrega o evento (status, botões, contagens) e a lista de presenças. */
       _refresh: function () {
         this.getView().getElementBinding().refresh(true);
-        var oTable = this.byId("stAttendances");
-        if (oTable.isInitialised && oTable.isInitialised()) {
-          oTable.rebindTable();
+        ["stAttendances", "stRatings"].forEach(
+          function (sId) {
+            var oTable = this.byId(sId);
+            if (oTable.isInitialised && oTable.isInitialised()) {
+              oTable.rebindTable();
+            }
+          }.bind(this)
+        );
+      },
+
+      // ---------- Votação (#22) ----------
+
+      /** "3 de 12 votaram · até 13/12 22:00" ou "Encerrada: 10 de 12 votaram". */
+      votingText: function (iSubmitted, iTotal, oUntil, oClosed) {
+        if (!oUntil) {
+          return "";
         }
+        if (oClosed) {
+          return this.getText("event.votingClosed", [iSubmitted || 0, iTotal || 0]);
+        }
+        return this.getText("event.votingOpen", [iSubmitted || 0, iTotal || 0, WHEN.format(new Date(oUntil))]);
+      },
+
+      onOpenVoting: function () {
+        var sAction = this.getText("event.openVoting");
+        MessageBox.confirm(this.getText("event.confirmOpenVoting", [this._title()]), {
+          title: sAction,
+          actions: [sAction, MessageBox.Action.CANCEL],
+          emphasizedAction: sAction,
+          onClose: function (sChosen) {
+            if (sChosen !== sAction) {
+              return;
+            }
+            this.callAction("Events_openVoting", { ID: this._id() }).then(
+              function (oResult) {
+                this._refresh();
+                MessageToast.show(this.getText("event.votingOpened", [oResult.voters]));
+              }.bind(this),
+              function () {} // o erro já apareceu
+            );
+          }.bind(this)
+        });
+      },
+
+      onCloseVoting: function () {
+        var sAction = this.getText("event.closeVoting");
+        MessageBox.confirm(this.getText("event.confirmCloseVoting"), {
+          title: sAction,
+          actions: [sAction, MessageBox.Action.CANCEL],
+          emphasizedAction: sAction,
+          onClose: function (sChosen) {
+            if (sChosen !== sAction) {
+              return;
+            }
+            this.callAction("Events_closeVoting", { ID: this._id() }).then(
+              function (oResult) {
+                this._refresh();
+                MessageToast.show(this.getText("event.votingClosedToast", [oResult.submitted, oResult.voters]));
+              }.bind(this),
+              function () {}
+            );
+          }.bind(this)
+        });
+      },
+
+      onBeforeRebindRatings: function (oEvent) {
+        var oContext = this.getView().getBindingContext();
+        oEvent
+          .getParameter("bindingParams")
+          .filters.push(new Filter("event_ID", FilterOperator.EQ, oContext ? oContext.getProperty("ID") : "00000000-0000-0000-0000-000000000000"));
       },
 
       _id: function () {

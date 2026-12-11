@@ -240,8 +240,8 @@
           "level": 2
         },
         "voting": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Voting",
           "id": "voting",
           "level": 1
         },

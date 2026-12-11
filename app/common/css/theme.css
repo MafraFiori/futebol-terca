@@ -129,3 +129,30 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
 .ftBalanceValue .sapMObjectNumberText {
   font-size: 1.25rem;
 }
+
+/* Votação (#22): cartões da cédula, estrelas grandes e o troféu do craque. */
+.ftBallot {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-bottom: 5rem; /* o rodapé flutuante (Enviar votos) não cobre o último cartão */
+}
+.ftBallotList .ftBallotCard {
+  background: var(--sapTile_Background);
+  border-radius: 0.75rem;
+  box-shadow: var(--sapContent_Shadow0);
+  margin-bottom: 0.5rem;
+}
+.ftBallotName {
+  flex: 1 1 8rem;
+  min-width: 8rem;
+}
+.ftBallotActions {
+  flex-wrap: nowrap;
+}
+.ftMvpButton[data-mvp="on"] .sapMBtnInner {
+  background: var(--sapButton_Attention_Background);
+  color: var(--sapButton_Attention_TextColor);
+}
+.ftVotingHint {
+  color: var(--sapContent_LabelColor);
+}

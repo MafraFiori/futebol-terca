@@ -42,6 +42,12 @@
             press=".onCancelEvent"/>
           <Button id="btnDelete" text="{i18n>event.delete}" icon="sap-icon://delete" type="Reject"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'DRAFT' }" press=".onDelete"/>
+          <!-- Votação (#22): só jogo, depois de publicado; abrir marca como realizado. -->
+          <Button id="btnOpenVoting" text="{i18n>event.openVoting}" icon="sap-icon://favorite" type="Emphasized"
+            visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; !${votingOpenUntil} &amp;&amp; ${status} !== 'DRAFT' &amp;&amp; ${status} !== 'CANCELLED' }"
+            press=".onOpenVoting"/>
+          <Button id="btnCloseVoting" text="{i18n>event.closeVoting}" icon="sap-icon://locked"
+            visible="{= !!${votingOpenUntil} &amp;&amp; !${votingClosedAt} }" press=".onCloseVoting"/>
         </uxap:actions>
       </uxap:ObjectPageDynamicHeaderTitle>
     </uxap:headerTitle>
@@ -62,6 +68,12 @@
         <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
           <Label text="{i18n>event.confirmed}"/>
           <Text id="confirmedField" text="{= ${confirmedCount} + ' / ' + ((${outfieldSlots} || 0) + (${goalkeeperSlots} || 0) || ${slots} || '—') }"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${votingOpenUntil} }">
+          <Label text="{i18n>event.voting}"/>
+          <ObjectStatus id="votingField" icon="sap-icon://favorite"
+            state="{= ${votingClosedAt} ? 'None' : 'Information' }"
+            text="{parts: ['ballotsSubmitted', 'ballotsTotal', 'votingOpenUntil', 'votingClosedAt'], formatter: '.votingText'}"/>
         </VBox>
         <VBox class="sapUiSmallMarginBottom">
           <Label text="{i18n>event.deadline}"/>
@@ -117,6 +129,26 @@
                   <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
                     title="{i18n>event.attendancesEmpty}" description="{i18n>event.attendancesEmptyHint}"
                     enableVerticalResponsiveness="true"/>
+                </noData>
+              </Table>
+            </smartTable:SmartTable>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <!-- Notas da partida (#22): só depois de encerrada, e só agregados (média,
+           quantos votaram, votos de craque): ninguém vê quem votou em quem. -->
+      <uxap:ObjectPageSection id="secRatings" title="{i18n>event.section.ratings}" titleUppercase="false"
+        visible="{= !!${votingClosedAt} }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartTable:SmartTable id="stRatings" entitySet="EventRatings"
+              tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="true"
+              enableAutoBinding="true" header="{i18n>event.ratings}" showRowCount="true" demandPopin="true"
+              beforeRebindTable=".onBeforeRebindRatings" requestAtLeastFields="player_ID,event_ID">
+              <Table growing="true" growingThreshold="40">
+                <noData>
+                  <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                    title="{i18n>event.ratingsEmpty}" enableVerticalResponsiveness="true"/>
                 </noData>
               </Table>
             </smartTable:SmartTable>

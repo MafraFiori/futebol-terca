@@ -1,4 +1,4 @@
-// Handlers do PlayerService: agenda e presença (issue #15) e cobranças (#18).
+// Handlers do PlayerService: agenda e presença (issue #15), cobranças (#18) e votação (#22).
 // As regras ficam em srv/lib/attendance.js; aqui só a ligação com o serviço.
 import cds from '@sap/cds';
 import * as settings from './lib/settings.js';
@@ -7,6 +7,7 @@ import { addMeFigures } from './lib/me.js';
 import { startInstant, localDate } from './lib/time.js';
 import { CHARGE_CRITICALITY, informPayment } from './lib/charges.js';
 import { chargePix } from './lib/pix.js';
+import { isOpen, updateBallotItem, submitVotes } from './lib/voting.js';
 import {
   ATTENDANCE_CRITICALITY,
   confirmedCounts,
@@ -26,7 +27,7 @@ const FIGURES = [
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, MyCharges, EventAttendees } = this.entities;
+    const { Me, MyEvents, MyCharges, EventAttendees, MyBallots, BallotItems } = this.entities;
 
     registerFixedValues(this);
 
@@ -56,6 +57,24 @@ export default class PlayerService extends cds.ApplicationService {
         if (row && 'status' in row) row.statusCriticality = ATTENDANCE_CRITICALITY[row.status] ?? 0;
       }
     });
+
+    // Votação (#22): regras em srv/lib/voting.js; erro com status vira resposta.
+    const guarded = (fn) => async (req) => {
+      try {
+        return await fn(req);
+      } catch (err) {
+        if (err.status) return req.reject(err.status, err.message, err.target);
+        throw err;
+      }
+    };
+    this.after('READ', MyBallots, (result) => {
+      for (const row of [result].flat()) if (row && 'votingOpenUntil' in row) row.isOpen = isOpen(row);
+    });
+    this.on('UPDATE', BallotItems, guarded(async (req) => {
+      await updateBallotItem(keyOf(req), req.user.id, req.data);
+      return this.run(SELECT.one.from(BallotItems, keyOf(req)));
+    }));
+    this.on('submitVotes', guarded((req) => submitVotes(req.data.ballotId, req.user.id)));
 
     return super.init();
   }

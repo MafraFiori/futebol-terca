@@ -3,6 +3,7 @@ using from './annotations/players';
 using from './annotations/events';
 using from './annotations/payments';
 using from './annotations/cashflow';
+using from './annotations/voting';
 
 @requires: 'Admin'
 service AdminService {
@@ -55,12 +56,36 @@ service AdminService {
         virtual null as statusCriticality : Integer,
         virtual null as confirmedCount    : Integer,
         virtual null as waitlistCount     : Integer,
+        virtual null as ballotsTotal      : Integer, // votação (#22): cédulas criadas
+        virtual null as ballotsSubmitted  : Integer, // e já enviadas
     } excluding { cover, coverMimeType, votes } // capa: tipos e eventos sociais (#25)
     actions {
         // Devolve quantos jogadores foram chamados.
         action publish() returns Integer;
         action cancel(reason : String(200));
+        // Votação (#22): abrir marca o jogo como realizado e cria as cédulas;
+        // encerrar descarta o que não foi enviado e recalcula os ratings.
+        action openVoting()  returns VotingResult;
+        action closeVoting() returns VotingResult;
     };
+
+    type VotingResult {
+        voters    : Integer; // cédulas (jogadores confirmados)
+        submitted : Integer; // enviadas (no encerramento)
+        openUntil : Timestamp;
+    }
+
+    // Notas da partida (#22): só agregados, nunca quem votou em quem.
+    @readonly
+    entity EventRatings as projection on futebol.GameRatings {
+        *,
+        player.fullName as playerName,
+        player.nickname as playerNickname,
+    };
+
+    // Rating de cada jogador pela média das médias (seção 4.1).
+    @readonly
+    entity PlayerRatings as projection on futebol.PlayerRatings;
 
     // Presenças do evento: o admin acompanha aqui; quem confirma é o jogador (#15).
     @readonly

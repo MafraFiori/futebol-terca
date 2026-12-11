@@ -4,7 +4,7 @@ using from './annotations/home';
 using from './annotations/charges';
 
 // Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
-// As próximas issues completam (#19 financeiro, #22 votação...).
+// As próximas issues completam (#23 notificações, #32 gols...).
 @requires: 'Player'
 service PlayerService {
     // Cada jogador só enxerga a própria linha.
@@ -168,6 +168,58 @@ service PlayerService {
             virtual null as position_text     : String(60),
             virtual null as statusCriticality : Integer,
     } where status in ('CONFIRMED', 'WAITLIST') and player.ID is not null;
+
+    // Votação (#22; seções 5.2 e 6.5). As cédulas do jogador, uma por jogo em
+    // que confirmou: aberta, enviada ou encerrada. isOpen diz se ainda aceita voto.
+    @readonly
+    @restrict: [{ grant: 'READ', where: 'voter_ID = $user' }]
+    entity MyBallots as projection on futebol.Ballots {
+        key ID,
+            voter.ID              as voter_ID,
+            event.ID              as eventId,
+            event.title           as title,
+            event.eventDate       as eventDate,
+            event.startTime       as startTime,
+            event.location        as location,
+            event.score           as score,
+            event.votingOpenUntil as votingOpenUntil,
+            event.votingClosedAt  as votingClosedAt,
+            submittedAt,
+            virtual null as isOpen : Boolean,
+    };
+
+    // O rascunho da cédula: um colega por linha, com nota e craque editáveis
+    // até o envio (srv/lib/voting.js confere dono, janela e regras).
+    @restrict: [
+        { grant: 'READ', where: 'voter_ID = $user' },
+        { grant: 'UPDATE', to: 'Player' },
+    ]
+    entity BallotItems as projection on futebol.BallotItems {
+        key ID,
+            ballot.ID                as ballot_ID,
+            ballot.voter.ID          as voter_ID,
+            ballot.event.ID          as eventId,
+            ratedPlayer.ID           as ratedPlayer_ID,
+            ratedPlayer.fullName     as playerName,
+            ratedPlayer.nickname     as playerNickname,
+            ratedPlayer.position     as position,
+            rating,
+            mvp,
+            virtual null as position_text : String(60),
+    };
+
+    // Envia a cédula: todos avaliados, no máximo um craque; depois, só leitura.
+    action submitVotes(ballotId : UUID) returns VotesResult;
+
+    type VotesResult {
+        submittedAt : Timestamp;
+        votes       : Integer;
+        resultsAt   : Timestamp; // quando a votação fecha e o rating sai
+    }
+
+    // Seção 4.1: o último jogo realizado (Início e votação).
+    @readonly
+    entity LastMatch as projection on futebol.LastMatch;
 
     // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
     @readonly

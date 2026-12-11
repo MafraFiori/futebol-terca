@@ -25,6 +25,8 @@ export async function addMeFigures(result) {
   const player = await SELECT.one.from('futebol.Players').columns('cpf', 'totalGames').where({ ID: me.ID });
   me.maskedCpf = maskCpf(player?.cpf);
   me.inEvaluation = (player?.totalGames ?? 0) < (s.minGamesForRating ?? 3);
+  // Antes do mínimo de jogos avaliados, o rating não sai nem pela API (#22).
+  if (me.inEvaluation && 'rating' in me) me.rating = null;
 
   const open = await SELECT.one
     .from('futebol.Charges')
@@ -59,19 +61,16 @@ export async function addMeFigures(result) {
   me.gamesThisYear = games.filter((g) => g.status === 'CONFIRMED').length;
   me.attendanceRate = games.length ? Math.round((me.gamesThisYear / games.length) * 100) : null;
 
-  // Votação aberta esperando o voto dele: jogo realizado em que confirmou,
-  // ainda na janela, e sem voto enviado (#22).
-  const now = new Date().toISOString();
-  const ballots = await SELECT.from('futebol.Attendances')
-    .columns('event_ID')
-    .where({ player_ID: me.ID, status: 'CONFIRMED', 'event.status': 'COMPLETED', 'event.votingOpenUntil': { '>': now } });
-  let votingOpen = false;
-  if (ballots.length && s.votingEnabled !== false) {
-    const voted = await SELECT.from('futebol.Votes')
-      .columns('event_ID')
-      .where({ voter_ID: me.ID, event_ID: { in: ballots.map((b) => b.event_ID) } });
-    const done = new Set(voted.map((v) => v.event_ID));
-    votingOpen = ballots.some((b) => !done.has(b.event_ID));
-  }
-  me.votingOpen = votingOpen;
+  // Votação aberta esperando o voto dele: cédula ainda não enviada de um jogo
+  // com a votação na janela (#22).
+  const pending = await SELECT.one
+    .from('futebol.Ballots')
+    .columns('ID')
+    .where({
+      voter_ID: me.ID,
+      submittedAt: null,
+      'event.votingClosedAt': null,
+      'event.votingOpenUntil': { '>': new Date().toISOString() },
+    });
+  me.votingOpen = s.votingEnabled !== false && !!pending;
 }

@@ -487,6 +487,7 @@ entity Events : cuid, managed {
     prices               : Composition of many EventPrices
                                on prices.event = $self;
     votingOpenUntil      : Timestamp;
+    votingClosedAt       : Timestamp; // encerrada: as notas entram no rating (#22)
     score                : String(20);
     notes                : String(500);
     attendances          : Composition of many Attendances
@@ -671,18 +672,99 @@ view Balance as
             coalesce(sum(net), 0)      as balance : Decimal(11, 2)
     };
 
-// ---------- Votação ----------
-entity Votes : cuid, managed {
+// ---------- Votação (#22; seções 5.2 e 5.4) ----------
+// Cédula: uma por jogador cadastrado que confirmou a partida, criada ao abrir
+// a votação. Diz quem já votou (submittedAt); as notas não ficam aqui.
+entity Ballots : cuid {
     event       : Association to Events not null;
     voter       : Association to Players not null;
-    ratedPlayer : Association to Players not null;
-    rating      : Integer @assert.range: [
-        1,
-        5
-    ];
-    mvp         : Boolean default false; // "craque da partida" (1 por eleitor)
+    submittedAt : Timestamp;
+    items       : Composition of many BallotItems
+                      on items.ballot = $self;
 }
-// unique (event, voter, ratedPlayer); voter != ratedPlayer
+// unique (event, voter)
+
+// Rascunho da cédula: um colega por linha (nunca o próprio eleitor). Existe só
+// enquanto a cédula não é enviada: no envio vira Votes e é apagado.
+entity BallotItems : cuid {
+    ballot      : Association to Ballots not null;
+    ratedPlayer : Association to Players not null;
+    @assert.range: [1, 5]
+    rating      : Integer;
+    mvp         : Boolean default false; // "craque da partida" (no máximo 1 por cédula)
+}
+
+// Voto definitivo. Anônimo: sem eleitor (só com anonymousVotes desligado) e sem
+// managed/createdAt, que permitiriam ligar o voto à cédula pela hora do envio.
+entity Votes : cuid {
+    event       : Association to Events not null;
+    voter       : Association to Players; // vazio com votos anônimos (padrão)
+    ratedPlayer : Association to Players not null;
+    @assert.range: [1, 5]
+    rating      : Integer not null;
+    mvp         : Boolean default false;
+}
+
+// Nota de cada jogador em cada partida com a votação encerrada (seção 5.4).
+view GameRatingRows as
+    select from Votes {
+        key event.ID                                          as event_ID  : UUID,
+        key ratedPlayer.ID                                    as player_ID : UUID,
+            cast(avg(rating) as Decimal(4, 2))                as average   : Decimal(4, 2),
+            count(1)                                          as votes     : Integer,
+            sum(case when mvp = true then 1 else 0 end)       as mvpVotes  : Integer
+    }
+    where
+        event.votingClosedAt is not null
+    group by
+        event.ID,
+        ratedPlayer.ID;
+
+// As linhas acima com o jogador e o evento (nome na tela do admin).
+view GameRatings as
+    select from GameRatingRows
+    mixin {
+        player : Association to Players on player.ID = $projection.player_ID;
+        event  : Association to Events on event.ID = $projection.event_ID;
+    }
+    into {
+        *,
+        player,
+        event
+    };
+
+// Seção 4.1: média das médias por partida (cada jogo pesa igual, independentemente
+// de quantos votaram). Players.rating guarda o valor do método configurado.
+view PlayerRatings as
+    select from GameRatingRows {
+        key player_ID,
+            cast(avg(average) as Decimal(4, 2)) as rating : Decimal(4, 2),
+            count(1)                            as games  : Integer
+    }
+    group by
+        player_ID;
+
+// Seção 4.1: o último jogo realizado.
+view LastMatch as
+    select from Events {
+        key ID,
+            title,
+            eventDate,
+            startTime,
+            location,
+            score,
+            votingOpenUntil,
+            votingClosedAt
+    }
+    where
+            status             = 'COMPLETED'
+        and eventType.category = 'MATCH'
+        and eventDate          = (
+            select max(e.eventDate) from Events as e
+            where
+                    e.status             = 'COMPLETED'
+                and e.eventType.category = 'MATCH'
+        );
 
 // ---------- Notificações / auditoria ----------
 entity Notifications : cuid, managed {

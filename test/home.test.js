@@ -97,8 +97,11 @@ test("votação aberta até ela votar", async () => {
   const game = await event(addDays(today, -1), "COMPLETED", { votingOpenUntil: open });
   await attend(game, "CONFIRMED");
   await attend(game, "CONFIRMED", bia);
+  // A cédula nasce ao abrir a votação (#22); enviada, o aviso some.
+  const ballot = cds.utils.uuid();
+  await cds.db.run(INSERT.into("futebol.Ballots").entries({ ID: ballot, event_ID: game, voter_ID: ana }));
   expect((await GET(ME, session)).data.value[0].votingOpen).toBe(true);
-  await cds.db.run(INSERT.into("futebol.Votes").entries({ event_ID: game, voter_ID: ana, ratedPlayer_ID: bia, rating: 4 }));
+  await cds.db.run(UPDATE("futebol.Ballots", ballot).set({ submittedAt: new Date().toISOString() }));
   expect((await GET(ME, session)).data.value[0].votingOpen).toBe(false);
 });
 
