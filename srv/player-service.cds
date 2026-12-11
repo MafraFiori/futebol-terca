@@ -1,6 +1,7 @@
 using { futebol } from '../db/schema';
 using from './annotations/agenda';
 using from './annotations/home';
+using from './annotations/charges';
 
 // Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
 // As próximas issues completam (#19 financeiro, #22 votação...).
@@ -104,7 +105,40 @@ service PlayerService {
         status           : String(10);
         waitlistPosition : Integer;
         promoted         : Boolean; // a desistência liberou vaga para alguém da fila
+        chargeId         : UUID; // avulso confirmado: a diária, para ir direto ao pagamento (#18)
+        chargeAmount     : Decimal(9, 2);
     }
+
+    // Financeiro (#18; seção 5.2): as cobranças do próprio jogador, com o PIX
+    // copia e cola e o QR. Comprovante e "informar pagamento" chegam na #19.
+    @readonly
+    @restrict: [{ grant: 'READ', where: 'player_ID = $user' }]
+    entity MyCharges as projection on futebol.Charges {
+        key ID,
+            player.ID              as player_ID,
+            chargeType,
+            referenceMonth,
+            event.ID               as eventId,
+            event.title            as eventTitle,
+            event.eventDate        as eventDate,
+            description,
+            amount,
+            dueDate,
+            status,
+            pixKey.receiverName    as pixReceiverName,
+            pixKey.keyValue        as pixKeyValue,
+            txid,
+            pixCopyPaste,
+            qrCodeUrl,
+            reportedAt,
+            approvedAt,
+            rejectionReason,
+            createdAt,
+            virtual null as status_text       : String(60),
+            virtual null as chargeType_text   : String(60),
+            virtual null as statusCriticality : Integer,
+            virtual null as overdue           : Boolean, // pendente com vencimento já passado
+    };
 
     // "Quem vai": confirmados e lista de espera dos eventos em que o jogador foi
     // chamado (filtro no player-service.js). Quem recusou ou não respondeu não aparece.

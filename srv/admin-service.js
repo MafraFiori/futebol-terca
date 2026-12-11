@@ -10,6 +10,8 @@ import { register as registerFixedValues } from './lib/fixed-values.js';
 import { isValidCpf } from './lib/cpf.js';
 import { register as registerPlayerActions } from './lib/player-actions.js';
 import { register as registerEventActions } from './lib/event-actions.js';
+import { generateMonthlyFees } from './lib/charges.js';
+import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
 
@@ -36,6 +38,17 @@ export default class AdminService extends cds.ApplicationService {
     registerFixedValues(this);
     registerPlayerActions(this);
     registerEventActions(this);
+
+    this.on('generateMonthlyFees', async (req) => {
+      try {
+        const result = await generateMonthlyFees(req.data.referenceMonth);
+        await audit('GENERATE_MONTHLY_FEES', 'Charges', result.referenceMonth, result);
+        return result;
+      } catch (err) {
+        if (err.status) return req.reject(err.status, err.message, 'referenceMonth');
+        throw err;
+      }
+    });
 
     this.before(['CREATE', 'UPDATE'], Players, validatePlayer);
     this.after('READ', Players, addPlayerFigures);

@@ -1,8 +1,26 @@
 // Vou / Não vou (issue #15), usado pela agenda e pelo detalhe do evento.
 // As regras estão no servidor (srv/lib/attendance.js); aqui só chamar a action,
-// confirmar a desistência e contar o resultado ao jogador.
-sap.ui.define(["sap/m/MessageBox", "sap/m/MessageToast"], function (MessageBox, MessageToast) {
+// confirmar a desistência e contar o resultado ao jogador. Avulso que confirma
+// um jogo recebe a diária (#18): o app mostra o valor e oferece pagar na hora.
+sap.ui.define(["sap/m/MessageBox", "sap/m/MessageToast", "sap/ui/core/format/NumberFormat"], function (MessageBox, MessageToast, NumberFormat) {
   "use strict";
+
+  var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
+
+  /** "Presença confirmada. A diária deste jogo é R$ 25,00." → Pagar agora / Depois. */
+  function offerPayment(oController, oResult) {
+    var sPay = oController.getText("presence.payNow");
+    MessageBox.confirm(oController.getText("presence.dropInFee", [MONEY.format(Number(oResult.chargeAmount) || 0)]), {
+      title: oController.getText("presence.confirmedTitle"),
+      actions: [sPay, oController.getText("presence.payLater")],
+      emphasizedAction: sPay,
+      onClose: function (sChosen) {
+        if (sChosen === sPay) {
+          oController.navTo("chargeDetail", { chargeId: oResult.chargeId });
+        }
+      }
+    });
+  }
 
   /** Nunca rejeita: em erro, o callAction já mostrou a mensagem e a promise fica pendente. */
   function run(oController, sAction, oRow) {
@@ -57,6 +75,10 @@ sap.ui.define(["sap/m/MessageBox", "sap/m/MessageToast"], function (MessageBox, 
 
     confirm: function (oController, oRow) {
       return run(oController, "MyEvents_confirm", oRow).then(function (oResult) {
+        if (oResult.chargeId) {
+          offerPayment(oController, oResult);
+          return;
+        }
         MessageToast.show(
           oResult.status === "WAITLIST"
             ? oController.getText("presence.waitlisted", [oResult.waitlistPosition])

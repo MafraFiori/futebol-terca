@@ -160,7 +160,7 @@ O Web Service gratuito do Render dorme após 15 min sem tráfego e leva cerca de
 | Job | Quando roda (configurável) | O que faz |
 |---|---|---|
 | `gerarAgenda` | Diário | Cria/publica os próximos jogos (e churrascos) conforme a recorrência configurada |
-| `gerarMensalidades` | Dia configurado do mês | Cria cobranças `MENSALIDADE` para mensalistas ativos |
+| `gerarMensalidades` | Dia configurado do mês | Cria cobranças `MENSALIDADE` para mensalistas ativos. Idempotente: quem já tem cobrança da competência, em qualquer status, não ganha outra (cancelar = dispensar do mês). Mesma função da action do admin `generateMonthlyFees(referenceMonth)` (#18) |
 | `lembretesVencimento` | Diário, respeitando dias antes/depois e horário silencioso | Avisa cobranças vencendo / vencidas |
 | `lembreteConfirmacao` | X horas antes do prazo | Lembra quem não respondeu ao jogo de terça |
 | `fecharConfirmacoes` | No prazo do evento | Fecha lista, promove lista de espera (jogadores do grupo primeiro, depois convidados) e gera as cobranças dos convidados promovidos |
@@ -612,7 +612,7 @@ entity AuditLog : cuid, managed {
 | `MyEvents` (projeção de `Attendances` + evento) | Próximos eventos e respostas |
 | `action confirmar()` / `recusar()` (bound em `MyEvents`) | Respeita prazo e vagas; sem vaga → `ESPERA` com posição na fila. Recusar libera vaga e promove o 1º da fila (com notificação) |
 | `action confirmar(priceTierId)` em evento `SOCIAL` (churrasco, fim de ano...) | Independente do jogo. `POR_PESSOA`: cria `Charge` tipo `EVENTO` com o valor da faixa e o PIX do evento e devolve a cobrança. `RATEIO`: só registra; as cobranças nascem no `fecharLista()`. `GRATUITO`: sem cobrança. Recusar antes do evento cancela a cobrança pendente |
-| `action confirmar()` em `JOGO` por jogador **avulso** | Cria `Charge` tipo `DIARIA` (valor `Settings.valorDiariaAvulso`, PIX `pixDiaria`). Recusar antes do prazo cancela a cobrança |
+| `action confirmar()` em `JOGO` por jogador **avulso** | Cria `Charge` tipo `DIARIA` (valor `Settings.valorDiariaAvulso`, PIX `pixDiaria`). Recusar antes do prazo cancela a cobrança. Detalhes (#18): a diária nasce só com a vaga garantida (na fila não; ao ser promovido, sim), usa a chave e o prazo de pagamento copiados para o evento, não é criada em jogo `GRATUITO` nem com a diária "a definir", e reconfirmar com uma diária ainda aberta não cria outra. Depois do prazo, desistir mantém a cobrança. A resposta traz `chargeId` e `chargeAmount` para o app oferecer o pagamento |
 | `MyGuests` + `action adicionarConvidado(eventId, nome, telefone, posicao)` / `removerConvidado()` | Até `maxConvidadosPorJogador` por evento. Se `convidadosSoAposPrazo`, o convidado entra em `ESPERA` e só é promovido depois do prazo, se sobrar vaga (jogadores do grupo têm prioridade). Gera cobrança `DIARIA_CONVIDADO` ou `CHURRASCO_CONVIDADO` **no nome de quem convidou** quando a vaga é garantida |
 | `MyCharges` | Cobranças do jogador, com `pixCopiaECola` e `qrCodeUrl` |
 | `action informarPagamento(comprovante)` | `PENDENTE/REJEITADO → INFORMADO`; notifica admins |

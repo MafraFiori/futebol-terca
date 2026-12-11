@@ -1,5 +1,6 @@
 // Regras de presença (issue #15; seções 5.2 e 6.4): confirmar, recusar, vagas
-// por posição e lista de espera com promoção automática.
+// por posição e lista de espera com promoção automática. A diária do avulso
+// (#18) nasce quando a vaga é garantida e cai se ele desistir até o prazo.
 //
 // evaluate() é a única fonte das regras: as actions a usam para decidir e os
 // campos calculados de MyEvents a usam para mostrar, antes do clique, por que
@@ -7,6 +8,7 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { startInstant, formatInstant, formatWhen } from './time.js';
+import { chargeDropIn, cancelDropIn } from './charges.js';
 
 const { SELECT, UPDATE, INSERT } = cds.ql;
 const ATTENDANCES = 'futebol.Attendances';
@@ -126,6 +128,7 @@ export function loadEvent(eventId) {
     .columns(
       'ID', 'title', 'status', 'eventDate', 'startTime', 'location', 'confirmationDeadline',
       'outfieldSlots', 'goalkeeperSlots', 'slots', 'eventType.category as category',
+      'chargeMode', 'pixKey_ID', 'paymentDeadline',
     )
     .where({ ID: eventId });
 }
@@ -159,7 +162,14 @@ export async function confirm(req, attendanceId) {
   const data = { status: rule.confirm, position, respondedAt: new Date().toISOString(), waitlistPosition: null };
   if (rule.confirm === 'WAITLIST') data.waitlistPosition = (await lastInQueue(event, current)) + 1;
   await UPDATE(ATTENDANCES, attendanceId).set(data);
-  return { status: data.status, waitlistPosition: data.waitlistPosition };
+  // Avulso com vaga garantida: diária no nome dele (o app oferece pagar na hora).
+  const charge = data.status === 'CONFIRMED' ? await chargeDropIn(event, current.player_ID, s) : null;
+  return {
+    status: data.status,
+    waitlistPosition: data.waitlistPosition,
+    chargeId: charge?.ID ?? null,
+    chargeAmount: charge?.amount ?? null,
+  };
 }
 
 /** Recusa (ou desiste). Se liberou uma vaga, promove o 1º da fila e avisa. */
@@ -179,6 +189,7 @@ export async function decline(req, attendanceId) {
     respondedAt: new Date().toISOString(),
     waitlistPosition: null,
   });
+  if (current.status === 'CONFIRMED') await cancelDropIn(event, current.player_ID);
 
   let promoted = null;
   if (current.status === 'WAITLIST') {
@@ -186,7 +197,7 @@ export async function decline(req, attendanceId) {
   } else if (current.status === 'CONFIRMED' && s.autoWaitlist) {
     promoted = await promoteFirst(event, current, s);
   }
-  return { status: 'DECLINED', waitlistPosition: null, promoted: !!promoted };
+  return { status: 'DECLINED', waitlistPosition: null, promoted: !!promoted, chargeId: null, chargeAmount: null };
 }
 
 /** Promove o 1º da fila do mesmo escopo (posição, no jogo), se houver vaga. */
@@ -211,6 +222,7 @@ async function promoteFirst(event, freed, s) {
       text: `Você saiu da lista de espera e está confirmado para ${formatWhen(event, s.timeZone)}${event.location ? ` (${event.location})` : ''}. Se não puder ir, avise no app.`.slice(0, 300),
       link: `#/agenda/${event.ID}`,
     });
+    await chargeDropIn(event, first.player_ID, s);
   }
   return first;
 }

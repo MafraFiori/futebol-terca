@@ -83,6 +83,17 @@ service AdminService {
     @readonly
     entity FixedValues as projection on futebol.FixedValues;
 
+    // Mensalidades (#18): uma por mensalista ativo na competência (AAAA-MM).
+    // Rodar de novo não duplica. O botão fica na tela de Pagamentos (#20) e o
+    // job do dia configurado chama a mesma função (#36).
+    action generateMonthlyFees(referenceMonth : String(7)) returns MonthlyFeesResult;
+
+    type MonthlyFeesResult {
+        referenceMonth : String(7);
+        created        : Integer; // cobranças novas
+        skipped        : Integer; // mensalistas que já tinham a da competência
+    }
+
     // Central de Configurações (#11; tela na #34). Uma linha só (ID = 1):
     // dá para ler e editar, não para criar nem apagar.
     @Capabilities: {

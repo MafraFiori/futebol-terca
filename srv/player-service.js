@@ -1,10 +1,11 @@
-// Handlers do PlayerService: agenda e presença (issue #15).
+// Handlers do PlayerService: agenda e presença (issue #15) e cobranças (#18).
 // As regras ficam em srv/lib/attendance.js; aqui só a ligação com o serviço.
 import cds from '@sap/cds';
 import * as settings from './lib/settings.js';
 import { register as registerFixedValues } from './lib/fixed-values.js';
 import { addMeFigures } from './lib/me.js';
-import { startInstant } from './lib/time.js';
+import { startInstant, localDate } from './lib/time.js';
+import { CHARGE_CRITICALITY } from './lib/charges.js';
 import {
   ATTENDANCE_CRITICALITY,
   confirmedCounts,
@@ -24,7 +25,7 @@ const FIGURES = [
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, EventAttendees } = this.entities;
+    const { Me, MyEvents, MyCharges, EventAttendees } = this.entities;
 
     registerFixedValues(this);
 
@@ -33,6 +34,8 @@ export default class PlayerService extends cds.ApplicationService {
     this.after('READ', MyEvents, addAgendaFigures);
     this.on('confirm', MyEvents, (req) => confirm(req, keyOf(req)));
     this.on('decline', MyEvents, (req) => decline(req, keyOf(req)));
+
+    this.after('READ', MyCharges, addChargeFigures);
 
     // Só os eventos para os quais o próprio jogador foi chamado.
     this.before('READ', EventAttendees, (req) => {
@@ -53,6 +56,31 @@ export default class PlayerService extends cds.ApplicationService {
     });
 
     return super.init();
+  }
+}
+
+/**
+ * Cor do status e "vencida" (pendente ou rejeitada com vencimento antes de hoje,
+ * no fuso do grupo). Status e vencimento vêm do banco pelo ID, sem depender do
+ * $select da tela.
+ */
+async function addChargeFigures(result, req) {
+  const rows = [result].flat().filter((r) => r?.ID);
+  if (!rows.length) return;
+  const columns = req.query.SELECT.columns;
+  const wanted = !columns || columns.some((c) => c === '*' || ['statusCriticality', 'overdue'].includes(c.ref?.at(-1)));
+  if (!wanted) return;
+
+  const today = localDate(new Date(), await settings.get('timeZone'));
+  const charges = await SELECT.from('futebol.Charges')
+    .columns('ID', 'status', 'dueDate')
+    .where({ ID: { in: rows.map((r) => r.ID) } });
+  const byId = new Map(charges.map((c) => [c.ID, c]));
+  for (const row of rows) {
+    const c = byId.get(row.ID);
+    if (!c) continue;
+    row.statusCriticality = CHARGE_CRITICALITY[c.status] ?? 0;
+    row.overdue = ['PENDING', 'REJECTED'].includes(c.status) && !!c.dueDate && c.dueDate < today;
   }
 }
 
