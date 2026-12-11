@@ -96,6 +96,8 @@ export default class AuthService extends cds.ApplicationService {
         mustChangePassword: false,
         loginAttempts: 0,
         lockedUntil: null,
+        // Quem pediu o link pode estar tirando alguém da conta: as outras sessões caem.
+        sessionsValidAfter: now(),
       });
       return startSession(req, reset.player_ID);
     });

@@ -8,6 +8,7 @@ import cds from '@sap/cds';
 import { ENTITY, defaults, normalize, invalidateNowAndAtEnd } from './lib/settings.js';
 import { register as registerFixedValues } from './lib/fixed-values.js';
 import { isValidCpf } from './lib/cpf.js';
+import { register as registerPlayerActions } from './lib/player-actions.js';
 
 const { SELECT, INSERT } = cds.ql;
 
@@ -32,6 +33,7 @@ export default class AdminService extends cds.ApplicationService {
     const { Settings, Players } = this.entities;
 
     registerFixedValues(this);
+    registerPlayerActions(this);
 
     this.before(['CREATE', 'UPDATE'], Players, validatePlayer);
     this.after('READ', Players, addPlayerFigures);
@@ -93,7 +95,8 @@ async function validatePlayer(req) {
  * Colunas calculadas da lista (#12), só quando pedidas no $select:
  * - statusCriticality: cor do status;
  * - attendanceRate: % dos jogos realizados (desde o cadastro) em que confirmou presença;
- * - openAmount: soma das cobranças ainda não quitadas.
+ * - openAmount: soma das cobranças ainda não quitadas;
+ * - pendingInvitationUntil: validade do convite ainda não aceito (#13).
  */
 /** A consulta pediu esta coluna? Sem $select (ou com *), pediu todas. */
 function selects(req, name) {
@@ -116,6 +119,15 @@ async function addPlayerFigures(result, req) {
       .groupBy('player_ID');
     const byPlayer = new Map(sums.map((s) => [s.player_ID, Number(s.total)]));
     for (const r of rows) r.openAmount = byPlayer.get(r.ID) ?? 0;
+  }
+
+  if (wants('pendingInvitationUntil')) {
+    const invitations = await SELECT.from('futebol.Invitations')
+      .columns('player_ID', 'max(expiresAt) as until')
+      .where({ player_ID: { in: ids }, acceptedAt: null, expiresAt: { '>': new Date().toISOString() } })
+      .groupBy('player_ID');
+    const byPlayer = new Map(invitations.map((i) => [i.player_ID, i.until]));
+    for (const r of rows) r.pendingInvitationUntil = byPlayer.get(r.ID) ?? null;
   }
 
   if (wants('attendanceRate')) {

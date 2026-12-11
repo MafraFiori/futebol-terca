@@ -33,7 +33,9 @@ function cookieOptions() {
 /** Cria (ou renova) a sessão: assina o JWT e grava o cookie. */
 export async function issueSession(res, playerId) {
   const days = await settings.get('sessionDays');
-  const token = jwt.sign({}, secret(), { subject: String(playerId), expiresIn: `${days}d` });
+  // issuedAtMs: o iat do JWT é em segundos; para saber se a sessão é anterior a
+  // uma redefinição de senha feita no mesmo segundo, precisa de milissegundos.
+  const token = jwt.sign({ issuedAtMs: Date.now() }, secret(), { subject: String(playerId), expiresIn: `${days}d` });
   res.cookie(COOKIE_NAME, token, { ...cookieOptions(), maxAge: days * 24 * 60 * 60 * 1000 });
 }
 
@@ -43,6 +45,13 @@ export function clearSession(res) {
 }
 
 const parseCookies = cookieParser();
+
+/** Token emitido antes de a senha ser redefinida (#13)? A sessão criada depois vale. */
+function issuedBefore(payload, validAfter) {
+  if (!validAfter) return false;
+  const issuedAt = payload.issuedAtMs ?? payload.iat * 1000;
+  return issuedAt < new Date(validAfter).getTime();
+}
 
 // Precisa declarar os 3 parâmetros: com menos, o CAP trata a função como fábrica.
 export default async function auth(req, res, next) {
@@ -62,9 +71,9 @@ export default async function auth(req, res, next) {
   // Busca papel e status no banco a cada request (e não no token), para que
   // inativar um jogador ou tirar o admin valha na hora, sem esperar o token expirar.
   const player = await cds.db.run(
-    SELECT.one.from('futebol.Players').columns('ID', 'isAdmin', 'status').where({ ID: payload.sub }),
+    SELECT.one.from('futebol.Players').columns('ID', 'isAdmin', 'status', 'sessionsValidAfter').where({ ID: payload.sub }),
   );
-  if (!player || player.status !== 'ACTIVE') {
+  if (!player || player.status !== 'ACTIVE' || issuedBefore(payload, player.sessionsValidAfter)) {
     clearSession(res);
     return next();
   }

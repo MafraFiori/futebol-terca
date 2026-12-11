@@ -14,7 +14,31 @@ service AdminService {
         virtual null as statusCriticality   : Integer,
         virtual null as attendanceRate      : Integer,
         virtual null as openAmount          : Decimal(9, 2),
-    } excluding { passwordHash, photo, photoMimeType }; // foto: perfil do jogador (#16)
+        virtual null as pendingInvitationUntil : Timestamp,
+    } excluding { passwordHash, sessionsValidAfter, photo, photoMimeType } // foto: perfil do jogador (#16)
+    actions {
+        // Ações do admin sobre o jogador (#13; seção 5.3). Todas gravam no AuditLog.
+        action invite()           returns InvitationResult;
+        action resendInvitation() returns InvitationResult;
+        action resetPassword()    returns TemporaryPassword;
+        action makeAdmin();
+        action removeAdmin();
+        action deactivate();
+        action reactivate();
+    };
+
+    type InvitationResult {
+        email     : String;
+        expiresAt : Timestamp;
+        // false quando MAIL_PROVIDER=console: o admin repassa o link por outro meio
+        emailSent : Boolean;
+        link      : String;
+    }
+
+    // Senha temporária: aparece uma única vez para o admin; o banco guarda só o hash.
+    type TemporaryPassword {
+        password : String;
+    }
 
     // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
     @readonly

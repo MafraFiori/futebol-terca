@@ -138,6 +138,7 @@ entity Players : cuid, managed {
     mustChangePassword   : Boolean default false;
     loginAttempts        : Integer default 0;
     lockedUntil          : Timestamp;
+    sessionsValidAfter   : Timestamp; // sessões (JWT) emitidas antes disso não valem mais (senha redefinida)
     lgpdAcceptedAt       : Timestamp;
     rating               : Decimal(3, 2) @Core.Computed; // média calculada (seção 5.4)
     absences             : Integer       @Core.Computed; // usado só se trackAbsences = true

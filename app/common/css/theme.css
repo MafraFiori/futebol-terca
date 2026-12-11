@@ -84,3 +84,11 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
     border-radius: 0;
   }
 }
+
+/* Senha temporária (#13): grande e monoespaçada, para ditar ou copiar sem confusão. */
+.ftTempPassword.sapMText {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  user-select: all;
+}

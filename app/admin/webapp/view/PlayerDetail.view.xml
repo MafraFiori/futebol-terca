@@ -27,9 +27,28 @@
         <uxap:expandedContent>
           <Text text="{nickname}"/>
         </uxap:expandedContent>
+        <!-- Ações do jogador (#13): cada botão só aparece quando faz sentido para o
+             status dele; somem durante a edição. -->
         <uxap:actions>
           <Button id="btnEdit" text="{i18n>action.edit}" type="Emphasized" icon="sap-icon://edit"
             visible="{= !${detailView>/editable}}" press=".onEdit"/>
+          <Button id="btnInvite" text="{i18n>player.invite}" icon="sap-icon://email"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'INVITED' &amp;&amp; !${pendingInvitationUntil} }"
+            press=".onInvite"/>
+          <Button id="btnResendInvitation" text="{i18n>player.resendInvitation}" icon="sap-icon://email"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'INVITED' &amp;&amp; !!${pendingInvitationUntil} }"
+            press=".onResendInvitation"/>
+          <Button id="btnResetPassword" text="{i18n>player.resetPassword}" icon="sap-icon://key"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'ACTIVE' }" press=".onResetPassword"/>
+          <Button id="btnMakeAdmin" text="{i18n>player.makeAdmin}" icon="sap-icon://manager"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'ACTIVE' &amp;&amp; !${isAdmin} }" press=".onMakeAdmin"/>
+          <Button id="btnRemoveAdmin" text="{i18n>player.removeAdmin}" icon="sap-icon://employee"
+            visible="{= !${detailView>/editable} &amp;&amp; ${isAdmin} }" press=".onRemoveAdmin"/>
+          <Button id="btnDeactivate" text="{i18n>player.deactivate}" icon="sap-icon://decline" type="Reject"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'INACTIVE' &amp;&amp; ${ID} !== ${session>/id} }"
+            press=".onDeactivate"/>
+          <Button id="btnReactivate" text="{i18n>player.reactivate}" icon="sap-icon://undo"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'INACTIVE' }" press=".onReactivate"/>
         </uxap:actions>
       </uxap:ObjectPageDynamicHeaderTitle>
     </uxap:headerTitle>
@@ -51,6 +70,11 @@
         <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
           <Label text="{i18n>player.attendance}"/>
           <Text text="{= ${attendanceRate} === null ? '—' : ${attendanceRate} + '%'}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= ${status} === 'INVITED' }">
+          <Label text="{i18n>player.invitation}"/>
+          <ObjectStatus text="{= ${pendingInvitationUntil} ? ${path: 'pendingInvitationUntil', type: 'sap.ui.model.odata.type.DateTime', formatOptions: {style: 'short'}} : ${i18n>player.invitationNone} }"
+            state="{= ${pendingInvitationUntil} ? 'Information' : 'Warning' }"/>
         </VBox>
         <VBox class="sapUiSmallMarginBottom">
           <Label text="{i18n>player.openAmount}"/>

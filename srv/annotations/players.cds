@@ -29,6 +29,7 @@ annotate futebol.Players with {
     photoMimeType        @UI.Hidden;
     loginAttempts        @UI.Hidden;
     lockedUntil          @UI.Hidden;
+    sessionsValidAfter   @UI.Hidden;
 };
 
 annotate AdminService.Players with @(
@@ -87,6 +88,7 @@ annotate AdminService.Players with @(
     statusCriticality    @UI.Hidden;
     attendanceRate       @title: '% presença'  @Measures.Unit: '%';
     openAmount           @title: 'Pendência (R$)';
+    pendingInvitationUntil @title: 'Convite válido até';
     status_text          @title: 'Status (texto)'  @UI.Hidden;
     playerType_text      @title: 'Tipo (texto)'  @UI.Hidden;
     position_text        @title: 'Posição (texto)'  @UI.Hidden;

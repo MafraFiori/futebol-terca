@@ -1,8 +1,13 @@
 // Lista de jogadores (issue #12): filtros, tabela com exportação e cadastro de
 // jogador num Dialog com SmartForm sobre createEntry (grupo adiado "changes").
 sap.ui.define(
-  ["futebol/common/controller/BaseController", "sap/m/MessageToast", "sap/m/MessageBox", "futebol/common/model/errors"],
-  function (BaseController, MessageToast, MessageBox, errors) {
+  [
+    "futebol/common/controller/BaseController",
+    "sap/m/MessageBox",
+    "futebol/common/model/errors",
+    "./ResultDialogs"
+  ],
+  function (BaseController, MessageBox, errors, ResultDialogs) {
     "use strict";
 
     return BaseController.extend("futebol.admin.controller.Players", {
@@ -69,10 +74,10 @@ sap.ui.define(
                   return;
                 }
                 var sId = this._oNewContext.getProperty("ID");
+                var sName = this._oNewContext.getProperty("nickname") || this._oNewContext.getProperty("fullName");
                 this._oNewContext = null;
                 oDialog.close();
-                MessageToast.show(this.getText("players.created"));
-                this.navTo("playerDetail", { playerId: sId });
+                this._askInvite(sId, sName);
               }.bind(this),
               error: function (oError) {
                 oDialog.setBusy(false);
@@ -97,6 +102,30 @@ sap.ui.define(
           this.getModel().resetChanges([this._oNewContext.getPath()], false, true);
           this._oNewContext = null;
         }
+      },
+
+      /** Cadastrou: já envia o convite (#13)? Depois abre o detalhe de qualquer jeito. */
+      _askInvite: function (sId, sName) {
+        var sSend = this.getText("player.invite");
+        var sLater = this.getText("players.inviteLater");
+        var fnOpenDetail = this.navTo.bind(this, "playerDetail", { playerId: sId });
+        MessageBox.success(this.getText("players.createdAskInvite", [sName]), {
+          actions: [sSend, sLater],
+          emphasizedAction: sSend,
+          onClose: function (sChosen) {
+            if (sChosen !== sSend) {
+              fnOpenDetail();
+              return;
+            }
+            this.callAction("Players_invite", { ID: sId }).then(
+              function (oResult) {
+                fnOpenDetail();
+                ResultDialogs.invitation(this, oResult);
+              }.bind(this),
+              fnOpenDetail // o erro já apareceu; no detalhe dá para tentar de novo
+            );
+          }.bind(this)
+        });
       },
 
       _getNewDialog: function () {
