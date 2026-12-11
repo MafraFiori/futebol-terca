@@ -3,6 +3,7 @@
 //   - sessão (GET /auth/me) antes de iniciar o router, e o guard de rotas
 //   - modelo OData V2 criado só com sessão (ver _createDataModel)
 //   - tema claro/escuro seguindo o sistema e densidade cozy/compact
+//   - horas sem segundos em todo o app
 //
 // Configuração lida do manifest, em sap.ui5/config:
 //   publicRoutes: rotas abertas sem login; homeRoute: rota inicial;
@@ -12,13 +13,14 @@ sap.ui.define(
     "sap/ui/core/UIComponent",
     "sap/ui/Device",
     "sap/ui/core/Theming",
+    "sap/base/i18n/Formatting",
     "sap/ui/core/routing/HashChanger",
     "sap/ui/model/json/JSONModel",
     "sap/ui/model/odata/v2/ODataModel",
     "./model/session",
     "./routing/guard"
   ],
-  function (UIComponent, Device, Theming, HashChanger, JSONModel, ODataModel, session, guard) {
+  function (UIComponent, Device, Theming, Formatting, HashChanger, JSONModel, ODataModel, session, guard) {
     "use strict";
 
     // Hash pedido antes do login, para voltar a ele depois (#9).
@@ -26,6 +28,10 @@ sap.ui.define(
 
     return UIComponent.extend("futebol.common.BaseComponent", {
       init: function () {
+        // Hora sempre como 20:00. O padrão "medium" do pt-BR é HH:mm:ss, e é ele
+        // que SmartField, SmartTable e filtros usam para Edm.Time e data+hora;
+        // nenhum horário do grupo tem segundos. Antes do init, que já cria as views.
+        Formatting.setTimePattern("medium", "HH:mm");
         UIComponent.prototype.init.apply(this, arguments);
 
         this.setModel(new JSONModel(Device).setDefaultBindingMode("OneWay"), "device");
