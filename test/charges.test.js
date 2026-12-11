@@ -47,7 +47,6 @@ beforeAll(async () => {
 });
 
 beforeEach(() => setSettings({ monthlyFee: 80, dropInGameFee: 25, dueDay: 10, paymentDeadlineDays: 3, monthlyFeePix_ID: monthlyKey, gameFeePix_ID: gameKey }));
-afterAll(() => setSettings({ monthlyFee: null, dropInGameFee: null, monthlyFeePix_ID: null, gameFeePix_ID: null }));
 
 async function login(email) {
   const res = await POST("/odata/v4/auth/login", { email, password: PASSWORD });
