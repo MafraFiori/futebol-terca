@@ -1,0 +1,45 @@
+<!-- Chaves PIX (issue #21; seções 3.5 e 7.0): lista com SmartTable; tocar na
+     linha abre a chave para editar; Nova chave e Excluir na barra. A chave é
+     conferida no servidor conforme o tipo (srv/lib/cashflow.js). -->
+<mvc:View controllerName="futebol.admin.controller.PixKeys"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.pixKeys}" level="H2"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnNewKey" text="{i18n>pixKeys.new}" icon="sap-icon://add" type="Emphasized" press=".onNew"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <VBox fitContainer="true">
+        <MessageStrip text="{i18n>pixKeys.hint}" showIcon="true" class="sapUiSmallMarginBottom"/>
+        <smartTable:SmartTable id="stPixKeys" entitySet="PixKeys"
+          tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+          enableAutoBinding="true" header=" " showRowCount="false" demandPopin="true" useInfoToolbar="Off"
+          requestAtLeastFields="ID,description,active">
+          <smartTable:layoutData><FlexItemData growFactor="1" baseSize="0"/></smartTable:layoutData>
+          <smartTable:customToolbar>
+            <OverflowToolbar design="Transparent">
+              <ToolbarSpacer/>
+              <Button id="btnDeleteKey" text="{i18n>pixKeys.delete}" icon="sap-icon://delete"
+                enabled="{= ${pixKeysView>/selected} }" press=".onDelete"/>
+            </OverflowToolbar>
+          </smartTable:customToolbar>
+          <Table id="tblPixKeys" mode="SingleSelectLeft" growing="true" sticky="ColumnHeaders,HeaderToolbar"
+            itemPress=".onItemPress" selectionChange=".onSelectionChange" updateFinished=".onUpdateFinished">
+            <noData>
+              <IllustratedMessage illustrationType="sapIllus-NoEntries" title="{i18n>pixKeys.empty}"
+                description="{i18n>pixKeys.emptyHint}" enableVerticalResponsiveness="true"/>
+            </noData>
+          </Table>
+        </smartTable:SmartTable>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

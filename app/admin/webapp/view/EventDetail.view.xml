@@ -1,0 +1,169 @@
+<!-- Detalhe do evento (issue #14; seções 6.0 e 7.1). Mesmo padrão do detalhe do
+     jogador: SmartForm editável no grupo "changes". No cabeçalho, as ações do
+     ciclo do evento: Publicar (rascunho), Cancelar evento e Excluir (rascunho).
+     Presenças numa SmartTable sobre a navegação "attendances". -->
+<mvc:View controllerName="futebol.admin.controller.EventDetail"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <uxap:ObjectPageLayout id="page" showFooter="{detailView>/editable}" upperCaseAnchorBar="false"
+    useIconTabBar="false" showTitleInHeaderContent="false" busyIndicatorDelay="200">
+    <uxap:headerTitle>
+      <uxap:ObjectPageDynamicHeaderTitle>
+        <uxap:breadcrumbs>
+          <Breadcrumbs>
+            <Link text="{i18n>route.events}" press=".onGoList"/>
+          </Breadcrumbs>
+        </uxap:breadcrumbs>
+        <uxap:expandedHeading>
+          <Title text="{title}" wrapping="true"/>
+        </uxap:expandedHeading>
+        <uxap:snappedHeading>
+          <Title text="{title}" wrapping="true"/>
+        </uxap:snappedHeading>
+        <uxap:expandedContent>
+          <Text text="{eventTypeName}"/>
+        </uxap:expandedContent>
+        <!-- Rolou até as presenças: o status continua à vista no cabeçalho recolhido. -->
+        <uxap:snappedContent>
+          <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+        </uxap:snappedContent>
+        <!-- Encerrado ou cancelado não muda mais; os botões somem durante a edição. -->
+        <uxap:actions>
+          <Button id="btnEdit" text="{i18n>action.edit}" icon="sap-icon://edit"
+            type="{= ${status} === 'DRAFT' ? 'Default' : 'Emphasized' }"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }"
+            press=".onEdit"/>
+          <Button id="btnPublish" text="{i18n>event.publish}" icon="sap-icon://paper-plane" type="Emphasized"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'DRAFT' }" press=".onPublish"/>
+          <Button id="btnCancelEvent" text="{i18n>event.cancel}" icon="sap-icon://cancel" type="Reject"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'DRAFT' &amp;&amp; ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }"
+            press=".onCancelEvent"/>
+          <Button id="btnDelete" text="{i18n>event.delete}" icon="sap-icon://delete" type="Reject"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'DRAFT' }" press=".onDelete"/>
+          <!-- Votação (#22): só jogo, depois de publicado; abrir marca como realizado. -->
+          <Button id="btnOpenVoting" text="{i18n>event.openVoting}" icon="sap-icon://favorite" type="Emphasized"
+            visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; !${votingOpenUntil} &amp;&amp; ${status} !== 'DRAFT' &amp;&amp; ${status} !== 'CANCELLED' }"
+            press=".onOpenVoting"/>
+          <Button id="btnCloseVoting" text="{i18n>event.closeVoting}" icon="sap-icon://locked"
+            visible="{= !!${votingOpenUntil} &amp;&amp; !${votingClosedAt} }" press=".onCloseVoting"/>
+        </uxap:actions>
+      </uxap:ObjectPageDynamicHeaderTitle>
+    </uxap:headerTitle>
+    <uxap:headerContent>
+      <FlexBox wrap="Wrap" alignItems="Start">
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>event.status}"/>
+          <ObjectStatus id="statusField" text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>event.when}"/>
+          <Text text="{path: 'eventDate', type: 'sap.ui.model.odata.type.DateTime', formatOptions: {style: 'medium', UTC: true}, constraints: {displayFormat: 'Date'}} · {path: 'startTime', type: 'sap.ui.model.odata.type.Time', formatOptions: {pattern: 'HH:mm'}}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>event.location}"/>
+          <Text text="{= ${location} || '—' }"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>event.confirmed}"/>
+          <Text id="confirmedField" text="{= ${confirmedCount} + ' / ' + ((${outfieldSlots} || 0) + (${goalkeeperSlots} || 0) || ${slots} || '—') }"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${votingOpenUntil} }">
+          <Label text="{i18n>event.voting}"/>
+          <ObjectStatus id="votingField" icon="sap-icon://favorite"
+            state="{= ${votingClosedAt} ? 'None' : 'Information' }"
+            text="{parts: ['ballotsSubmitted', 'ballotsTotal', 'votingOpenUntil', 'votingClosedAt'], formatter: '.votingText'}"/>
+        </VBox>
+        <VBox class="sapUiSmallMarginBottom">
+          <Label text="{i18n>event.deadline}"/>
+          <Text text="{path: 'confirmationDeadline', type: 'sap.ui.model.odata.type.DateTimeOffset', formatOptions: {style: 'short'}}"/>
+        </VBox>
+      </FlexBox>
+    </uxap:headerContent>
+    <uxap:sections>
+      <uxap:ObjectPageSection title="{i18n>event.section.data}" titleUppercase="false">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartForm:SmartForm id="eventForm" editable="{detailView>/editable}" validationMode="Async">
+              <smartForm:layout>
+                <smartForm:ColumnLayout columnsM="2" columnsL="3" columnsXL="3"/>
+              </smartForm:layout>
+              <smartForm:Group label="{i18n>event.group.main}">
+                <!-- O tipo só muda enquanto é rascunho (o servidor também confere). -->
+                <smartForm:GroupElement><smartField:SmartField value="{eventType_ID}" editable="{= ${status} === 'DRAFT' }"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{title}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{eventDate}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{startTime}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{endTime}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{location}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{description}"/></smartForm:GroupElement>
+              </smartForm:Group>
+              <smartForm:Group label="{i18n>event.group.attendance}">
+                <smartForm:GroupElement visible="{= ${eventCategory} === 'MATCH' }"><smartField:SmartField value="{outfieldSlots}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${eventCategory} === 'MATCH' }"><smartField:SmartField value="{goalkeeperSlots}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${eventCategory} !== 'MATCH' }"><smartField:SmartField value="{slots}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{confirmationDeadline}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{maxGuests}"/></smartForm:GroupElement>
+              </smartForm:Group>
+              <smartForm:Group label="{i18n>event.group.payment}">
+                <smartForm:GroupElement><smartField:SmartField value="{chargeMode}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{totalCost}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{pixKey_ID}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{paymentDeadline}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{notes}"/></smartForm:GroupElement>
+              </smartForm:Group>
+            </smartForm:SmartForm>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <uxap:ObjectPageSection title="{i18n>event.section.attendances}" titleUppercase="false">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartTable:SmartTable id="stAttendances" entitySet="Attendances" tableBindingPath="attendances"
+              tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="true"
+              enableAutoBinding="true" header="{i18n>event.attendances}" showRowCount="true" demandPopin="true"
+              requestAtLeastFields="playerNickname">
+              <Table growing="true" growingThreshold="40">
+                <noData>
+                  <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                    title="{i18n>event.attendancesEmpty}" description="{i18n>event.attendancesEmptyHint}"
+                    enableVerticalResponsiveness="true"/>
+                </noData>
+              </Table>
+            </smartTable:SmartTable>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <!-- Notas da partida (#22): só depois de encerrada, e só agregados (média,
+           quantos votaram, votos de craque): ninguém vê quem votou em quem. -->
+      <uxap:ObjectPageSection id="secRatings" title="{i18n>event.section.ratings}" titleUppercase="false"
+        visible="{= !!${votingClosedAt} }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartTable:SmartTable id="stRatings" entitySet="EventRatings"
+              tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="true"
+              enableAutoBinding="true" header="{i18n>event.ratings}" showRowCount="true" demandPopin="true"
+              beforeRebindTable=".onBeforeRebindRatings" requestAtLeastFields="player_ID,event_ID">
+              <Table growing="true" growingThreshold="40">
+                <noData>
+                  <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                    title="{i18n>event.ratingsEmpty}" enableVerticalResponsiveness="true"/>
+                </noData>
+              </Table>
+            </smartTable:SmartTable>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+    </uxap:sections>
+    <uxap:footer>
+      <OverflowToolbar>
+        <Button icon="sap-icon://message-popup" type="Transparent" press=".onOpenMessages"
+          visible="{= ${message>/}.length > 0}" text="{= ${message>/}.length}"/>
+        <ToolbarSpacer/>
+        <Button id="btnSave" text="{i18n>action.save}" type="Emphasized" press=".onSave"/>
+        <Button id="btnCancel" text="{i18n>action.cancel}" press=".onCancel"/>
+      </OverflowToolbar>
+    </uxap:footer>
+  </uxap:ObjectPageLayout>
+</mvc:View>

@@ -1,0 +1,227 @@
+using { futebol } from '../db/schema';
+using from './annotations/agenda';
+using from './annotations/home';
+using from './annotations/charges';
+
+// Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
+// As próximas issues completam (#23 notificações, #32 gols...).
+@requires: 'Player'
+service PlayerService {
+    // Cada jogador só enxerga a própria linha.
+    @readonly
+    @restrict: [{ grant: 'READ', where: 'ID = $user' }]
+    entity Me as projection on futebol.Players {
+        ID, fullName, nickname, email, phone, position, fieldRole,
+        playerType, status, isAdmin, rating, totalGames,
+        // Início (#16; seção 6.3). O CPF só sai mascarado (***.456.789-**):
+        // o número inteiro não está nesta projeção.
+        virtual null as maskedCpf      : String(14),
+        virtual null as position_text  : String(60),
+        virtual null as inEvaluation   : Boolean, // menos jogos avaliados que o mínimo da configuração
+        virtual null as openAmount     : Decimal(9, 2), // cobranças ainda não quitadas
+        virtual null as openCharges    : Integer,
+        virtual null as paidThisYear   : Decimal(9, 2), // aprovadas no ano (tile do Financeiro, #19)
+        virtual null as attendanceRate : Integer, // % dos jogos realizados no ano em que confirmou
+        virtual null as gamesThisYear  : Integer,
+        virtual null as votingOpen     : Boolean, // há votação aberta esperando o voto dele
+    };
+
+    // Regras que o jogador vê na tela (#11; seção 7.0): "confirmação até 16h",
+    // "você pode levar até 2 convidados". Só leitura e só o que interessa a ele:
+    // nada de segurança, PIX (vem na cobrança) ou parâmetros internos do sorteio.
+    @readonly
+    entity PublicSettings as projection on futebol.Settings {
+        ID, groupName, accentColor, defaultWeekday, defaultTime, timeZone, durationMin, defaultLocation,
+        // Presença
+        defaultOutfieldSlots, defaultGoalkeeperSlots, confirmationDeadlineHours,
+        allowConfirmAfterDeadline, autoWaitlist, allowWithdrawAfterDeadline,
+        allowBarbecueOnly, suggestBarbecue,
+        // Convidados
+        guestsInGames, guestsInBarbecue, maxGuestsPerPlayer, guestsOnlyAfterDeadline,
+        guestGameFee, guestBarbecueFee, chargeHost,
+        // Financeiro e inadimplência
+        monthlyFee, dropInGameFee, defaultBarbecueFee, dueDay, paymentDeadlineDays, requireReceipt,
+        blockDelinquent, blockGraceDays, blockMinAmount, blockBarbecue, blockVoting,
+        lateFee, lateFeeType, lateFeeAmount, showGroupPendingCharges,
+        // Faltas
+        trackAbsences, withdrawWithoutAbsenceHours, absenceFee, absenceFeeAmount,
+        suspendForAbsences, absencesToSuspend, suspensionGames,
+        // Votação
+        votingEnabled, anonymousVotes, mvpEnabled, minGamesForRating, ratingVisibility,
+        // Dia do jogo e artilharia
+        selfCheckin, checkinMinBefore, checkinMinAfter, drawMode,
+        statsEnabled, whoRecordsGoals, goalValidation, disputeHours, maxGoalsPerGame,
+        trackOwnGoals, seasonStart,
+        // Conta e termos
+        minPasswordLength, termsVersion
+    };
+
+    // Agenda (#15; seções 5.2 e 6.4): uma linha por evento para o qual o jogador
+    // foi chamado (a presença nasce no publicar), com os dados do evento.
+    // Os campos virtuais dizem o que ele pode fazer agora e, se não pode, por quê.
+    @restrict: [{ grant: ['READ', 'confirm', 'decline'], where: 'player_ID = $user' }]
+    entity MyEvents as projection on futebol.Attendances {
+        key ID,
+            player.ID                  as player_ID,
+            event.ID                   as eventId,
+            event.title                as title,
+            event.eventType.name       as eventTypeName,
+            event.eventType.category   as eventCategory,
+            event.eventDate            as eventDate,
+            event.startTime            as startTime,
+            event.endTime              as endTime,
+            event.location             as location,
+            event.description          as description,
+            event.status               as eventStatus,
+            event.confirmationDeadline as confirmationDeadline,
+            event.outfieldSlots        as outfieldSlots,
+            event.goalkeeperSlots      as goalkeeperSlots,
+            event.slots                as slots,
+            status,
+            position,
+            waitlistPosition,
+            respondedAt,
+            virtual null as status_text          : String(60),
+            virtual null as eventStatus_text     : String(60),
+            virtual null as position_text        : String(60),
+            virtual null as statusCriticality    : Integer,
+            virtual null as confirmedCount       : Integer,
+            virtual null as outfieldConfirmed    : Integer,
+            virtual null as goalkeeperConfirmed  : Integer,
+            virtual null as totalSlots           : Integer,
+            virtual null as spotsLeft            : Integer,
+            virtual null as slotsPercent         : Integer,
+            virtual null as startsAt             : Timestamp, // início no fuso do grupo, para a contagem regressiva
+            virtual null as canConfirm           : Boolean,
+            virtual null as confirmGoesToWaitlist : Boolean,
+            virtual null as confirmHint          : String(200),
+            virtual null as canDecline           : Boolean,
+            virtual null as declineHint          : String(200),
+    } actions {
+        action confirm() returns AttendanceResult;
+        action decline() returns AttendanceResult;
+    };
+
+    type AttendanceResult {
+        status           : String(10);
+        waitlistPosition : Integer;
+        promoted         : Boolean; // a desistência liberou vaga para alguém da fila
+        chargeId         : UUID; // avulso confirmado: a diária, para ir direto ao pagamento (#18)
+        chargeAmount     : Decimal(9, 2);
+    }
+
+    // Financeiro (#18 e #19; seções 5.2 e 6.6): as cobranças do próprio jogador,
+    // com o PIX copia e cola e o QR. O comprovante sobe por PUT
+    // /charges/:id/receipt (srv/lib/receipts.js) e depois vem o informPayment.
+    @restrict: [{ grant: ['READ', 'informPayment'], where: 'player_ID = $user' }]
+    entity MyCharges as projection on futebol.Charges {
+        key ID,
+            player.ID              as player_ID,
+            chargeType,
+            referenceMonth,
+            event.ID               as eventId,
+            event.title            as eventTitle,
+            event.eventDate        as eventDate,
+            description,
+            amount,
+            dueDate,
+            status,
+            pixKey.receiverName    as pixReceiverName,
+            pixKey.keyValue        as pixKeyValue,
+            txid,
+            pixCopyPaste,
+            qrCodeUrl,
+            reportedAt,
+            approvedAt,
+            rejectionReason,
+            receiptMimeType,
+            createdAt,
+            virtual null as status_text       : String(60),
+            virtual null as chargeType_text   : String(60),
+            virtual null as statusCriticality : Integer,
+            virtual null as overdue           : Boolean, // pendente com vencimento já passado
+            virtual null as payable           : Boolean, // aceita comprovante e "já paguei" (pendente ou rejeitada)
+            virtual null as hasReceipt        : Boolean,
+    } actions {
+        // PENDING/REJECTED → REPORTED e aviso aos admins (srv/lib/charges.js).
+        action informPayment() returns PaymentReport;
+    };
+
+    type PaymentReport {
+        status     : String(10);
+        reportedAt : Timestamp;
+    }
+
+    // "Quem vai": confirmados e lista de espera dos eventos em que o jogador foi
+    // chamado (filtro no player-service.js). Quem recusou ou não respondeu não aparece.
+    @readonly
+    entity EventAttendees as projection on futebol.Attendances {
+        key ID,
+            event.ID        as eventId,
+            player.fullName as playerName,
+            player.nickname as playerNickname,
+            position,
+            status,
+            waitlistPosition,
+            respondedAt,
+            virtual null as status_text       : String(60),
+            virtual null as position_text     : String(60),
+            virtual null as statusCriticality : Integer,
+    } where status in ('CONFIRMED', 'WAITLIST') and player.ID is not null;
+
+    // Votação (#22; seções 5.2 e 6.5). As cédulas do jogador, uma por jogo em
+    // que confirmou: aberta, enviada ou encerrada. isOpen diz se ainda aceita voto.
+    @readonly
+    @restrict: [{ grant: 'READ', where: 'voter_ID = $user' }]
+    entity MyBallots as projection on futebol.Ballots {
+        key ID,
+            voter.ID              as voter_ID,
+            event.ID              as eventId,
+            event.title           as title,
+            event.eventDate       as eventDate,
+            event.startTime       as startTime,
+            event.location        as location,
+            event.score           as score,
+            event.votingOpenUntil as votingOpenUntil,
+            event.votingClosedAt  as votingClosedAt,
+            submittedAt,
+            virtual null as isOpen : Boolean,
+    };
+
+    // O rascunho da cédula: um colega por linha, com nota e craque editáveis
+    // até o envio (srv/lib/voting.js confere dono, janela e regras).
+    @restrict: [
+        { grant: 'READ', where: 'voter_ID = $user' },
+        { grant: 'UPDATE', to: 'Player' },
+    ]
+    entity BallotItems as projection on futebol.BallotItems {
+        key ID,
+            ballot.ID                as ballot_ID,
+            ballot.voter.ID          as voter_ID,
+            ballot.event.ID          as eventId,
+            ratedPlayer.ID           as ratedPlayer_ID,
+            ratedPlayer.fullName     as playerName,
+            ratedPlayer.nickname     as playerNickname,
+            ratedPlayer.position     as position,
+            rating,
+            mvp,
+            virtual null as position_text : String(60),
+    };
+
+    // Envia a cédula: todos avaliados, no máximo um craque; depois, só leitura.
+    action submitVotes(ballotId : UUID) returns VotesResult;
+
+    type VotesResult {
+        submittedAt : Timestamp;
+        votes       : Integer;
+        resultsAt   : Timestamp; // quando a votação fecha e o rating sai
+    }
+
+    // Seção 4.1: o último jogo realizado (Início e votação).
+    @readonly
+    entity LastMatch as projection on futebol.LastMatch;
+
+    // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
+    @readonly
+    entity FixedValues as projection on futebol.FixedValues;
+}

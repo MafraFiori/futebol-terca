@@ -1,0 +1,130 @@
+<!-- Detalhe do jogador (issue #12; seções 6.0 e 7). ObjectPageLayout com SmartForm
+     editável: Editar liga o modo edição, Salvar chama submitChanges no grupo
+     "changes" e Cancelar desfaz com resetChanges. Presença, cobranças e notas
+     entram como novas seções quando esses dados existirem. -->
+<mvc:View controllerName="futebol.admin.controller.PlayerDetail"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
+  height="100%">
+  <uxap:ObjectPageLayout id="page" showFooter="{detailView>/editable}" upperCaseAnchorBar="false"
+    useIconTabBar="false" showTitleInHeaderContent="false" busyIndicatorDelay="200">
+    <uxap:headerTitle>
+      <uxap:ObjectPageDynamicHeaderTitle>
+        <uxap:breadcrumbs>
+          <Breadcrumbs>
+            <Link text="{i18n>route.players}" press=".onGoList"/>
+          </Breadcrumbs>
+        </uxap:breadcrumbs>
+        <uxap:expandedHeading>
+          <Title text="{fullName}" wrapping="true"/>
+        </uxap:expandedHeading>
+        <uxap:snappedHeading>
+          <HBox alignItems="Center">
+            <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiTinyMarginEnd"/>
+            <Title text="{fullName}" wrapping="true"/>
+          </HBox>
+        </uxap:snappedHeading>
+        <uxap:expandedContent>
+          <Text text="{nickname}"/>
+        </uxap:expandedContent>
+        <!-- Ações do jogador (#13): cada botão só aparece quando faz sentido para o
+             status dele; somem durante a edição. -->
+        <uxap:actions>
+          <Button id="btnEdit" text="{i18n>action.edit}" type="Emphasized" icon="sap-icon://edit"
+            visible="{= !${detailView>/editable}}" press=".onEdit"/>
+          <Button id="btnInvite" text="{i18n>player.invite}" icon="sap-icon://email"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'INVITED' &amp;&amp; !${pendingInvitationUntil} }"
+            press=".onInvite"/>
+          <Button id="btnResendInvitation" text="{i18n>player.resendInvitation}" icon="sap-icon://email"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'INVITED' &amp;&amp; !!${pendingInvitationUntil} }"
+            press=".onResendInvitation"/>
+          <Button id="btnResetPassword" text="{i18n>player.resetPassword}" icon="sap-icon://key"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'ACTIVE' }" press=".onResetPassword"/>
+          <Button id="btnMakeAdmin" text="{i18n>player.makeAdmin}" icon="sap-icon://manager"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'ACTIVE' &amp;&amp; !${isAdmin} }" press=".onMakeAdmin"/>
+          <Button id="btnRemoveAdmin" text="{i18n>player.removeAdmin}" icon="sap-icon://employee"
+            visible="{= !${detailView>/editable} &amp;&amp; ${isAdmin} }" press=".onRemoveAdmin"/>
+          <Button id="btnDeactivate" text="{i18n>player.deactivate}" icon="sap-icon://decline" type="Reject"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'INACTIVE' &amp;&amp; ${ID} !== ${session>/id} }"
+            press=".onDeactivate"/>
+          <Button id="btnReactivate" text="{i18n>player.reactivate}" icon="sap-icon://undo"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'INACTIVE' }" press=".onReactivate"/>
+        </uxap:actions>
+      </uxap:ObjectPageDynamicHeaderTitle>
+    </uxap:headerTitle>
+    <uxap:headerContent>
+      <FlexBox wrap="Wrap" alignItems="Start">
+        <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="L" class="sapUiMediumMarginEnd sapUiSmallMarginBottom"/>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>player.status}"/>
+          <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>player.type}"/>
+          <Text text="{playerType_text}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>player.rating}"/>
+          <RatingIndicator value="{= Number(${rating}) || 0}" maxValue="5" displayOnly="true" iconSize="1rem"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>player.attendance}"/>
+          <Text text="{= ${attendanceRate} === null ? '—' : ${attendanceRate} + '%'}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= ${status} === 'INVITED' }">
+          <Label text="{i18n>player.invitation}"/>
+          <ObjectStatus text="{= ${pendingInvitationUntil} ? ${path: 'pendingInvitationUntil', type: 'sap.ui.model.odata.type.DateTime', formatOptions: {style: 'short'}} : ${i18n>player.invitationNone} }"
+            state="{= ${pendingInvitationUntil} ? 'Information' : 'Warning' }"/>
+        </VBox>
+        <VBox class="sapUiSmallMarginBottom">
+          <Label text="{i18n>player.openAmount}"/>
+          <ObjectNumber number="{path: 'openAmount', type: 'sap.ui.model.odata.type.Decimal', constraints: {scale: 2}}"
+            unit="R$" state="{= Number(${openAmount}) > 0 ? 'Warning' : 'Success'}"/>
+        </VBox>
+      </FlexBox>
+    </uxap:headerContent>
+    <uxap:sections>
+      <uxap:ObjectPageSection title="{i18n>player.section.data}" titleUppercase="false">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartForm:SmartForm id="playerForm" editable="{detailView>/editable}" validationMode="Async">
+              <smartForm:layout>
+                <smartForm:ColumnLayout columnsM="2" columnsL="3" columnsXL="3"/>
+              </smartForm:layout>
+              <smartForm:Group label="{i18n>player.group.personal}">
+                <smartForm:GroupElement><smartField:SmartField value="{fullName}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{nickname}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{email}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{cpf}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{birthDate}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{phone}"/></smartForm:GroupElement>
+              </smartForm:Group>
+              <smartForm:Group label="{i18n>player.group.team}">
+                <smartForm:GroupElement><smartField:SmartField value="{playerType}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{position}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{fieldRole}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{initialRating}"/></smartForm:GroupElement>
+              </smartForm:Group>
+              <smartForm:Group label="{i18n>player.group.account}">
+                <smartForm:GroupElement><smartField:SmartField value="{status}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{isAdmin}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{totalGames}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{lgpdAcceptedAt}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{acceptedTermsVersion}"/></smartForm:GroupElement>
+              </smartForm:Group>
+            </smartForm:SmartForm>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+    </uxap:sections>
+    <uxap:footer>
+      <OverflowToolbar>
+        <Button icon="sap-icon://message-popup" type="Transparent" press=".onOpenMessages"
+          visible="{= ${message>/}.length > 0}" text="{= ${message>/}.length}"/>
+        <ToolbarSpacer/>
+        <Button id="btnSave" text="{i18n>action.save}" type="Emphasized" press=".onSave"/>
+        <Button id="btnCancel" text="{i18n>action.cancel}" press=".onCancel"/>
+      </OverflowToolbar>
+    </uxap:footer>
+  </uxap:ObjectPageLayout>
+</mvc:View>

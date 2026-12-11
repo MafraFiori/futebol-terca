@@ -1,0 +1,17 @@
+<!-- Resultado do convite (#13): para quem foi e até quando vale. O link aparece
+     para o admin repassar por WhatsApp se o e-mail não chegar (ou não estiver
+     configurado). -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog title="{i18n>invite.title}" type="Message" contentWidth="30rem"
+    state="{= ${result>/emailSent} ? 'Success' : 'Warning' }">
+    <VBox>
+      <Text text="{result>/message}"/>
+      <Label text="{i18n>invite.link}" labelFor="inviteLink" class="sapUiSmallMarginTop"/>
+      <Input id="inviteLink" value="{result>/link}" editable="false"/>
+    </VBox>
+    <buttons>
+      <Button text="{i18n>action.copyLink}" icon="sap-icon://copy" type="Emphasized" press="onCopy"/>
+      <Button text="{i18n>action.close}" press="onClose"/>
+    </buttons>
+  </Dialog>
+</core:FragmentDefinition>

@@ -1,0 +1,51 @@
+<!-- Layout do app do Administrador (issue #8; seção 7): mesmo esqueleto do app
+     do Jogador, com o menu Painel · Jogadores · Eventos · Pagamentos · Caixa ·
+     Configurações · Auditoria. -->
+<mvc:View controllerName="futebol.common.controller.AppController"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:tnt="sap.tnt"
+  xmlns:custom="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"
+  displayBlock="true" height="100%">
+  <tnt:ToolPage id="toolPage" sideExpanded="{appView>/sideExpanded}">
+    <tnt:header>
+      <tnt:ToolHeader visible="{appView>/chrome}">
+        <Button icon="sap-icon://menu2" type="Transparent" press=".onToggleSide" tooltip="{i18n>menu.toggle}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Button>
+        <Title text="{i18n>appTitle}" level="H1" wrapping="false" class="ftAppTitle"/>
+        <ToolbarSpacer/>
+        <Avatar initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
+          displaySize="XS" press=".onOpenUserMenu" tooltip="{i18n>menu.user}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Avatar>
+      </tnt:ToolHeader>
+    </tnt:header>
+    <tnt:sideContent>
+      <tnt:SideNavigation id="sideNav" visible="{appView>/chrome}"
+        selectedKey="{appView>/selectedKey}" itemSelect=".onMenuSelect">
+        <tnt:NavigationList>
+          <tnt:NavigationListItem key="dashboard" text="{i18n>route.dashboard}" icon="sap-icon://business-objects-experience"/>
+          <tnt:NavigationListItem key="players" text="{i18n>route.players}" icon="sap-icon://group"/>
+          <tnt:NavigationListItem key="events" text="{i18n>route.events}" icon="sap-icon://appointment"/>
+          <tnt:NavigationListItem key="payments" text="{i18n>route.payments}" icon="sap-icon://money-bills"/>
+          <tnt:NavigationListItem key="cashflow" text="{i18n>route.cashflow}" icon="sap-icon://wallet"/>
+          <!-- Configurações (#21): grupo que só abre e fecha; as telas são os subitens. -->
+          <tnt:NavigationListItem key="settingsGroup" text="{i18n>route.settings}" icon="sap-icon://action-settings"
+            selectable="false" expanded="false">
+            <tnt:NavigationListItem key="settings" text="{i18n>menu.settingsGeneral}"/>
+            <tnt:NavigationListItem key="pixKeys" text="{i18n>route.pixKeys}"/>
+          </tnt:NavigationListItem>
+          <tnt:NavigationListItem key="audit" text="{i18n>route.audit}" icon="sap-icon://history"/>
+        </tnt:NavigationList>
+      </tnt:SideNavigation>
+    </tnt:sideContent>
+    <tnt:mainContents>
+      <NavContainer id="pages"/>
+    </tnt:mainContents>
+    <tnt:dependents>
+      <Menu id="userMenu" itemSelected=".onUserMenuAction">
+        <MenuItem text="{i18n>userMenu.player}" icon="sap-icon://person-placeholder" custom:action="player"/>
+        <MenuItem text="{i18n>userMenu.logout}" icon="sap-icon://log" custom:action="logout"/>
+      </Menu>
+    </tnt:dependents>
+  </tnt:ToolPage>
+</mvc:View>

@@ -1,0 +1,316 @@
+{
+  "_version": "1.65.0",
+  "sap.app": {
+    "id": "futebol.admin",
+    "type": "application",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [
+        ""
+      ],
+      "fallbackLocale": ""
+    },
+    "title": "{{appTitle}}",
+    "applicationVersion": {
+      "version": "1.0.0"
+    },
+    "dataSources": {
+      "mainService": {
+        "uri": "/odata/v2/admin/",
+        "type": "OData",
+        "settings": {
+          "odataVersion": "2.0"
+        }
+      },
+      "authService": {
+        "uri": "/odata/v2/auth/",
+        "type": "OData",
+        "settings": {
+          "odataVersion": "2.0"
+        }
+      }
+    }
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "deviceTypes": {
+      "desktop": true,
+      "tablet": true,
+      "phone": true
+    }
+  },
+  "sap.ui5": {
+    "flexEnabled": true,
+    "rootView": {
+      "viewName": "futebol.admin.view.App",
+      "type": "XML",
+      "id": "app"
+    },
+    "dependencies": {
+      "minUI5Version": "1.148.0",
+      "libs": {
+        "sap.m": {},
+        "sap.f": {},
+        "sap.tnt": {},
+        "sap.ui.layout": {},
+        "sap.ui.comp": {},
+        "sap.uxap": {},
+        "sap.ui.unified": {},
+        "sap.chart": {
+          "lazy": true
+        },
+        "sap.viz": {
+          "lazy": true
+        }
+      }
+    },
+    "contentDensities": {
+      "compact": true,
+      "cozy": true
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "futebol.common.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": "",
+          "enhanceWith": [
+            {
+              "bundleName": "futebol.admin.i18n.i18n",
+              "supportedLocales": [
+                ""
+              ],
+              "fallbackLocale": ""
+            }
+          ]
+        }
+      },
+      "auth": {
+        "dataSource": "authService",
+        "settings": {
+          "useBatch": false,
+          "defaultBindingMode": "TwoWay"
+        }
+      }
+    },
+    "resources": {
+      "css": [
+        {
+          "uri": "../common/css/theme.css"
+        }
+      ]
+    },
+    "config": {
+      "homeRoute": "dashboard",
+      "requireAdmin": true,
+      "publicRoutes": [
+        "login",
+        "forgotPassword",
+        "resetPassword",
+        "acceptInvitation"
+      ]
+    },
+    "routing": {
+      "config": {
+        "routerClass": "futebol.common.routing.Router",
+        "type": "View",
+        "viewType": "XML",
+        "path": "futebol.admin.view",
+        "controlId": "pages",
+        "controlAggregation": "pages",
+        "async": true,
+        "bypassed": {
+          "target": "notFound"
+        }
+      },
+      "routes": [
+        {
+          "name": "login",
+          "pattern": "login",
+          "target": "login"
+        },
+        {
+          "name": "forgotPassword",
+          "pattern": "esqueci-senha",
+          "target": "forgotPassword"
+        },
+        {
+          "name": "resetPassword",
+          "pattern": "redefinir/{token}",
+          "target": "resetPassword"
+        },
+        {
+          "name": "acceptInvitation",
+          "pattern": "convite/{token}",
+          "target": "acceptInvitation"
+        },
+        {
+          "name": "dashboard",
+          "pattern": "",
+          "target": "dashboard"
+        },
+        {
+          "name": "players",
+          "pattern": "jogadores",
+          "target": "players"
+        },
+        {
+          "name": "playerDetail",
+          "pattern": "jogadores/{playerId}",
+          "target": "playerDetail"
+        },
+        {
+          "name": "events",
+          "pattern": "eventos",
+          "target": "events"
+        },
+        {
+          "name": "eventDetail",
+          "pattern": "eventos/{eventId}",
+          "target": "eventDetail"
+        },
+        {
+          "name": "gameDay",
+          "pattern": "eventos/{eventId}/dia",
+          "target": "gameDay"
+        },
+        {
+          "name": "payments",
+          "pattern": "pagamentos",
+          "target": "payments"
+        },
+        {
+          "name": "paymentDetail",
+          "pattern": "pagamentos/{chargeId}",
+          "target": "paymentDetail"
+        },
+        {
+          "name": "cashflow",
+          "pattern": "caixa",
+          "target": "cashflow"
+        },
+        {
+          "name": "settings",
+          "pattern": "configuracoes",
+          "target": "settings"
+        },
+        {
+          "name": "pixKeys",
+          "pattern": "configuracoes/chaves-pix",
+          "target": "pixKeys"
+        },
+        {
+          "name": "audit",
+          "pattern": "auditoria",
+          "target": "audit"
+        }
+      ],
+      "targets": {
+        "login": {
+          "path": "futebol.common.view",
+          "name": "Login",
+          "id": "login",
+          "level": 1
+        },
+        "forgotPassword": {
+          "path": "futebol.common.view",
+          "name": "ForgotPassword",
+          "id": "forgotPassword",
+          "level": 1
+        },
+        "resetPassword": {
+          "path": "futebol.common.view",
+          "name": "ResetPassword",
+          "id": "resetPassword",
+          "level": 1
+        },
+        "acceptInvitation": {
+          "path": "futebol.common.view",
+          "name": "AcceptInvitation",
+          "id": "acceptInvitation",
+          "level": 1
+        },
+        "dashboard": {
+          "path": "futebol.common.view",
+          "name": "Placeholder",
+          "id": "dashboard",
+          "level": 1
+        },
+        "players": {
+          "path": "futebol.admin.view",
+          "name": "Players",
+          "id": "players",
+          "level": 1
+        },
+        "playerDetail": {
+          "path": "futebol.admin.view",
+          "name": "PlayerDetail",
+          "id": "playerDetail",
+          "level": 2
+        },
+        "events": {
+          "path": "futebol.admin.view",
+          "name": "Events",
+          "id": "events",
+          "level": 1
+        },
+        "eventDetail": {
+          "path": "futebol.admin.view",
+          "name": "EventDetail",
+          "id": "eventDetail",
+          "level": 2
+        },
+        "gameDay": {
+          "path": "futebol.common.view",
+          "name": "Placeholder",
+          "id": "gameDay",
+          "level": 2
+        },
+        "payments": {
+          "path": "futebol.admin.view",
+          "name": "Payments",
+          "id": "payments",
+          "level": 1
+        },
+        "paymentDetail": {
+          "path": "futebol.admin.view",
+          "name": "PaymentDetail",
+          "id": "paymentDetail",
+          "level": 2
+        },
+        "cashflow": {
+          "path": "futebol.admin.view",
+          "name": "Cashflow",
+          "id": "cashflow",
+          "level": 1
+        },
+        "settings": {
+          "path": "futebol.common.view",
+          "name": "Placeholder",
+          "id": "settings",
+          "level": 1
+        },
+        "pixKeys": {
+          "path": "futebol.admin.view",
+          "name": "PixKeys",
+          "id": "pixKeys",
+          "level": 1
+        },
+        "audit": {
+          "path": "futebol.common.view",
+          "name": "Placeholder",
+          "id": "audit",
+          "level": 1
+        },
+        "notFound": {
+          "path": "futebol.common.view",
+          "name": "NotFound",
+          "id": "notFound"
+        }
+      }
+    }
+  }
+}

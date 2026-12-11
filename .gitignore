@@ -17,3 +17,9 @@ mta_archives/
 
 # @cap-js/cds-typer
 @cds-models
+
+# Credenciais locais
+.env
+
+# Build dos apps UI5 (ui5 build)
+app/*/dist/

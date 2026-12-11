@@ -1,0 +1,783 @@
+namespace futebol;
+
+using {
+    cuid,
+    managed,
+} from '@sap/cds/common';
+
+@assert.range
+type PlayerStatus : String(10) enum {
+    @title: 'Convidado' INVITED;
+    @title: 'Ativo' ACTIVE;
+    @title: 'Inativo' INACTIVE;
+}
+
+@assert.range
+type PlayerTypes  : String(10) enum {
+    @title: 'Mensalista' MONTHLY;
+    @title: 'Avulso' DROP_IN;
+}
+
+@assert.range
+type Positions : String(10) enum {
+    @title: 'Goleiro' GOALKEEPER;
+    @title: 'Linha' OUTFIELD;
+}
+
+@assert.range
+type FieldRoles : String(10) enum {
+    @title: 'Defesa' DEFENSE;
+    @title: 'Meio' MIDFIELD;
+    @title: 'Ataque' ATTACK;
+} // posição preferida na linha (opcional)
+
+@assert.range
+type DrawModes : String(12) enum {
+    @title: 'Equilibrado' BALANCED;
+    @title: 'Aleatório' RANDOM;
+    @title: 'Ordem de chegada' FIRST_COME;
+    @title: 'Capitães' CAPTAINS;
+}
+
+@assert.range
+type GoalStatus : String(10) enum {
+    @title: 'Válido' VALID;
+    @title: 'Pendente' PENDING;
+    @title: 'Contestado' DISPUTED;
+    @title: 'Rejeitado' REJECTED;
+}
+
+@assert.range
+type EventCategories : String(10) enum {
+    @title: 'Jogo' MATCH;
+    @title: 'Social' SOCIAL;
+}
+
+@assert.range
+type ChargeModes : String(12) enum {
+    @title: 'Por pessoa' PER_PERSON;
+    @title: 'Rateio' SPLIT;
+    @title: 'Gratuito' FREE;
+}
+
+@assert.range
+type EventStatus : String(10) enum {
+    @title: 'Rascunho' DRAFT;
+    @title: 'Aberto' OPEN;
+    @title: 'Fechado' CLOSED;
+    @title: 'Realizado' COMPLETED;
+    @title: 'Cancelado' CANCELLED;
+}
+
+@assert.range
+type AttendanceStatus : String(10) enum {
+    @title: 'Pendente' PENDING;
+    @title: 'Confirmado' CONFIRMED;
+    @title: 'Recusado' DECLINED;
+    @title: 'Lista de espera' WAITLIST;
+}
+
+@assert.range
+type ChargeTypes : String(12) enum {
+    @title: 'Mensalidade' MONTHLY_FEE;
+    @title: 'Diária' PER_GAME;
+    @title: 'Evento' EVENT;
+    @title: 'Outro' OTHER;
+}
+
+@assert.range
+type ChargeStatus : String(10) enum {
+    @title: 'Pendente' PENDING;
+    @title: 'Em análise' REPORTED;
+    @title: 'Aprovado' APPROVED;
+    @title: 'Rejeitado' REJECTED;
+    @title: 'Cancelado' CANCELLED;
+}
+
+@assert.range
+type PixKeyTypes : String(10) enum {
+    @title: 'CPF' CPF;
+    @title: 'CNPJ' CNPJ;
+    @title: 'E-mail' EMAIL;
+    @title: 'Telefone' PHONE;
+    @title: 'Aleatória' RANDOM;
+}
+
+@assert.range
+type ExpenseCategories : String(30) enum {
+    @title: 'Quadra' COURT;
+    @title: 'Bola' BALL;
+    @title: 'Coletes' BIBS;
+    @title: 'Churrasco' BARBECUE;
+    @title: 'Outros' OTHER;
+}
+
+// Lista de valores dos enums para os smart controls (seção 4.0). Não tem
+// tabela: srv/lib/fixed-values.js monta as linhas a partir do próprio modelo.
+// list = nome do tipo (ex.: PlayerStatus) ou Entidade.campo para enum direto no campo.
+@cds.persistence.skip
+entity FixedValues {
+    key list : String(60);
+    key code : String(20);
+        text : String(60);
+}
+
+// E-mail e CPF únicos também no banco; o AdminService confere antes, com
+// mensagem amigável (srv/admin-service.js).
+@assert.unique: {
+    email: [email],
+    cpf  : [cpf],
+}
+entity Players : cuid, managed {
+    fullName             : String(120) not null;
+    nickname             : String(40);
+    email                : String(120) not null; // unique
+    cpf                  : String(11) not null; // unique, validado (dígitos verificadores)
+    birthDate            : Date not null;
+    phone                : String(20);
+    photo                : LargeBinary   @Core.MediaType: photoMimeType;
+    photoMimeType        : String        @Core.IsMediaType;
+    position             : Positions;
+    fieldRole            : FieldRoles; // preferida: defesa, meio, ataque (opcional)
+    initialRating        : Decimal(3, 2); // força inicial do novato, definida pelo admin
+    playerType           : PlayerTypes default 'MONTHLY';
+    status               : PlayerStatus default 'INVITED';
+    isAdmin              : Boolean default false;
+    passwordHash         : String(100)   @Core.Computed; // nunca exposto
+    mustChangePassword   : Boolean default false;
+    loginAttempts        : Integer default 0;
+    lockedUntil          : Timestamp;
+    sessionsValidAfter   : Timestamp; // sessões (JWT) emitidas antes disso não valem mais (senha redefinida)
+    lgpdAcceptedAt       : Timestamp;
+    rating               : Decimal(3, 2) @Core.Computed; // média calculada (seção 5.4)
+    absences             : Integer       @Core.Computed; // usado só se trackAbsences = true
+    suspendedUntil       : Date; // usado só se suspendForAbsences = true
+    acceptedTermsVersion : Integer;
+    totalGames           : Integer       @Core.Computed;
+    attendances          : Association to many Attendances
+                               on attendances.player = $self;
+    charges              : Association to many Charges
+                               on charges.player = $self;
+}
+
+entity Invitations : cuid, managed {
+    player     : Association to Players;
+    tokenHash  : String(100);
+    expiresAt  : Timestamp;
+    acceptedAt : Timestamp;
+}
+
+entity PasswordResets : cuid {
+    player    : Association to Players;
+    tokenHash : String(100);
+    expiresAt : Timestamp;
+    usedAt    : Timestamp;
+}
+
+// ---------- Configuração ----------
+
+entity PixKeys : cuid, managed {
+    description  : String(60);
+    keyType      : PixKeyTypes;
+    keyValue     : String(77);
+    receiverName : String(25); // limite do BR Code
+    city         : String(15); // limite do BR Code
+    active       : Boolean default true;
+}
+
+// Central de Configurações (seção 7.0). Uma única linha (ID = 1), criada pelo
+// srv/lib/seed.js. Os padrões da tabela da seção 7.0 ficam como `default` no
+// próprio campo. Campo com `default` nunca fica vazio: o seed preenche o que
+// faltar e o AdminService recusa gravar null nele ("Restaurar padrões" grava o
+// padrão). Campo sem `default` (ex.: valores em R$, "a definir") pode ser vazio.
+// Leitura nos handlers: settings.get('<campo>') (srv/lib/settings.js).
+@cds.singleton // uma única linha; campos agrupados por @UI.FieldGroup (ver seção 7.0)
+entity Settings : managed {
+    key ID                          : Integer default 1;
+        // Geral
+        groupName                   : String(60)    default 'Futebol de Terça';
+        logo                        : LargeBinary @Core.MediaType: logoMimeType;
+        logoMimeType                : String      @Core.IsMediaType;
+        @assert.format: '^#[0-9A-Fa-f]{6}$'
+        accentColor                 : String(7)     default '#1B8A3A';
+        @assert.range: [1, 7] // 1 = segunda ... 7 = domingo (ISO 8601)
+        defaultWeekday              : Integer       default 2;
+        defaultTime                 : Time          default '20:00:00';
+        // Fuso do grupo: o servidor roda em UTC, e prazos ("4 h antes do jogo")
+        // são calculados a partir da data e da hora locais (srv/lib/time.js).
+        timeZone                    : String(40)    default 'America/Sao_Paulo';
+        @assert.range: [15, 300]
+        durationMin                 : Integer       default 60;
+        defaultLocation             : String(120);
+        // Tipos de evento
+        groupedCharges              : Boolean       default true; // uma cobrança com o total do jogador + convidados
+        // Agenda automática
+        autoSchedule                : Boolean       default true;
+        @assert.range: [1, 8]
+        weeksAhead                  : Integer       default 2;
+        autoPublish                 : Boolean       default true;
+        barbecueWithGame            : Boolean       default false;
+        // Presença
+        @assert.range: [0, 100]
+        defaultOutfieldSlots        : Integer       default 14;
+        @assert.range: [0, 10]
+        defaultGoalkeeperSlots      : Integer       default 2;
+        @assert.range: [0, 168]
+        confirmationDeadlineHours   : Integer       default 4;
+        allowConfirmAfterDeadline   : Boolean       default true;
+        autoWaitlist                : Boolean       default true;
+        allowWithdrawAfterDeadline  : Boolean       default true;
+        allowBarbecueOnly           : Boolean       default true;
+        suggestBarbecue             : Boolean       default true;
+        // Convidados
+        guestsInGames               : Boolean       default true;
+        guestsInBarbecue            : Boolean       default true;
+        @assert.range: [0, 20]
+        maxGuestsPerPlayer          : Integer       default 2;
+        guestsOnlyAfterDeadline     : Boolean       default true;
+        @assert.range: [0, _]
+        guestGameFee                : Decimal(9, 2); // vazio = igual à diária do avulso
+        @assert.range: [0, _]
+        guestBarbecueFee            : Decimal(9, 2); // vazio = igual ao churrasco padrão
+        chargeHost                  : Boolean       default true;
+        // Financeiro (valores "a definir": começam vazios)
+        @assert.range: [0, _]
+        monthlyFee                  : Decimal(9, 2);
+        @assert.range: [0, _]
+        dropInGameFee               : Decimal(9, 2);
+        @assert.range: [0, _]
+        defaultBarbecueFee          : Decimal(9, 2);
+        @assert.range: [1, 28]
+        dueDay                      : Integer       default 10;
+        autoGenerateMonthlyFees     : Boolean       default true;
+        @assert.range: [1, 28]
+        monthlyFeeGenerationDay     : Integer       default 1;
+        @assert.range: [0, 60]
+        paymentDeadlineDays         : Integer       default 3;
+        monthlyFeePix               : Association to PixKeys;
+        gameFeePix                  : Association to PixKeys;
+        defaultBarbecuePix          : Association to PixKeys;
+        requireReceipt              : Boolean       default true;
+        @assert.range: [1, 60]
+        receiptRetentionMonths      : Integer       default 6;
+        // Inadimplência (bloqueio/multa desligados por padrão)
+        dueReminders                : Boolean       default true;
+        @assert.range: [0, 30]
+        remindDaysBefore            : Integer       default 2;
+        @assert.range: [1, 30]
+        remindEveryDaysAfter        : Integer       default 3;
+        blockDelinquent             : Boolean       default false;
+        @assert.range: [0, 120]
+        blockGraceDays              : Integer       default 15;
+        @assert.range: [0.01, _]
+        blockMinAmount              : Decimal(9, 2) default 0.01;
+        blockBarbecue               : Boolean       default false;
+        blockVoting                 : Boolean       default false;
+        lateFee                     : Boolean       default false;
+        @assert.range
+        lateFeeType                 : String(1) enum {
+            PERCENT = 'P';
+            FIXED   = 'F';
+        };
+        @assert.range: [0, _]
+        lateFeeAmount               : Decimal(9, 2);
+        showGroupPendingCharges     : Boolean       default false;
+        // Faltas
+        trackAbsences               : Boolean       default false;
+        @assert.range: [0, 168]
+        withdrawWithoutAbsenceHours : Integer       default 4;
+        absenceFee                  : Boolean       default false;
+        @assert.range: [0, _]
+        absenceFeeAmount            : Decimal(9, 2);
+        suspendForAbsences          : Boolean       default false;
+        @assert.range: [1, 20]
+        absencesToSuspend           : Integer       default 3;
+        @assert.range: [1, 20]
+        suspensionGames             : Integer       default 1;
+        // Votação
+        votingEnabled               : Boolean       default true;
+        @assert.range: [0, 168]
+        openVotingHoursAfter        : Integer       default 2;
+        @assert.range: [1, 336]
+        votingWindowHours           : Integer       default 48;
+        anonymousVotes              : Boolean       default true;
+        mvpEnabled                  : Boolean       default true;
+        @assert.range: [0, 100]
+        minGamesForRating           : Integer       default 3;
+        @assert.range
+        ratingMethod                : String(10) enum {
+            GAME_AVG;
+            SIMPLE;
+            LAST_N;
+        } default 'GAME_AVG';
+        @assert.range: [1, 200]
+        lastNGames                  : Integer; // usado só com ratingMethod = LAST_N
+        @assert.range
+        ratingVisibility            : String(10) enum {
+            ![ALL];
+            OWN;
+        } default 'ALL';
+        // Dia do jogo / sorteio de times
+        @assert.range
+        whoDraws                    : String(12) enum {
+            ADMIN;     // só admins
+            ORGANIZER; // admins + organizador do dia
+            CONFIRMED; // qualquer confirmado
+        } default 'ORGANIZER';
+        selfCheckin                 : Boolean       default true;
+        @assert.range: [0, 240]
+        checkinMinBefore            : Integer       default 30;
+        @assert.range: [0, 240]
+        checkinMinAfter             : Integer       default 30;
+        drawMode                    : DrawModes     default 'BALANCED';
+        @assert.range: [1, 11]
+        outfieldPlayersPerTeam      : Integer       default 6;
+        @assert.range: [0, 1]
+        goalkeepersPerTeam          : Integer       default 1;
+        autoTeamCount               : Boolean       default true;
+        @assert.range: [2, 10]
+        fixedTeamCount              : Integer; // usado só com autoTeamCount desligado
+        @assert.range
+        leftoverPlayers             : String(12) enum {
+            WAIT_TEAM;
+            DISTRIBUTE;
+        } default 'WAIT_TEAM';
+        @assert.range
+        noGoalkeeper                : String(12) enum {
+            ROTATION;
+            NONE;
+        } default 'ROTATION';
+        bibColors                   : String(200)   default 'Laranja,Verde,Sem colete'; // separadas por vírgula
+        @assert.range: [1, 5]
+        defaultNewcomerRating       : Decimal(3, 2) default 3.0;
+        @assert.range: [1, 100]
+        strengthLastNGames          : Integer       default 10;
+        @assert.range: [0, 1]
+        statsWeight                 : Decimal(3, 2) default 0;
+        balancePositions            : Boolean       default true;
+        avoidRepeatPairs            : Boolean       default true;
+        @assert.range: [1, 20]
+        pairMemoryGames             : Integer       default 3;
+        @assert.range: [1, 5000]
+        drawSolutions               : Integer       default 300;
+        @assert.range: [0, 100]
+        drawTolerancePct            : Decimal(5, 2) default 3;
+        @assert.range
+        latecomerGoesTo             : String(12) enum {
+            WAITLIST;
+            WEAKEST;
+        } default 'WAITLIST';
+        // Artilharia e assistências
+        statsEnabled                : Boolean       default true;
+        @assert.range
+        whoRecordsGoals             : String(12) enum {
+            SELF;
+            PARTICIPANTS;
+            ORGANIZER;
+        } default 'SELF';
+        @assert.range
+        goalValidation              : String(12) enum {
+            AUTOMATIC;
+            TEAMMATE;
+            ADMIN;
+        } default 'AUTOMATIC';
+        @assert.range: [1, 168]
+        disputeHours                : Integer       default 24;
+        @assert.range: [1, 50]
+        maxGoalsPerGame             : Integer       default 15;
+        trackOwnGoals               : Boolean       default false;
+        trackMatches                : Boolean       default false;
+        seasonStart                 : Date; // vazio = 1º de janeiro do ano corrente
+        rankingTiebreaker           : String(30)    default 'FEWER_GAMES,MORE_ASSISTS'; // critérios em ordem
+        // Notificações
+        @assert.range: [1, 168]
+        confirmationReminderHours   : Integer       default 24;
+        quietHoursStart             : Time          default '23:00:00';
+        quietHoursEnd               : Time          default '07:00:00';
+        // Segurança
+        @assert.range: [3, 20]
+        maxLoginAttempts            : Integer       default 5;
+        @assert.range: [1, 1440]
+        loginLockMinutes            : Integer       default 15;
+        @assert.range: [1, 30]
+        inviteValidityDays          : Integer       default 7;
+        @assert.range: [5, 1440]
+        resetValidityMinutes        : Integer       default 30;
+        @assert.range: [1, 30]
+        sessionDays                 : Integer       default 7;
+        @assert.range: [8, 64] // abaixo de 8 a senha fica fraca demais
+        minPasswordLength           : Integer       default 8;
+        // Privacidade
+        termsText                   : LargeString;
+        @assert.range: [1, _]
+        termsVersion                : Integer       default 1;
+        requireReacceptance         : Boolean       default true;
+        // Infra (somente leitura na tela)
+        @readonly
+        dbCreatedAt                 : Date;
+}
+
+entity NotificationRules : cuid { // matriz tipo de aviso x canal
+    notificationType : String(30); // NEW_EVENT, CONFIRMATION_REMINDER, CHARGE, PAYMENT_APPROVED, VOTING_OPEN, PROMOTED_FROM_WAITLIST...
+    inApp            : Boolean default true;
+    email            : Boolean default false;
+}
+
+entity EmailTemplates : cuid, managed {
+    templateType : String(30);
+    subject      : String(150);
+    body         : LargeString; // HTML com variáveis {{name}}, {{date}}, {{amount}}, {{link}}
+}
+
+// ---------- Eventos ----------
+// Tipos de evento cadastráveis pelo admin (seção 7.0.1)
+entity EventTypes : cuid, managed {
+    name                      : String(60) not null; // "Jogo de terça", "Churrasco", "Confraternização de fim de ano"
+    category                  : EventCategories not null; // MATCH tem vagas linha/goleiro e votação
+    icon                      : String(40); // sap-icon://...
+    color                     : String(7);
+    defaultChargeMode         : ChargeModes default 'PER_PERSON';
+    defaultPixKey             : Association to PixKeys;
+    allowGuests               : Boolean default true;
+    defaultMaxGuests          : Integer;
+    limitSlots                : Boolean default false;
+    defaultSlots              : Integer;
+    confirmationDeadlineHours : Integer;
+    paymentDeadlineDays       : Integer;
+    active                    : Boolean default true;
+    defaultPrices             : Composition of many EventTypePrices
+                                    on defaultPrices.eventType = $self;
+}
+
+entity EventTypePrices : cuid { // faixas padrão do tipo
+    eventType   : Association to EventTypes;
+    description : String(40); // Jogador, Convidado, Criança até 12...
+    amount      : Decimal(9, 2);
+    forGuest    : Boolean default false;
+    sortOrder   : Integer;
+}
+
+entity Events : cuid, managed {
+    eventType            : Association to EventTypes not null;
+    title                : String(80);
+    description          : String(1000);
+    cover                : LargeBinary   @Core.MediaType: coverMimeType;
+    coverMimeType        : String        @Core.IsMediaType;
+    eventDate            : Date not null;
+    startTime            : Time;
+    endTime              : Time;
+    location             : String(120);
+    status               : EventStatus default 'DRAFT';
+    outfieldSlots        : Integer;
+    goalkeeperSlots      : Integer;
+    confirmationDeadline : Timestamp;
+    slots                : Integer; // eventos sociais com limite (opcional)
+    chargeMode           : ChargeModes; // copiado do tipo, editável
+    totalCost            : Decimal(9, 2); // usado no SPLIT
+    splitAmount          : Decimal(9, 2) @Core.Computed; // calculado ao fechar a lista
+    pixKey               : Association to PixKeys; // chave do evento (copiada do tipo)
+    paymentDeadline      : Date;
+    maxGuests            : Integer;
+    audience             : String(12) default 'ALL'; // ALL, MONTHLY, SELECTED
+    organizer            : Association to Players; // organizador do dia (check-in e sorteio)
+    teamsPublished       : Boolean default false;
+    linkedGame           : Association to Events; // vínculo opcional com o jogo do dia
+    linkedEvents         : Association to many Events
+                               on linkedEvents.linkedGame = $self;
+    prices               : Composition of many EventPrices
+                               on prices.event = $self;
+    votingOpenUntil      : Timestamp;
+    votingClosedAt       : Timestamp; // encerrada: as notas entram no rating (#22)
+    score                : String(20);
+    notes                : String(500);
+    attendances          : Composition of many Attendances
+                               on attendances.event = $self;
+    charges              : Association to many Charges
+                               on charges.event = $self;
+    votes                : Association to many Votes
+                               on votes.event = $self;
+}
+
+entity Attendances : cuid, managed {
+    event              : Association to Events not null;
+    player             : Association to Players; // jogador cadastrado (nulo se for convidado)
+    guest              : Association to Guests; // convidado (nulo se for jogador)
+    status             : AttendanceStatus default 'PENDING';
+    position           : Positions; // goleiro/linha (para vagas)
+    waitlistPosition   : Integer; // lista de espera
+    respondedAt        : Timestamp;
+    present            : Boolean; // check-in no dia (opcional, só estatística)
+    arrivalOrder       : Integer; // check-in no dia
+    checkedInAt        : Timestamp;
+    team               : Association to Teams; // time do sorteio publicado
+    rotatingGoalkeeper : Boolean default false;
+// gols/assistências: calculados a partir de Goals (view PlayerStats)
+}
+// unique (event, player) e (event, guest); exatamente um de player/guest preenchido
+// + priceTier : Association to EventPrices  (faixa escolhida: Jogador, Convidado, Criança...)
+
+entity EventPrices : cuid { // faixas de preço do evento (copiadas do tipo, editáveis)
+    event       : Association to Events;
+    description : String(40);
+    amount      : Decimal(9, 2);
+    forGuest    : Boolean default false;
+    sortOrder   : Integer;
+}
+
+// ---------- Convidados ----------
+entity Guests : cuid, managed {
+    name      : String(120) not null;
+    phone     : String(20);
+    invitedBy : Association to Players not null; // responsável pela cobrança
+    position  : Positions;
+}
+
+// ---------- Dia do jogo: sorteio ----------
+entity Teams : cuid {
+    event         : Association to Events;
+    number        : Integer; // 1, 2, 3 (3 = time de espera, se houver)
+    name          : String(30); // "Time Laranja"
+    color         : String(20); // cor do colete
+    totalStrength : Decimal(6, 2);
+    avgStrength   : Decimal(4, 2);
+    standby       : Boolean default false;
+    members       : Association to many Attendances
+                        on members.team = $self;
+}
+
+entity DrawLogs : cuid, managed {
+    event      : Association to Events;
+    drawNumber : Integer; // 1º, 2º... (resorteios ficam visíveis)
+    mode       : DrawModes;
+    seed       : String(32);
+    parameters : LargeString; // JSON com a configuração usada
+    result     : LargeString; // JSON com times e forças
+    balancePct : Decimal(5, 2);
+    published  : Boolean default false;
+}
+
+entity DrawConstraints : cuid, managed { // restrições opcionais do sorteio
+    playerA        : Association to Players;
+    playerB        : Association to Players;
+    constraintType : String(10); // TOGETHER, APART
+    active         : Boolean default true;
+}
+
+entity Matches : cuid, managed { // opcional: partidas da noite
+    event  : Association to Events;
+    number : Integer;
+    teamA  : Association to Teams;
+    teamB  : Association to Teams;
+    goalsA : Integer;
+    goalsB : Integer;
+}
+
+// ---------- Artilharia e assistências ----------
+entity Goals : cuid, managed {
+    event         : Association to Events not null;
+    match         : Association to Matches; // opcional
+    scorer        : Association to Attendances; // jogador ou convidado que marcou (nulo se gol contra)
+    assistant     : Association to Attendances; // quem deu a assistência (opcional)
+    team          : Association to Teams;
+    ownGoal       : Boolean default false;
+    recordedBy    : Association to Players;
+    status        : GoalStatus default 'VALID';
+    disputedBy    : Association to Players;
+    disputeReason : String(200);
+}
+// view PlayerStats: gols, assistências, G+A, jogos, média por jogo, por período/temporada
+
+// ---------- Financeiro ----------
+entity Charges : cuid, managed {
+    player          : Association to Players not null;
+    chargeType      : ChargeTypes not null;
+    referenceMonth  : String(7); // AAAA-MM (mensalidade)
+    event           : Association to Events; // churrasco / diária
+    description     : String(120);
+    amount          : Decimal(9, 2) not null;
+    dueDate         : Date;
+    status          : ChargeStatus default 'PENDING';
+    pixKey          : Association to PixKeys;
+    txid            : String(25);
+    pixCopyPaste    : LargeString @Core.Computed;
+    qrCodeUrl       : String      @Core.Computed  @UI.IsImageURL;
+    receipt         : LargeBinary @Core.MediaType: receiptMimeType;
+    receiptMimeType : String      @Core.IsMediaType;
+    reportedAt      : Timestamp;
+    approvedBy      : Association to Players;
+    approvedAt      : Timestamp;
+    rejectionReason : String(200);
+    cashMonth       : String(7); // AAAA-MM em que o dinheiro entrou no caixa (aprovação, no fuso do grupo)
+}
+
+entity Expenses : cuid, managed { // caixa do grupo (#21)
+    expenseDate        : Date not null;
+    description        : String(120) not null;
+    category           : ExpenseCategories not null;
+    amount             : Decimal(9, 2) not null;
+    event              : Association to Events; // churrasco, jogo... (prestação de contas, #28)
+    cashMonth          : String(7); // AAAA-MM da data da despesa (srv/lib/cashflow.js)
+    attachment         : LargeBinary @Core.MediaType: attachmentMimeType;
+    attachmentMimeType : String      @Core.IsMediaType;
+}
+
+// Caixa do grupo (#21; seção 4.1): cada dinheiro que entrou (cobrança aprovada)
+// ou saiu (despesa) numa linha, com o mês e o evento. Alimenta o saldo, o
+// gráfico de entradas x saídas e o filtro por evento. O mês é gravado como
+// texto (cashMonth) em vez de calculado aqui: funções de data mudam entre
+// SQLite e Postgres, e o mês da aprovação depende do fuso do grupo.
+view CashflowRows as
+        select from Charges {
+            key ID,
+                cashMonth,
+                event.ID    as event_ID,
+                'INCOME'    as kind     : String(10),
+                description,
+                amount      as income   : Decimal(11, 2),
+                0.0         as expense  : Decimal(11, 2),
+                amount      as net      : Decimal(11, 2)
+        }
+        where
+            status = 'APPROVED'
+    union all
+        select from Expenses {
+            key ID,
+                cashMonth,
+                event.ID    as event_ID,
+                'EXPENSE'   as kind     : String(10),
+                description,
+                0.0         as income   : Decimal(11, 2),
+                amount      as expense  : Decimal(11, 2),
+                -amount     as net      : Decimal(11, 2)
+        };
+
+// As linhas acima com a associação ao evento (título, ajuda de valores do filtro).
+view CashflowEntries as
+    select from CashflowRows
+    mixin {
+        event : Association to Events on event.ID = $projection.event_ID;
+    }
+    into {
+        *,
+        event
+    };
+
+// Saldo do caixa (seção 4.1): arrecadado (cobranças aprovadas) − despesas.
+// Uma linha só (ID = 1), com zero quando ainda não há movimento.
+view Balance as
+    select from CashflowRows {
+        key 1                          as ID      : Integer,
+            coalesce(sum(income), 0)   as income  : Decimal(11, 2),
+            coalesce(sum(expense), 0)  as expense : Decimal(11, 2),
+            coalesce(sum(net), 0)      as balance : Decimal(11, 2)
+    };
+
+// ---------- Votação (#22; seções 5.2 e 5.4) ----------
+// Cédula: uma por jogador cadastrado que confirmou a partida, criada ao abrir
+// a votação. Diz quem já votou (submittedAt); as notas não ficam aqui.
+entity Ballots : cuid {
+    event       : Association to Events not null;
+    voter       : Association to Players not null;
+    submittedAt : Timestamp;
+    items       : Composition of many BallotItems
+                      on items.ballot = $self;
+}
+// unique (event, voter)
+
+// Rascunho da cédula: um colega por linha (nunca o próprio eleitor). Existe só
+// enquanto a cédula não é enviada: no envio vira Votes e é apagado.
+entity BallotItems : cuid {
+    ballot      : Association to Ballots not null;
+    ratedPlayer : Association to Players not null;
+    @assert.range: [1, 5]
+    rating      : Integer;
+    mvp         : Boolean default false; // "craque da partida" (no máximo 1 por cédula)
+}
+
+// Voto definitivo. Anônimo: sem eleitor (só com anonymousVotes desligado) e sem
+// managed/createdAt, que permitiriam ligar o voto à cédula pela hora do envio.
+entity Votes : cuid {
+    event       : Association to Events not null;
+    voter       : Association to Players; // vazio com votos anônimos (padrão)
+    ratedPlayer : Association to Players not null;
+    @assert.range: [1, 5]
+    rating      : Integer not null;
+    mvp         : Boolean default false;
+}
+
+// Nota de cada jogador em cada partida com a votação encerrada (seção 5.4).
+view GameRatingRows as
+    select from Votes {
+        key event.ID                                          as event_ID  : UUID,
+        key ratedPlayer.ID                                    as player_ID : UUID,
+            cast(avg(rating) as Decimal(4, 2))                as average   : Decimal(4, 2),
+            count(1)                                          as votes     : Integer,
+            sum(case when mvp = true then 1 else 0 end)       as mvpVotes  : Integer
+    }
+    where
+        event.votingClosedAt is not null
+    group by
+        event.ID,
+        ratedPlayer.ID;
+
+// As linhas acima com o jogador e o evento (nome na tela do admin).
+view GameRatings as
+    select from GameRatingRows
+    mixin {
+        player : Association to Players on player.ID = $projection.player_ID;
+        event  : Association to Events on event.ID = $projection.event_ID;
+    }
+    into {
+        *,
+        player,
+        event
+    };
+
+// Seção 4.1: média das médias por partida (cada jogo pesa igual, independentemente
+// de quantos votaram). Players.rating guarda o valor do método configurado.
+view PlayerRatings as
+    select from GameRatingRows {
+        key player_ID,
+            cast(avg(average) as Decimal(4, 2)) as rating : Decimal(4, 2),
+            count(1)                            as games  : Integer
+    }
+    group by
+        player_ID;
+
+// Seção 4.1: o último jogo realizado.
+view LastMatch as
+    select from Events {
+        key ID,
+            title,
+            eventDate,
+            startTime,
+            location,
+            score,
+            votingOpenUntil,
+            votingClosedAt
+    }
+    where
+            status             = 'COMPLETED'
+        and eventType.category = 'MATCH'
+        and eventDate          = (
+            select max(e.eventDate) from Events as e
+            where
+                    e.status             = 'COMPLETED'
+                and e.eventType.category = 'MATCH'
+        );
+
+// ---------- Notificações / auditoria ----------
+entity Notifications : cuid, managed {
+    player : Association to Players;
+    title  : String(80);
+    text   : String(300);
+    link   : String(200); // rota interna do app (hash do router)
+    isRead : Boolean default false;
+}
+
+entity AuditLog : cuid, managed {
+    action     : String(40); // APPROVE_PAYMENT, RESET_PASSWORD, MAKE_ADMIN...
+    entityName : String(40);
+    entityKey  : String(36);
+    details    : LargeString;
+}

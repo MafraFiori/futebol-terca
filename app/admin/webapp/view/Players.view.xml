@@ -1,0 +1,49 @@
+<!-- Lista de jogadores (issue #12; seções 6.0 e 7). Padrão de lista: SmartFilterBar
+     + SmartTable ligados por smartFilterId; colunas, filtros e dropdowns vêm das
+     anotações em srv/annotations/players.cds. -->
+<mvc:View controllerName="futebol.admin.controller.Players"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <!-- No celular os filtros começam recolhidos: a lista aparece primeiro. -->
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.players}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbPlayers" entitySet="Players"
+          persistencyKey="futebol.admin.players.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <smartTable:SmartTable id="stPlayers" entitySet="Players" smartFilterId="sfbPlayers"
+        tableType="ResponsiveTable" useVariantManagement="true" useExportToExcel="true"
+        persistencyKey="futebol.admin.players.table" enableAutoBinding="true"
+        header="{i18n>players.title}" showRowCount="true" demandPopin="true"
+        requestAtLeastFields="ID,fullName" class="sapUiResponsiveContentPadding">
+        <smartTable:customToolbar>
+          <OverflowToolbar design="Transparent">
+            <ToolbarSpacer/>
+            <Button id="btnNewPlayer" text="{i18n>players.new}" icon="sap-icon://add-employee"
+              type="Emphasized" press=".onNewPlayer"/>
+          </OverflowToolbar>
+        </smartTable:customToolbar>
+        <Table id="tblPlayers" growing="true" growingThreshold="30" growingScrollToLoad="true"
+          sticky="ColumnHeaders,HeaderToolbar" itemPress=".onItemPress"
+          updateFinished=".onUpdateFinished">
+          <noData>
+            <IllustratedMessage illustrationType="sapIllus-EmptyList"
+              title="{i18n>players.empty}" description="{i18n>players.emptyHint}" enableVerticalResponsiveness="true"/>
+          </noData>
+        </Table>
+      </smartTable:SmartTable>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

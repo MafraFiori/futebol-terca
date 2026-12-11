@@ -1,0 +1,47 @@
+<!-- Layout do app do Jogador (issue #8; seção 6.1): ToolPage com cabeçalho,
+     menu lateral e a área das páginas (NavContainer "pages", alvo do router).
+     Cabeçalho e menu somem nas rotas públicas (appView>/chrome). -->
+<mvc:View controllerName="futebol.common.controller.AppController"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:tnt="sap.tnt"
+  xmlns:custom="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"
+  displayBlock="true" height="100%">
+  <tnt:ToolPage id="toolPage" sideExpanded="{appView>/sideExpanded}">
+    <tnt:header>
+      <tnt:ToolHeader visible="{appView>/chrome}">
+        <Button icon="sap-icon://menu2" type="Transparent" press=".onToggleSide" tooltip="{i18n>menu.toggle}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Button>
+        <Title text="{i18n>appTitle}" level="H1" wrapping="false" class="ftAppTitle"/>
+        <ToolbarSpacer/>
+        <Avatar initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
+          displaySize="XS" press=".onOpenUserMenu" tooltip="{i18n>menu.user}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Avatar>
+      </tnt:ToolHeader>
+    </tnt:header>
+    <tnt:sideContent>
+      <tnt:SideNavigation id="sideNav" visible="{appView>/chrome}"
+        selectedKey="{appView>/selectedKey}" itemSelect=".onMenuSelect">
+        <tnt:NavigationList>
+          <tnt:NavigationListItem key="home" text="{i18n>route.home}" icon="sap-icon://home"/>
+          <tnt:NavigationListItem key="agenda" text="{i18n>route.agenda}" icon="sap-icon://appointment"/>
+          <tnt:NavigationListItem key="voting" text="{i18n>menu.postGame}" icon="sap-icon://favorite"/>
+          <tnt:NavigationListItem key="rankings" text="{i18n>route.rankings}" icon="sap-icon://competitor"/>
+          <tnt:NavigationListItem key="charges" text="{i18n>route.charges}" icon="sap-icon://money-bills"/>
+          <tnt:NavigationListItem key="notifications" text="{i18n>route.notifications}" icon="sap-icon://bell"/>
+        </tnt:NavigationList>
+      </tnt:SideNavigation>
+    </tnt:sideContent>
+    <tnt:mainContents>
+      <NavContainer id="pages"/>
+    </tnt:mainContents>
+    <tnt:dependents>
+      <Menu id="userMenu" itemSelected=".onUserMenuAction">
+        <MenuItem text="{i18n>userMenu.profile}" icon="sap-icon://person-placeholder" custom:action="profile"/>
+        <MenuItem text="{i18n>userMenu.admin}" icon="sap-icon://action-settings" custom:action="admin"
+          visible="{session>/isAdmin}"/>
+        <MenuItem text="{i18n>userMenu.logout}" icon="sap-icon://log" custom:action="logout"/>
+      </Menu>
+    </tnt:dependents>
+  </tnt:ToolPage>
+</mvc:View>

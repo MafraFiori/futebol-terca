@@ -1,0 +1,74 @@
+<!-- Financeiro do jogador (issue #19; seção 6.6). Dois tiles (total pendente e
+     pago no ano, de Me), abas com contadores (Pendentes · Em análise · Pagos) que
+     filtram no beforeRebindTable, SmartFilterBar (tipo, competência, vencimento)
+     e SmartTable de MyCharges. Clique na linha abre o detalhe para pagar. -->
+<mvc:View controllerName="futebol.player.controller.Charges"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="true">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.charges}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <FlexBox wrap="Wrap" class="sapUiSmallMarginBottom">
+          <GenericTile id="tileOpen" header="{i18n>charges.kpi.open}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+            subheader="{= ${me>/openCharges} > 0 ? ${me>/openCharges} + ' ' + ${i18n>home.kpi.openCharges} : ${i18n>home.kpi.allPaid} }"
+            press=".onTileOpen">
+            <TileContent unit="R$">
+              <NumericContent value="{path: 'me>/openAmount', formatter: '.money'}" withMargin="false" truncateValueTo="12"
+                icon="sap-icon://money-bills" valueColor="{= Number(${me>/openAmount}) > 0 ? 'Error' : 'Good' }"/>
+            </TileContent>
+          </GenericTile>
+          <GenericTile id="tilePaid" header="{i18n>charges.kpi.paidYear}" class="sapUiTinyMarginBottom"
+            subheader="{i18n>charges.kpi.paidYearHint}" press=".onTilePaid">
+            <TileContent unit="R$">
+              <NumericContent value="{path: 'me>/paidThisYear', formatter: '.money'}" withMargin="false" truncateValueTo="12"
+                icon="sap-icon://paid-leave" valueColor="Good"/>
+            </TileContent>
+          </GenericTile>
+        </FlexBox>
+        <smartFilterBar:SmartFilterBar id="sfbCharges" entitySet="MyCharges"
+          persistencyKey="futebol.player.charges.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <IconTabBar id="tabs" selectedKey="{chargesView>/tab}" select=".onTabSelect"
+        expandable="false" applyContentPadding="false" stretchContentHeight="true"
+        headerBackgroundDesign="Transparent" class="sapUiResponsiveContentPadding">
+        <items>
+          <IconTabFilter key="open" text="{i18n>charges.tab.open}" icon="sap-icon://pending" iconColor="Negative"
+            count="{chargesView>/counts/open}"/>
+          <IconTabFilter key="review" text="{i18n>charges.tab.review}" icon="sap-icon://inspection" iconColor="Critical"
+            count="{chargesView>/counts/review}"/>
+          <IconTabFilter key="paid" text="{i18n>charges.tab.paid}" icon="sap-icon://paid-leave" iconColor="Positive"
+            count="{chargesView>/counts/paid}"/>
+        </items>
+        <content>
+          <smartTable:SmartTable id="stCharges" entitySet="MyCharges" smartFilterId="sfbCharges"
+            tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+            enableAutoBinding="true" showRowCount="false" demandPopin="true" header=" " useInfoToolbar="Off"
+            beforeRebindTable=".onBeforeRebind" requestAtLeastFields="ID,status,overdue">
+            <Table id="tblCharges" growing="true" growingThreshold="20" sticky="ColumnHeaders"
+              itemPress=".onItemPress" updateFinished=".onUpdateFinished">
+              <noData>
+                <IllustratedMessage id="emptyCharges"
+                  illustrationType="{= ${chargesView>/tab} === 'open' ? 'sapIllus-SuccessHighFive' : 'sapIllus-NoData' }"
+                  title="{= ${chargesView>/tab} === 'open' ? ${i18n>charges.empty.open} : ${chargesView>/tab} === 'review' ? ${i18n>charges.empty.review} : ${i18n>charges.empty.paid} }"
+                  description="{= ${chargesView>/tab} === 'open' ? ${i18n>charges.empty.openHint} : '' }"
+                  enableVerticalResponsiveness="true"/>
+              </noData>
+            </Table>
+          </smartTable:SmartTable>
+        </content>
+      </IconTabBar>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

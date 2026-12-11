@@ -1,10 +1,9 @@
-// Teste mínimo do CI. Quando o modelo (issue #3) existir, ele também valida
-// que todos os arquivos .cds compilam. Testes de serviço com cds.test entram depois.
-const cds = require("@sap/cds");
-const fs = require("fs");
-const path = require("path");
+// Teste mínimo do CI: o CAP carrega e todos os arquivos .cds compilam.
+import cds from "@sap/cds";
+import fs from "node:fs";
+import path from "node:path";
 
-const root = path.join(__dirname, "..");
+const root = path.join(import.meta.dirname, "..");
 const hasCds = (dir) =>
   fs.existsSync(path.join(root, dir)) &&
   fs.readdirSync(path.join(root, dir), { recursive: true }).some((f) => String(f).endsWith(".cds"));

@@ -1,0 +1,78 @@
+<!-- Votação pós-jogo (issue #22; seção 6.5). Pensada para o celular, logo depois
+     do jogo: card da partida com o prazo e o progresso, um cartão por colega com
+     estrelas grandes e o troféu de craque, e Enviar votos no rodapé.
+     Exceção consciente à regra "dados → smart control": a cédula é interação,
+     não tabela. As notas ficam no grupo adiado até o envio. -->
+<mvc:View controllerName="futebol.player.controller.Voting"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  height="100%">
+  <Page id="page" title="{i18n>route.voting}" showFooter="{= ${votingView>/state} === 'ballot' }"
+    floatingFooter="true" class="sapUiResponsiveContentPadding">
+    <content>
+      <!-- Sem cédula para votar: motivo -->
+      <IllustratedMessage id="votingMessage" visible="{= ${votingView>/state} !== 'ballot' &amp;&amp; ${votingView>/state} !== 'loading' }"
+        illustrationType="{votingView>/illustration}" title="{votingView>/messageTitle}"
+        description="{votingView>/messageText}" enableVerticalResponsiveness="true">
+        <additionalContent>
+          <Button text="{i18n>voting.goHome}" press=".onGoHome"/>
+        </additionalContent>
+      </IllustratedMessage>
+
+      <VBox id="ballot" visible="{= ${votingView>/state} === 'ballot' }" class="ftBallot">
+        <f:Card id="matchCard" class="sapUiSmallMarginBottom">
+          <f:content>
+            <VBox class="sapUiSmallMargin">
+              <Title text="{votingView>/ballot/title}" level="H3" wrapping="true"/>
+              <Text text="{votingView>/when}" class="sapUiTinyMarginTop"/>
+              <ObjectStatus visible="{= !!${votingView>/ballot/score} }" text="{votingView>/ballot/score}"
+                title="{i18n>voting.score}" class="sapUiTinyMarginTop"/>
+              <ObjectStatus id="votingCountdown" text="{votingView>/countdown}" icon="sap-icon://lateness"
+                state="{= ${votingView>/endingSoon} ? 'Warning' : 'None' }" class="sapUiTinyMarginTop"/>
+              <ProgressIndicator id="votingProgress" percentValue="{votingView>/percent}"
+                displayValue="{votingView>/progressText}" showValue="true"
+                state="{= ${votingView>/percent} === 100 ? 'Success' : 'Information' }" class="sapUiSmallMarginTop"/>
+              <Text text="{= ${votingView>/mvpEnabled} ? ${i18n>voting.hintMvp} : ${i18n>voting.hint} }"
+                wrapping="true" class="sapUiTinyMarginTop ftVotingHint"/>
+            </VBox>
+          </f:content>
+        </f:Card>
+
+        <!-- Binding suspenso: o controller filtra pela cédula e só então lê. -->
+        <List id="ballotList" showSeparators="None" class="ftBallotList" noDataText="{i18n>voting.loading}"
+          items="{path: '/BallotItems', suspended: true, sorter: {path: 'playerName'},
+            parameters: {select: 'ID,ballot_ID,playerName,playerNickname,position,position_text,rating,mvp'}}">
+          <CustomListItem class="ftBallotCard">
+            <HBox alignItems="Center" class="sapUiSmallMargin" wrap="Wrap">
+              <Avatar initials="{path: 'playerNickname', formatter: '.initials'}" displaySize="S"
+                backgroundColor="Accent6" class="sapUiSmallMarginEnd"/>
+              <VBox class="ftBallotName">
+                <Title text="{= ${playerNickname} || ${playerName} }" level="H4" wrapping="true"/>
+                <Text text="{= ${playerNickname} ? ${playerName} : '' }" visible="{= !!${playerNickname} }"/>
+                <Text text="{position_text}" visible="{= !!${position_text} }"/>
+              </VBox>
+              <HBox alignItems="Center" class="ftBallotActions">
+                <RatingIndicator value="{rating}" maxValue="5" iconSize="2.25rem" change=".onRate"
+                  tooltip="{i18n>voting.rate}" class="ftBallotStars"/>
+                <ToggleButton icon="sap-icon://competitor" pressed="{mvp}" press=".onMvp"
+                  visible="{votingView>/mvpEnabled}" tooltip="{i18n>voting.mvp}"
+                  type="{= ${mvp} ? 'Attention' : 'Transparent' }" class="sapUiSmallMarginBegin ftMvpButton">
+                  <customData><core:CustomData key="mvp" value="{= ${mvp} ? 'on' : 'off' }" writeToDom="true"/></customData>
+                </ToggleButton>
+              </HBox>
+            </HBox>
+          </CustomListItem>
+        </List>
+      </VBox>
+    </content>
+    <footer>
+      <OverflowToolbar>
+        <Text text="{votingView>/progressText}" class="sapUiSmallMarginBegin"/>
+        <ToolbarSpacer/>
+        <Button id="btnSubmitVotes" text="{i18n>voting.submit}" type="Emphasized" icon="sap-icon://paper-plane"
+          enabled="{= ${votingView>/percent} === 100 }" press=".onSubmit" class="ftBigButton">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Button>
+      </OverflowToolbar>
+    </footer>
+  </Page>
+</mvc:View>

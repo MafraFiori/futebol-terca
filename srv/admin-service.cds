@@ -1,0 +1,178 @@
+using { futebol } from '../db/schema';
+using from './annotations/players';
+using from './annotations/events';
+using from './annotations/payments';
+using from './annotations/cashflow';
+using from './annotations/voting';
+
+@requires: 'Admin'
+service AdminService {
+    // Jogadores (#12). Nunca expõe o hash da senha. Os *_text trazem o texto
+    // do enum, e attendanceRate/openAmount são calculados no READ (admin-service.js).
+    entity Players as projection on futebol.Players {
+        *,
+        virtual null as status_text         : String(60),
+        virtual null as playerType_text     : String(60),
+        virtual null as position_text       : String(60),
+        virtual null as fieldRole_text      : String(60),
+        virtual null as statusCriticality   : Integer,
+        virtual null as attendanceRate      : Integer,
+        virtual null as openAmount          : Decimal(9, 2),
+        virtual null as pendingInvitationUntil : Timestamp,
+    } excluding { passwordHash, sessionsValidAfter, photo, photoMimeType } // foto: perfil do jogador (#16)
+    actions {
+        // Ações do admin sobre o jogador (#13; seção 5.3). Todas gravam no AuditLog.
+        action invite()           returns InvitationResult;
+        action resendInvitation() returns InvitationResult;
+        action resetPassword()    returns TemporaryPassword;
+        action makeAdmin();
+        action removeAdmin();
+        action deactivate();
+        action reactivate();
+    };
+
+    type InvitationResult {
+        email     : String;
+        expiresAt : Timestamp;
+        // false quando MAIL_PROVIDER=console: o admin repassa o link por outro meio
+        emailSent : Boolean;
+        link      : String;
+    }
+
+    // Senha temporária: aparece uma única vez para o admin; o banco guarda só o hash.
+    type TemporaryPassword {
+        password : String;
+    }
+
+    // Eventos (#14; seção 5.3). Status muda só pelas actions; ao criar, os
+    // valores vigentes da Central de Configurações são copiados (admin-service.js).
+    entity Events as projection on futebol.Events {
+        *,
+        eventType.name     as eventTypeName,
+        eventType.category as eventCategory,
+        pixKey.description as pixKeyDescription,
+        virtual null as status_text       : String(60),
+        virtual null as chargeMode_text   : String(60),
+        virtual null as statusCriticality : Integer,
+        virtual null as confirmedCount    : Integer,
+        virtual null as waitlistCount     : Integer,
+        virtual null as ballotsTotal      : Integer, // votação (#22): cédulas criadas
+        virtual null as ballotsSubmitted  : Integer, // e já enviadas
+    } excluding { cover, coverMimeType, votes } // capa: tipos e eventos sociais (#25)
+    actions {
+        // Devolve quantos jogadores foram chamados.
+        action publish() returns Integer;
+        action cancel(reason : String(200));
+        // Votação (#22): abrir marca o jogo como realizado e cria as cédulas;
+        // encerrar descarta o que não foi enviado e recalcula os ratings.
+        action openVoting()  returns VotingResult;
+        action closeVoting() returns VotingResult;
+    };
+
+    type VotingResult {
+        voters    : Integer; // cédulas (jogadores confirmados)
+        submitted : Integer; // enviadas (no encerramento)
+        openUntil : Timestamp;
+    }
+
+    // Notas da partida (#22): só agregados, nunca quem votou em quem.
+    @readonly
+    entity EventRatings as projection on futebol.GameRatings {
+        *,
+        player.fullName as playerName,
+        player.nickname as playerNickname,
+    };
+
+    // Rating de cada jogador pela média das médias (seção 4.1).
+    @readonly
+    entity PlayerRatings as projection on futebol.PlayerRatings;
+
+    // Presenças do evento: o admin acompanha aqui; quem confirma é o jogador (#15).
+    @readonly
+    entity Attendances as projection on futebol.Attendances {
+        *,
+        player.fullName as playerName,
+        player.nickname as playerNickname,
+        virtual null as status_text       : String(60),
+        virtual null as position_text     : String(60),
+        virtual null as statusCriticality : Integer,
+    };
+
+    // Tipos de evento: só leitura por enquanto (o cadastro é a #25).
+    @readonly
+    entity EventTypes as projection on futebol.EventTypes;
+
+    // Chaves PIX (#21; seção 3.5). A chave é conferida conforme o tipo e gravada
+    // no formato do DICT; em uso, não se apaga: desativa (srv/lib/cashflow.js).
+    entity PixKeys as projection on futebol.PixKeys {
+        *,
+        virtual null as keyType_text : String(60),
+    };
+
+    // Caixa do grupo (#21; seção 7.1). O anexo (nota, recibo) não sai aqui: vai
+    // e volta por PUT/GET /expenses/:id/attachment, como o comprovante.
+    entity Expenses as projection on futebol.Expenses {
+        *,
+        event.title  as eventTitle,
+        virtual null as category_text : String(60),
+        virtual null as hasAttachment : Boolean,
+    } excluding { attachment };
+
+    // Entradas (cobranças aprovadas) e saídas (despesas) por mês e evento:
+    // gráfico e filtro do Caixa. Agregável: o SmartChart soma por mês.
+    @readonly
+    entity CashflowEntries as projection on futebol.CashflowEntries {
+        *,
+        event.title as eventTitle,
+    };
+
+    // Saldo do caixa (seção 4.1): arrecadado − despesas. Uma linha, ID = 1.
+    @readonly
+    entity Balance as projection on futebol.Balance;
+
+    // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
+    @readonly
+    entity FixedValues as projection on futebol.FixedValues;
+
+    // Pagamentos (#20; seções 5.3, 7.1 e 7.2). Criar = cobrança avulsa (o PIX é
+    // gerado na hora); editar e excluir, não: cancela e cria outra. O comprovante
+    // não sai aqui: o app abre GET /charges/:id/receipt (srv/lib/receipts.js).
+    entity Charges as projection on futebol.Charges {
+        *,
+        player.fullName     as playerName,
+        player.nickname     as playerNickname,
+        event.title         as eventTitle,
+        pixKey.description  as pixKeyDescription,
+        approvedBy.fullName as approvedByName,
+        virtual null as status_text       : String(60),
+        virtual null as chargeType_text   : String(60),
+        virtual null as statusCriticality : Integer,
+        virtual null as overdue           : Boolean,
+        virtual null as hasReceipt        : Boolean,
+    } excluding { receipt } actions {
+        // Aprovar: em análise (ou pendente/rejeitada, se pagou por fora) → aprovada.
+        action approve()                     returns String;
+        // Só pagamento informado; o motivo aparece para o jogador.
+        action reject(reason : String(200))  returns String;
+        action cancel(reason : String(200))  returns String;
+    };
+
+    // Mensalidades (#18): uma por mensalista ativo na competência (AAAA-MM).
+    // Rodar de novo não duplica. O botão fica na tela de Pagamentos (#20) e o
+    // job do dia configurado chama a mesma função (#36).
+    action generateMonthlyFees(referenceMonth : String(7)) returns MonthlyFeesResult;
+
+    type MonthlyFeesResult {
+        referenceMonth : String(7);
+        created        : Integer; // cobranças novas
+        skipped        : Integer; // mensalistas que já tinham a da competência
+    }
+
+    // Central de Configurações (#11; tela na #34). Uma linha só (ID = 1):
+    // dá para ler e editar, não para criar nem apagar.
+    @Capabilities: {
+        InsertRestrictions.Insertable: false,
+        DeleteRestrictions.Deletable : false,
+    }
+    entity Settings as projection on futebol.Settings;
+}

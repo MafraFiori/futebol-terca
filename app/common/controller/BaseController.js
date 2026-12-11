@@ -1,0 +1,159 @@
+// Base de todos os controllers (issue #8; seção 6.0): atalhos para modelo,
+// textos e navegação, chamada de actions do backend e exibição de erros.
+sap.ui.define(
+  [
+    "sap/ui/core/mvc/Controller",
+    "sap/ui/core/UIComponent",
+    "sap/ui/core/routing/History",
+    "sap/ui/core/Messaging",
+    "sap/m/MessageBox",
+    "sap/m/MessagePopover",
+    "sap/m/MessageItem",
+    "../model/formatter",
+    "../model/errors"
+  ],
+  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors) {
+    "use strict";
+
+    return Controller.extend("futebol.common.controller.BaseController", {
+      formatter: formatter,
+
+      getRouter: function () {
+        return UIComponent.getRouterFor(this);
+      },
+
+      getModel: function (sName) {
+        return this.getView().getModel(sName) || this.getOwnerComponent().getModel(sName);
+      },
+
+      setModel: function (oModel, sName) {
+        this.getView().setModel(oModel, sName);
+        return this;
+      },
+
+      /** Texto do i18n (o do app, completado pelo de app/common). */
+      getText: function (sKey, aArgs) {
+        return this.getOwnerComponent().getModel("i18n").getResourceBundle().getText(sKey, aArgs);
+      },
+
+      navTo: function (sRoute, oParams, bReplace) {
+        this.getRouter().navTo(sRoute, oParams || {}, undefined, !!bReplace);
+      },
+
+      /** Volta no histórico; se a página foi aberta direto, vai para a rota indicada. */
+      navBack: function (sFallbackRoute) {
+        if (History.getInstance().getPreviousHash() !== undefined) {
+          window.history.go(-1);
+        } else {
+          this.navTo(sFallbackRoute || this.getOwnerComponent().getHomeRoute(), {}, true);
+        }
+      },
+
+      /**
+       * Chama uma action do backend (function import do OData V2) com POST.
+       * Deixa a view ocupada enquanto espera e mostra o erro do servidor.
+       * @param {string} sName nome da action, ex.: "confirmar"
+       * @param {object} [oParams] parâmetros (urlParameters)
+       * @param {object} [oOptions] model: nome do modelo; silent: não mostrar o erro
+       * @returns {Promise<object>} o retorno da action, já sem o invólucro { nomeDaAction: ... } do V2
+       */
+      callAction: function (sName, oParams, oOptions) {
+        oOptions = oOptions || {};
+        var oModel = this.getModel(oOptions.model);
+        var oView = this.getView();
+        oView.setBusy(true);
+        return new Promise(
+          function (resolve, reject) {
+            oModel.callFunction("/" + sName, {
+              method: "POST",
+              // Grupo próprio, que não é adiado: sem groupId, o V2 põe a chamada no
+              // grupo "changes" (deferred) e ela esperaria um submitChanges.
+              groupId: "actions",
+              urlParameters: oParams || {},
+              success: function (oData) {
+                oView.setBusy(false);
+                // O V2 devolve retorno complexo como { login: {...} }
+                resolve(oData && oData[sName] !== undefined ? oData[sName] : oData);
+              },
+              error: function (oError) {
+                oView.setBusy(false);
+                if (!oOptions.silent) {
+                  this.showError(oError);
+                }
+                reject(oError);
+              }.bind(this)
+            });
+          }.bind(this)
+        );
+      },
+
+      /**
+       * A mesma action em várias linhas (#20: aprovar em lote). Vão todas num
+       * $batch só, cada uma no seu changeset: uma que falha não desfaz as outras.
+       * @param {string} sName nome da function import, ex.: "Charges_approve"
+       * @param {object[]} aParams urlParameters de cada chamada
+       * @returns {Promise<{ok: object[], failed: {params: object, message: string}[]}>} nunca rejeita
+       */
+      callActionEach: function (sName, aParams) {
+        var oModel = this.getModel();
+        var oView = this.getView();
+        var sFallback = this.getText("error.generic");
+        oView.setBusy(true);
+        var aCalls = aParams.map(function (oParams, i) {
+          return new Promise(function (resolve) {
+            oModel.callFunction("/" + sName, {
+              method: "POST",
+              groupId: "actions",
+              changeSetId: "each" + i,
+              urlParameters: oParams,
+              success: function () {
+                resolve({ params: oParams, ok: true });
+              },
+              error: function (oError) {
+                resolve({ params: oParams, ok: false, message: errors.messageOf(oError, sFallback) });
+              }
+            });
+          });
+        });
+        return Promise.all(aCalls).then(function (aResults) {
+          oView.setBusy(false);
+          return {
+            ok: aResults.filter(function (r) {
+              return r.ok;
+            }),
+            failed: aResults.filter(function (r) {
+              return !r.ok;
+            })
+          };
+        });
+      },
+
+      /** Caixa de erro com a mensagem do backend, ou uma genérica. */
+      showError: function (oError) {
+        MessageBox.error(errors.messageOf(oError, this.getText("error.generic")));
+      },
+
+      /**
+       * Lista das mensagens que o backend mandou (header sap-message) e dos erros
+       * de validação. Use num botão: press=".onOpenMessages".
+       */
+      onOpenMessages: function (oEvent) {
+        if (!this._oMessagePopover) {
+          this._oMessagePopover = new MessagePopover({
+            items: {
+              path: "message>/",
+              template: new MessageItem({
+                type: "{message>type}",
+                title: "{message>message}",
+                description: "{message>description}"
+              })
+            }
+          });
+          this._oMessagePopover.setModel(Messaging.getMessageModel(), "message");
+          this.getView().addDependent(this._oMessagePopover);
+        }
+        this._oMessagePopover.toggle(oEvent.getSource());
+      }
+    });
+  }
+);
