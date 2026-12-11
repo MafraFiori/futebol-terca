@@ -17,7 +17,7 @@ service PlayerService {
     // nada de segurança, PIX (vem na cobrança) ou parâmetros internos do sorteio.
     @readonly
     entity PublicSettings as projection on futebol.Settings {
-        ID, groupName, accentColor, defaultWeekday, defaultTime, durationMin, defaultLocation,
+        ID, groupName, accentColor, defaultWeekday, defaultTime, timeZone, durationMin, defaultLocation,
         // Presença
         defaultOutfieldSlots, defaultGoalkeeperSlots, confirmationDeadlineHours,
         allowConfirmAfterDeadline, autoWaitlist, allowWithdrawAfterDeadline,

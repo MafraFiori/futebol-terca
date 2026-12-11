@@ -194,6 +194,9 @@ entity Settings : managed {
         @assert.range: [1, 7] // 1 = segunda ... 7 = domingo (ISO 8601)
         defaultWeekday              : Integer       default 2;
         defaultTime                 : Time          default '20:00:00';
+        // Fuso do grupo: o servidor roda em UTC, e prazos ("4 h antes do jogo")
+        // são calculados a partir da data e da hora locais (srv/lib/time.js).
+        timeZone                    : String(40)    default 'America/Sao_Paulo';
         @assert.range: [15, 300]
         durationMin                 : Integer       default 60;
         defaultLocation             : String(120);

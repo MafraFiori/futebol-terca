@@ -9,6 +9,7 @@ import { ENTITY, defaults, normalize, invalidateNowAndAtEnd } from './lib/settin
 import { register as registerFixedValues } from './lib/fixed-values.js';
 import { isValidCpf } from './lib/cpf.js';
 import { register as registerPlayerActions } from './lib/player-actions.js';
+import { register as registerEventActions } from './lib/event-actions.js';
 
 const { SELECT, INSERT } = cds.ql;
 
@@ -34,6 +35,7 @@ export default class AdminService extends cds.ApplicationService {
 
     registerFixedValues(this);
     registerPlayerActions(this);
+    registerEventActions(this);
 
     this.before(['CREATE', 'UPDATE'], Players, validatePlayer);
     this.after('READ', Players, addPlayerFigures);
@@ -186,6 +188,9 @@ async function validateSettings(req, old) {
   if (value('ratingMethod') === 'LAST_N' && value('lastNGames') == null) {
     req.error(400, 'Informe quantos jogos entram no rating', 'lastNGames');
   }
+  if ('timeZone' in data && data.timeZone != null && !isTimeZone(data.timeZone)) {
+    req.error(400, 'Fuso horário inválido. Use o nome IANA, ex.: America/Sao_Paulo', 'timeZone');
+  }
   if (value('termsVersion') < old.termsVersion) {
     req.error(400, 'A versão dos termos só pode aumentar', 'termsVersion');
   }
@@ -198,6 +203,15 @@ async function validateSettings(req, old) {
     for (const f of PIX_FIELDS) {
       if (data[f] != null && !ok.has(data[f])) req.error(400, 'Escolha uma chave PIX ativa', f);
     }
+  }
+}
+
+function isTimeZone(name) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -240,14 +240,14 @@
           "level": 2
         },
         "events": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Events",
           "id": "events",
           "level": 1
         },
         "eventDetail": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "EventDetail",
           "id": "eventDetail",
           "level": 2
         },

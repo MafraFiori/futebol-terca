@@ -1,0 +1,19 @@
+<!-- Cancelar evento (issue #14): o motivo vai para as observações e para o
+     aviso que os jogadores recebem. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="cancelEventDialog" title="{i18n>event.cancel}" type="Message" state="Warning"
+    contentWidth="28rem" afterClose=".onCancelDialogClosed">
+    <VBox>
+      <Text text="{i18n>event.confirmCancel}" class="sapUiSmallMarginBottom"/>
+      <Label text="{i18n>event.cancelReason}" labelFor="cancelReason"/>
+      <TextArea id="cancelReason" value="{cancelDialog>/reason}" maxLength="200" rows="3" width="100%"
+        showExceededText="true" placeholder="{i18n>event.cancelReasonPlaceholder}"/>
+    </VBox>
+    <beginButton>
+      <Button id="btnConfirmCancel" text="{i18n>event.cancel}" type="Reject" press=".onConfirmCancel"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>event.keep}" press=".onCloseCancelDialog"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

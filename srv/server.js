@@ -8,7 +8,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import auth from './lib/auth.js';
 import { hashPassword } from './lib/password.js';
-import { seedSettings } from './lib/seed.js';
+import { seedSettings, seedEventTypes } from './lib/seed.js';
 import { watch } from './lib/settings.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -171,6 +171,7 @@ function serveApps(app) {
 cds.on('served', async () => {
   watch(cds.db);
   await seedSettings(cds.db);
+  await seedEventTypes(cds.db);
 });
 
 // Admin de desenvolvimento com senha conhecida (issue #5). Só local: precisa de

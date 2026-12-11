@@ -1,0 +1,28 @@
+<!-- Novo evento (issue #14): só o essencial, já preenchido com a Central de
+     Configurações (próxima data do dia padrão, horário e local). Vagas, prazos,
+     cobrança e PIX o servidor copia da configuração e do tipo; dá para ajustar
+     no detalhe antes de publicar. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield">
+  <Dialog id="newEventDialog" title="{i18n>events.new}" contentWidth="32rem"
+    stretch="{device>/system/phone}" escapeHandler=".onCancelNew" afterClose=".onNewDialogClosed">
+    <smartForm:SmartForm id="newEventForm" editable="true" validationMode="Async">
+      <smartForm:layout>
+        <smartForm:ColumnLayout columnsM="1" columnsL="1" columnsXL="1"/>
+      </smartForm:layout>
+      <smartForm:Group>
+        <smartForm:GroupElement><smartField:SmartField id="newEventType" value="{eventType_ID}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newEventDate" value="{eventDate}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newStartTime" value="{startTime}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newLocation" value="{location}"/></smartForm:GroupElement>
+      </smartForm:Group>
+    </smartForm:SmartForm>
+    <MessageStrip text="{i18n>events.newHint}" showIcon="true" class="sapUiSmallMargin"/>
+    <beginButton>
+      <Button id="btnSaveNewEvent" text="{i18n>events.create}" type="Emphasized" press=".onSaveNew"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelNew"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

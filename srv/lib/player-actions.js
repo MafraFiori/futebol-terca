@@ -8,6 +8,7 @@ import { newToken, invitationLink } from './tokens.js';
 import { send } from './mailer.js';
 import { invitation } from './mail-templates.js';
 import * as settings from './settings.js';
+import { audit as auditLog } from './audit.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const PLAYERS = 'futebol.Players';
@@ -154,11 +155,6 @@ export function temporaryPassword(minLength = 8) {
   return password;
 }
 
-async function audit(action, playerId, details) {
-  await INSERT.into('futebol.AuditLog').entries({
-    action,
-    entityName: 'Players',
-    entityKey: playerId,
-    details: JSON.stringify(details),
-  });
+function audit(action, playerId, details) {
+  return auditLog(action, 'Players', playerId, details);
 }

@@ -1,5 +1,6 @@
 using { futebol } from '../db/schema';
 using from './annotations/players';
+using from './annotations/events';
 
 @requires: 'Admin'
 service AdminService {
@@ -39,6 +40,44 @@ service AdminService {
     type TemporaryPassword {
         password : String;
     }
+
+    // Eventos (#14; seção 5.3). Status muda só pelas actions; ao criar, os
+    // valores vigentes da Central de Configurações são copiados (admin-service.js).
+    entity Events as projection on futebol.Events {
+        *,
+        eventType.name     as eventTypeName,
+        eventType.category as eventCategory,
+        pixKey.description as pixKeyDescription,
+        virtual null as status_text       : String(60),
+        virtual null as chargeMode_text   : String(60),
+        virtual null as statusCriticality : Integer,
+        virtual null as confirmedCount    : Integer,
+        virtual null as waitlistCount     : Integer,
+    } excluding { cover, coverMimeType, votes } // capa: tipos e eventos sociais (#25)
+    actions {
+        // Devolve quantos jogadores foram chamados.
+        action publish() returns Integer;
+        action cancel(reason : String(200));
+    };
+
+    // Presenças do evento: o admin acompanha aqui; quem confirma é o jogador (#15).
+    @readonly
+    entity Attendances as projection on futebol.Attendances {
+        *,
+        player.fullName as playerName,
+        player.nickname as playerNickname,
+        virtual null as status_text       : String(60),
+        virtual null as position_text     : String(60),
+        virtual null as statusCriticality : Integer,
+    };
+
+    // Tipos de evento: só leitura por enquanto (o cadastro é a #25).
+    @readonly
+    entity EventTypes as projection on futebol.EventTypes;
+
+    // Chaves PIX: só leitura por enquanto, para escolher a do evento (o cadastro é a #21).
+    @readonly
+    entity PixKeys as projection on futebol.PixKeys;
 
     // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
     @readonly
