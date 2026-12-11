@@ -1,5 +1,5 @@
 // Middlewares do Express antes dos serviços CAP (issue #5; seção 3.2 da especificação):
-// helmet, rate limit no AuthService, GET /auth/me, os apps UI5 (#8), o QR Code do PIX (#17)
+// helmet, rate limit no AuthService, GET /auth/me, os apps UI5 (#8), o QR Code do PIX (#17), o comprovante (#19)
 // e o admin de desenvolvimento.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import rateLimit from 'express-rate-limit';
 import auth from './lib/auth.js';
 import { hashPassword } from './lib/password.js';
 import { qrCodeHandler } from './lib/pix.js';
+import { uploadReceipt, downloadReceipt, rawBody } from './lib/receipts.js';
 import { seedSettings, seedEventTypes } from './lib/seed.js';
 import { watch } from './lib/settings.js';
 
@@ -118,6 +119,9 @@ cds.prependListener('bootstrap', (app) => {
   app.get('/health', health);
   // QR Code do PIX de uma cobrança (#17): só o dono ou um admin (checado no handler).
   app.get('/pix/qrcode/:chargeId.png', auth, (req, res, next) => qrCodeHandler(req, res).catch(next));
+  // Comprovante da cobrança (#19): o dono envia; o dono e os admins veem.
+  app.put('/charges/:chargeId/receipt', auth, rawBody(), (req, res, next) => uploadReceipt(req, res).catch(next));
+  app.get('/charges/:chargeId/receipt', auth, (req, res, next) => downloadReceipt(req, res).catch(next));
   serveApps(app);
 });
 

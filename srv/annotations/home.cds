@@ -8,6 +8,7 @@ annotate PlayerService.Me with {
     inEvaluation   @title: 'Em avaliação';
     openAmount     @title: 'Pendências'  @Measures.ISOCurrency: 'BRL';
     openCharges    @title: 'Cobranças em aberto';
+    paidThisYear   @title: 'Pago no ano'  @Measures.ISOCurrency: 'BRL';
     attendanceRate @title: 'Presença no ano';
     gamesThisYear  @title: 'Jogos no ano';
     votingOpen     @title: 'Votação aberta';

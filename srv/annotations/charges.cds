@@ -1,5 +1,5 @@
-// Anotações das cobranças do jogador (issue #18; seções 5.2 e 6.6). A tela
-// Financeiro (#19) usa estas colunas, filtros e textos nos smart controls.
+// Anotações das cobranças do jogador (issues #18 e #19; seções 5.2 e 6.6): colunas,
+// filtros e textos dos smart controls da tela Financeiro.
 using { PlayerService } from '../player-service';
 
 annotate PlayerService.MyCharges with @(
@@ -64,4 +64,7 @@ annotate PlayerService.MyCharges with @(
     chargeType_text   @UI.Hidden  @UI.HiddenFilter;
     statusCriticality @UI.Hidden  @UI.HiddenFilter;
     overdue           @title: 'Vencida'  @UI.HiddenFilter;
+    payable           @UI.Hidden  @UI.HiddenFilter;
+    hasReceipt        @title: 'Comprovante enviado'  @UI.HiddenFilter;
+    receiptMimeType   @UI.Hidden  @UI.HiddenFilter;
 };

@@ -143,6 +143,50 @@ export async function cancelDropIn(event, playerId, now = Date.now()) {
     .where({ player_ID: playerId, event_ID: event.ID, chargeType: 'PER_GAME', status: { in: UNPAID } });
 }
 
+// ---------------------------------------------------------------- pagamento informado
+
+/**
+ * "Já paguei" (#19): PENDING ou REJECTED → REPORTED e aviso aos admins, que
+ * aprovam ou rejeitam na #20. Com "exigir comprovante" ligado na configuração,
+ * só depois de enviar o comprovante (PUT /charges/:id/receipt).
+ */
+export async function informPayment(req, chargeId) {
+  const charge = await SELECT.one
+    .from(CHARGES)
+    .columns('ID', 'status', 'description', 'amount', 'receiptMimeType', 'player.fullName as playerName', 'player.nickname as playerNickname')
+    .where({ ID: chargeId });
+  if (!charge) return req.reject(404);
+  if (!UNPAID.includes(charge.status)) {
+    const why = { REPORTED: 'Você já informou este pagamento. Aguarde a conferência', APPROVED: 'Esta cobrança já foi paga', CANCELLED: 'Esta cobrança foi cancelada' };
+    return req.reject(409, why[charge.status] ?? 'Esta cobrança não pode ser informada agora');
+  }
+  if ((await settings.get('requireReceipt')) && !charge.receiptMimeType) {
+    return req.reject(409, 'Envie o comprovante antes de informar o pagamento');
+  }
+
+  const reportedAt = new Date().toISOString();
+  // Condição no status de novo: dois cliques ao mesmo tempo mudam só uma vez.
+  const changed = await UPDATE(CHARGES)
+    .set({ status: 'REPORTED', reportedAt })
+    .where({ ID: chargeId, status: { in: UNPAID } });
+  if (!changed) return req.reject(409, 'Você já informou este pagamento. Aguarde a conferência');
+
+  const admins = await SELECT.from('futebol.Players').columns('ID').where({ isAdmin: true, status: 'ACTIVE' });
+  if (admins.length) {
+    const who = charge.playerNickname || charge.playerName;
+    await INSERT.into('futebol.Notifications').entries(
+      admins.map((a) => ({
+        player_ID: a.ID,
+        title: `Pagamento para conferir: ${who}`.slice(0, 80),
+        text: `${who} informou o pagamento de ${charge.description ?? 'uma cobrança'} (${money(charge.amount)}). Confira o comprovante e aprove ou rejeite.`.slice(0, 300),
+        // Tela do app admin (#20), fora do app do jogador: por isso o caminho inteiro.
+        link: `/admin/#/pagamentos/${charge.ID}`,
+      })),
+    );
+  }
+  return { status: 'REPORTED', reportedAt };
+}
+
 // ---------------------------------------------------------------- apoio
 
 function notify(playerId, charge, text) {

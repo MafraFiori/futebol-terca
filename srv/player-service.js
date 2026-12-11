@@ -5,7 +5,8 @@ import * as settings from './lib/settings.js';
 import { register as registerFixedValues } from './lib/fixed-values.js';
 import { addMeFigures } from './lib/me.js';
 import { startInstant, localDate } from './lib/time.js';
-import { CHARGE_CRITICALITY } from './lib/charges.js';
+import { CHARGE_CRITICALITY, informPayment } from './lib/charges.js';
+import { chargePix } from './lib/pix.js';
 import {
   ATTENDANCE_CRITICALITY,
   confirmedCounts,
@@ -36,6 +37,7 @@ export default class PlayerService extends cds.ApplicationService {
     this.on('decline', MyEvents, (req) => decline(req, keyOf(req)));
 
     this.after('READ', MyCharges, addChargeFigures);
+    this.on('informPayment', MyCharges, (req) => informPayment(req, keyOf(req)));
 
     // Só os eventos para os quais o próprio jogador foi chamado.
     this.before('READ', EventAttendees, (req) => {
@@ -59,6 +61,8 @@ export default class PlayerService extends cds.ApplicationService {
   }
 }
 
+const CHARGE_FIGURES = ['statusCriticality', 'overdue', 'payable', 'hasReceipt', 'pixCopyPaste', 'qrCodeUrl', 'txid'];
+
 /**
  * Cor do status e "vencida" (pendente ou rejeitada com vencimento antes de hoje,
  * no fuso do grupo). Status e vencimento vêm do banco pelo ID, sem depender do
@@ -68,19 +72,28 @@ async function addChargeFigures(result, req) {
   const rows = [result].flat().filter((r) => r?.ID);
   if (!rows.length) return;
   const columns = req.query.SELECT.columns;
-  const wanted = !columns || columns.some((c) => c === '*' || ['statusCriticality', 'overdue'].includes(c.ref?.at(-1)));
+  const wanted = !columns || columns.some((c) => c === '*' || CHARGE_FIGURES.includes(c.ref?.at(-1)));
   if (!wanted) return;
 
   const today = localDate(new Date(), await settings.get('timeZone'));
   const charges = await SELECT.from('futebol.Charges')
-    .columns('ID', 'status', 'dueDate')
+    .columns('ID', 'status', 'dueDate', 'receiptMimeType', 'amount', 'pixKey_ID', 'pixCopyPaste')
     .where({ ID: { in: rows.map((r) => r.ID) } });
   const byId = new Map(charges.map((c) => [c.ID, c]));
   for (const row of rows) {
     const c = byId.get(row.ID);
     if (!c) continue;
     row.statusCriticality = CHARGE_CRITICALITY[c.status] ?? 0;
-    row.overdue = ['PENDING', 'REJECTED'].includes(c.status) && !!c.dueDate && c.dueDate < today;
+    const payable = ['PENDING', 'REJECTED'].includes(c.status);
+    row.overdue = payable && !!c.dueDate && c.dueDate < today;
+    row.payable = payable;
+    row.hasReceipt = !!c.receiptMimeType;
+    // Cobrança sem o código gravado (criada à mão ou antes da #18): calcula na
+    // hora, igual ao que a rota do QR grava no primeiro pedido (srv/lib/pix.js).
+    if (payable && !c.pixCopyPaste && c.pixKey_ID && ('pixCopyPaste' in row || 'qrCodeUrl' in row)) {
+      const pix = await chargePix(c);
+      if (pix) for (const field of ['pixCopyPaste', 'qrCodeUrl', 'txid']) if (field in row) row[field] = pix[field];
+    }
   }
 }
 

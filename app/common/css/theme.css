@@ -104,3 +104,10 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
 .ftNoGame.sapMIllustratedMessage {
   width: 100%;
 }
+
+/* Card do PIX no detalhe da cobrança (#19): QR e copia e cola lado a lado no
+   computador, um embaixo do outro no celular. */
+.ftPixCard > .sapMFlexItem:last-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}

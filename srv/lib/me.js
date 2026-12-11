@@ -1,8 +1,8 @@
 // Números do Início do jogador (issue #16; seção 6.3): CPF mascarado, "em
-// avaliação", pendências, presença no ano e votação aberta.
+// avaliação", pendências, presença no ano e votação aberta. Pago no ano (#19).
 import cds from '@sap/cds';
 import * as settings from './settings.js';
-import { localDate } from './time.js';
+import { localDate, zonedToUtc } from './time.js';
 
 const { SELECT } = cds.ql;
 
@@ -32,6 +32,18 @@ export async function addMeFigures(result) {
     .where({ player_ID: me.ID, status: { in: OPEN_CHARGE } });
   me.openAmount = Number(open?.total ?? 0);
   me.openCharges = Number(open?.n ?? 0);
+
+  // Pago no ano (tile do Financeiro): aprovadas desde 1º de janeiro no fuso do grupo.
+  const thisYear = localDate(new Date(), s.timeZone).slice(0, 4);
+  const paid = await SELECT.one
+    .from('futebol.Charges')
+    .columns('sum(amount) as total')
+    .where({
+      player_ID: me.ID,
+      status: 'APPROVED',
+      approvedAt: { '>=': zonedToUtc(`${thisYear}-01-01`, '00:00', s.timeZone).toISOString() },
+    });
+  me.paidThisYear = Number(paid?.total ?? 0);
 
   // Presença no ano: dos jogos realizados neste ano para os quais foi chamado,
   // em quantos confirmou. "Ano" no fuso do grupo.

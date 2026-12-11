@@ -20,6 +20,7 @@ service PlayerService {
         virtual null as inEvaluation   : Boolean, // menos jogos avaliados que o mínimo da configuração
         virtual null as openAmount     : Decimal(9, 2), // cobranças ainda não quitadas
         virtual null as openCharges    : Integer,
+        virtual null as paidThisYear   : Decimal(9, 2), // aprovadas no ano (tile do Financeiro, #19)
         virtual null as attendanceRate : Integer, // % dos jogos realizados no ano em que confirmou
         virtual null as gamesThisYear  : Integer,
         virtual null as votingOpen     : Boolean, // há votação aberta esperando o voto dele
@@ -109,10 +110,10 @@ service PlayerService {
         chargeAmount     : Decimal(9, 2);
     }
 
-    // Financeiro (#18; seção 5.2): as cobranças do próprio jogador, com o PIX
-    // copia e cola e o QR. Comprovante e "informar pagamento" chegam na #19.
-    @readonly
-    @restrict: [{ grant: 'READ', where: 'player_ID = $user' }]
+    // Financeiro (#18 e #19; seções 5.2 e 6.6): as cobranças do próprio jogador,
+    // com o PIX copia e cola e o QR. O comprovante sobe por PUT
+    // /charges/:id/receipt (srv/lib/receipts.js) e depois vem o informPayment.
+    @restrict: [{ grant: ['READ', 'informPayment'], where: 'player_ID = $user' }]
     entity MyCharges as projection on futebol.Charges {
         key ID,
             player.ID              as player_ID,
@@ -133,12 +134,23 @@ service PlayerService {
             reportedAt,
             approvedAt,
             rejectionReason,
+            receiptMimeType,
             createdAt,
             virtual null as status_text       : String(60),
             virtual null as chargeType_text   : String(60),
             virtual null as statusCriticality : Integer,
             virtual null as overdue           : Boolean, // pendente com vencimento já passado
+            virtual null as payable           : Boolean, // aceita comprovante e "já paguei" (pendente ou rejeitada)
+            virtual null as hasReceipt        : Boolean,
+    } actions {
+        // PENDING/REJECTED → REPORTED e aviso aos admins (srv/lib/charges.js).
+        action informPayment() returns PaymentReport;
     };
+
+    type PaymentReport {
+        status     : String(10);
+        reportedAt : Timestamp;
+    }
 
     // "Quem vai": confirmados e lista de espera dos eventos em que o jogador foi
     // chamado (filtro no player-service.js). Quem recusou ou não respondeu não aparece.

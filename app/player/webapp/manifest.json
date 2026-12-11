@@ -264,14 +264,14 @@
           "level": 1
         },
         "charges": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Charges",
           "id": "charges",
           "level": 1
         },
         "chargeDetail": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "ChargeDetail",
           "id": "chargeDetail",
           "level": 2
         },
