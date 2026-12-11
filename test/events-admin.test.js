@@ -234,5 +234,6 @@ test("chave PIX do evento: dropdown com as chaves cadastradas, texto pela descri
   const res = await GET(`${EVENTS}(${data.ID})?$select=pixKey_ID,pixKeyDescription`, admin);
   expect(res.data.pixKeyDescription).toBe("PIX do jogo");
   expect((await GET("/odata/v4/admin/PixKeys", admin)).data.value).toHaveLength(1);
-  expect((await POST("/odata/v4/admin/PixKeys", { description: "x" }, admin)).status).toBe(405);
+  // O cadastro das chaves é da #21 (test/cashflow.test.js): incompleta, é recusada.
+  expect((await POST("/odata/v4/admin/PixKeys", { description: "x" }, admin)).status).toBe(400);
 });

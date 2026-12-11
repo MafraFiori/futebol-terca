@@ -2,6 +2,7 @@ using { futebol } from '../db/schema';
 using from './annotations/players';
 using from './annotations/events';
 using from './annotations/payments';
+using from './annotations/cashflow';
 
 @requires: 'Admin'
 service AdminService {
@@ -76,9 +77,33 @@ service AdminService {
     @readonly
     entity EventTypes as projection on futebol.EventTypes;
 
-    // Chaves PIX: só leitura por enquanto, para escolher a do evento (o cadastro é a #21).
+    // Chaves PIX (#21; seção 3.5). A chave é conferida conforme o tipo e gravada
+    // no formato do DICT; em uso, não se apaga: desativa (srv/lib/cashflow.js).
+    entity PixKeys as projection on futebol.PixKeys {
+        *,
+        virtual null as keyType_text : String(60),
+    };
+
+    // Caixa do grupo (#21; seção 7.1). O anexo (nota, recibo) não sai aqui: vai
+    // e volta por PUT/GET /expenses/:id/attachment, como o comprovante.
+    entity Expenses as projection on futebol.Expenses {
+        *,
+        event.title  as eventTitle,
+        virtual null as category_text : String(60),
+        virtual null as hasAttachment : Boolean,
+    } excluding { attachment };
+
+    // Entradas (cobranças aprovadas) e saídas (despesas) por mês e evento:
+    // gráfico e filtro do Caixa. Agregável: o SmartChart soma por mês.
     @readonly
-    entity PixKeys as projection on futebol.PixKeys;
+    entity CashflowEntries as projection on futebol.CashflowEntries {
+        *,
+        event.title as eventTitle,
+    };
+
+    // Saldo do caixa (seção 4.1): arrecadado − despesas. Uma linha, ID = 1.
+    @readonly
+    entity Balance as projection on futebol.Balance;
 
     // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
     @readonly

@@ -11,6 +11,7 @@ import auth from './lib/auth.js';
 import { hashPassword } from './lib/password.js';
 import { qrCodeHandler } from './lib/pix.js';
 import { uploadReceipt, downloadReceipt, rawBody } from './lib/receipts.js';
+import { uploadAttachment, downloadAttachment } from './lib/cashflow.js';
 import { seedSettings, seedEventTypes } from './lib/seed.js';
 import { watch } from './lib/settings.js';
 
@@ -122,6 +123,9 @@ cds.prependListener('bootstrap', (app) => {
   // Comprovante da cobrança (#19): o dono envia; o dono e os admins veem.
   app.put('/charges/:chargeId/receipt', auth, rawBody(), (req, res, next) => uploadReceipt(req, res).catch(next));
   app.get('/charges/:chargeId/receipt', auth, (req, res, next) => downloadReceipt(req, res).catch(next));
+  // Nota ou recibo da despesa do caixa (#21): só admins (checado no handler).
+  app.put('/expenses/:expenseId/attachment', auth, rawBody(), (req, res, next) => uploadAttachment(req, res).catch(next));
+  app.get('/expenses/:expenseId/attachment', auth, (req, res, next) => downloadAttachment(req, res).catch(next));
   serveApps(app);
 });
 

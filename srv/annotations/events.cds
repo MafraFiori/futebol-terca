@@ -3,7 +3,8 @@ using { futebol } from '../../db/schema';
 using { AdminService } from '../admin-service';
 
 annotate futebol.Events with {
-    ID                   @title: 'ID'  @UI.Hidden;
+    // O título é o texto do ID: quem escolhe um evento (ex.: despesa do caixa, #21) vê o nome.
+    ID                   @title: 'ID'  @UI.Hidden  @Common: { Text: title, TextArrangement: #TextOnly };
     eventType            @title: 'Tipo';
     title                @title: 'Título';
     description          @title: 'Descrição';
@@ -131,7 +132,7 @@ annotate AdminService.Events with @(
 
 annotate AdminService.PixKeys with {
     ID          @Common: { Text: description, TextArrangement: #TextOnly };
-    description @title: 'Chave PIX';
+    description @title: 'Nome da chave';
 };
 
 annotate AdminService.EventTypes with {

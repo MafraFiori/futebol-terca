@@ -27,7 +27,38 @@ export const ACCEPTED = Object.keys(SIGNATURES);
 // Comprovante só pode mudar enquanto a cobrança espera pagamento.
 export const PAYABLE = ['PENDING', 'REJECTED'];
 
-const fail = (res, status, message) => res.status(status).json({ error: { code: String(status), message } });
+export const fail = (res, status, message) => res.status(status).json({ error: { code: String(status), message } });
+
+/**
+ * Confere o arquivo do corpo: tipo aceito, não vazio e com a assinatura do
+ * tipo. Devolve { type, body } ou responde o erro e devolve null.
+ * Também usado no anexo das despesas (#21).
+ */
+export function checkFile(req, res) {
+  const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+  const body = req.body;
+  const refuse = (status, message) => {
+    fail(res, status, message);
+    return null;
+  };
+  if (!ACCEPTED.includes(type)) return refuse(415, 'Envie uma foto (JPG, PNG ou WebP) ou um PDF');
+  if (!Buffer.isBuffer(body) || !body.length) return refuse(400, 'Arquivo vazio');
+  if (!SIGNATURES[type](body)) return refuse(415, 'O arquivo não é do tipo informado. Envie uma foto ou um PDF');
+  return { type, body };
+}
+
+/** Devolve o arquivo guardado (comprovante ou anexo) para abrir no navegador. */
+export async function sendFile(res, value, type, name) {
+  const data = await toBuffer(value);
+  res.set('Content-Type', type);
+  res.set('Content-Disposition', `inline; filename="${name}${extension(type)}"`);
+  // Imagem aberta sozinha numa aba: sem script nenhum. O PDF fica sem CSP: o
+  // leitor de PDF do navegador não abre com sandbox nem com o object-src 'none'
+  // do helmet. O conteúdo já foi conferido como PDF no envio.
+  if (type.startsWith('image/')) res.set('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'");
+  else res.removeHeader('Content-Security-Policy');
+  res.send(data);
+}
 
 /** Cobrança que o usuário pode ver: a dele, ou qualquer uma se for admin. */
 async function chargeFor(req, columns) {
@@ -48,13 +79,10 @@ export async function uploadReceipt(req, res) {
     return fail(res, 409, 'Esta cobrança não aceita comprovante agora: ela já foi informada, paga ou cancelada');
   }
 
-  const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
-  const body = req.body;
-  if (!ACCEPTED.includes(type)) return fail(res, 415, 'Envie uma foto (JPG, PNG ou WebP) ou um PDF');
-  if (!Buffer.isBuffer(body) || !body.length) return fail(res, 400, 'Arquivo vazio');
-  if (!SIGNATURES[type](body)) return fail(res, 415, 'O arquivo não é do tipo informado. Envie uma foto ou um PDF');
+  const file = checkFile(req, res);
+  if (!file) return;
 
-  await cds.db.run(UPDATE('futebol.Charges', charge.ID).set({ receipt: body, receiptMimeType: type }));
+  await cds.db.run(UPDATE('futebol.Charges', charge.ID).set({ receipt: file.body, receiptMimeType: file.type }));
   res.status(204).end();
 }
 
@@ -66,15 +94,7 @@ export async function downloadReceipt(req, res) {
   if (!charge) return fail(res, 404, 'Cobrança não encontrada');
   if (!charge.receipt) return fail(res, 404, 'Esta cobrança ainda não tem comprovante');
 
-  const data = await toBuffer(charge.receipt);
-  res.set('Content-Type', charge.receiptMimeType);
-  res.set('Content-Disposition', `inline; filename="comprovante-${charge.ID.slice(0, 8)}${extension(charge.receiptMimeType)}"`);
-  // Imagem aberta sozinha numa aba: sem script nenhum. O PDF fica sem CSP: o
-  // leitor de PDF do navegador não abre com sandbox nem com o object-src 'none'
-  // do helmet. O conteúdo já foi conferido como PDF no envio.
-  if (charge.receiptMimeType.startsWith('image/')) res.set('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'");
-  else res.removeHeader('Content-Security-Policy');
-  res.send(data);
+  await sendFile(res, charge.receipt, charge.receiptMimeType, `comprovante-${charge.ID.slice(0, 8)}`);
 }
 
 /** LargeBinary vem como Buffer ou como stream, conforme o banco. */

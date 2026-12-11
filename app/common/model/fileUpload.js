@@ -1,5 +1,6 @@
-// Comprovante (issue #19; seções 6.6 e 9.5): prepara o arquivo no navegador e
-// envia para PUT /charges/:id/receipt (srv/lib/receipts.js).
+// Envio de foto ou PDF (issue #19; seções 6.6 e 9.5): prepara o arquivo no
+// navegador e manda por PUT para a rota do servidor (srv/lib/receipts.js).
+// Usado no comprovante do jogador (#19) e no anexo das despesas do caixa (#21).
 //
 // Foto de celular tem 3 a 6 MB; o banco gratuito é pequeno. A foto é redesenhada
 // num canvas (lado maior até 1600 px) e salva em JPEG, baixando a qualidade e o
@@ -29,7 +30,7 @@ sap.ui.define([], function () {
       oImage.onerror = function () {
         URL.revokeObjectURL(sUrl);
         // Ex.: HEIC no Chrome. A câmera do iPhone já entrega JPEG pelo navegador.
-        reject(error("receipt.unreadableImage"));
+        reject(error("upload.unreadableImage"));
       };
       oImage.src = sUrl;
     });
@@ -60,7 +61,7 @@ sap.ui.define([], function () {
       }
     }
     if (!oBlob || oBlob.size > MAX_BYTES) {
-      throw error("receipt.tooBig");
+      throw error("upload.tooBig");
     }
     return oBlob; // passou de 200 KB, mas cabe no limite do servidor
   }
@@ -70,17 +71,17 @@ sap.ui.define([], function () {
     prepare: function (oFile) {
       var sType = (oFile.type || "").toLowerCase();
       if (sType === "application/pdf") {
-        return oFile.size <= MAX_BYTES ? Promise.resolve(oFile) : Promise.reject(error("receipt.pdfTooBig"));
+        return oFile.size <= MAX_BYTES ? Promise.resolve(oFile) : Promise.reject(error("upload.pdfTooBig"));
       }
       if (sType.indexOf("image/") === 0) {
         return shrink(oFile);
       }
-      return Promise.reject(error("receipt.wrongType"));
+      return Promise.reject(error("upload.wrongType"));
     },
 
-    /** PUT do arquivo. Rejeita com a mensagem do servidor. */
-    upload: function (sChargeId, oBlob) {
-      return fetch("/charges/" + encodeURIComponent(sChargeId) + "/receipt", {
+    /** PUT do arquivo no endereço. Rejeita com a mensagem do servidor. */
+    put: function (sUrl, oBlob) {
+      return fetch(sUrl, {
         method: "PUT",
         headers: { "Content-Type": oBlob.type },
         body: oBlob,
@@ -98,10 +99,6 @@ sap.ui.define([], function () {
             throw new Error((oBody.error && oBody.error.message) || oResponse.statusText);
           });
       });
-    },
-
-    url: function (sChargeId) {
-      return "/charges/" + encodeURIComponent(sChargeId) + "/receipt";
     }
   };
 });

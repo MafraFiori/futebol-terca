@@ -103,6 +103,15 @@ type PixKeyTypes : String(10) enum {
     @title: 'Aleatória' RANDOM;
 }
 
+@assert.range
+type ExpenseCategories : String(30) enum {
+    @title: 'Quadra' COURT;
+    @title: 'Bola' BALL;
+    @title: 'Coletes' BIBS;
+    @title: 'Churrasco' BARBECUE;
+    @title: 'Outros' OTHER;
+}
+
 // Lista de valores dos enums para os smart controls (seção 4.0). Não tem
 // tabela: srv/lib/fixed-values.js monta as linhas a partir do próprio modelo.
 // list = nome do tipo (ex.: PlayerStatus) ou Entidade.campo para enum direto no campo.
@@ -597,17 +606,70 @@ entity Charges : cuid, managed {
     approvedBy      : Association to Players;
     approvedAt      : Timestamp;
     rejectionReason : String(200);
+    cashMonth       : String(7); // AAAA-MM em que o dinheiro entrou no caixa (aprovação, no fuso do grupo)
 }
 
-entity Expenses : cuid, managed { // caixa do grupo (extra)
-    expenseDate        : Date;
-    description        : String(120);
-    category           : String(30); // COURT, BALL, BIBS, BARBECUE, OTHER
-    amount             : Decimal(9, 2);
-    event              : Association to Events;
+entity Expenses : cuid, managed { // caixa do grupo (#21)
+    expenseDate        : Date not null;
+    description        : String(120) not null;
+    category           : ExpenseCategories not null;
+    amount             : Decimal(9, 2) not null;
+    event              : Association to Events; // churrasco, jogo... (prestação de contas, #28)
+    cashMonth          : String(7); // AAAA-MM da data da despesa (srv/lib/cashflow.js)
     attachment         : LargeBinary @Core.MediaType: attachmentMimeType;
     attachmentMimeType : String      @Core.IsMediaType;
 }
+
+// Caixa do grupo (#21; seção 4.1): cada dinheiro que entrou (cobrança aprovada)
+// ou saiu (despesa) numa linha, com o mês e o evento. Alimenta o saldo, o
+// gráfico de entradas x saídas e o filtro por evento. O mês é gravado como
+// texto (cashMonth) em vez de calculado aqui: funções de data mudam entre
+// SQLite e Postgres, e o mês da aprovação depende do fuso do grupo.
+view CashflowRows as
+        select from Charges {
+            key ID,
+                cashMonth,
+                event.ID    as event_ID,
+                'INCOME'    as kind     : String(10),
+                description,
+                amount      as income   : Decimal(11, 2),
+                0.0         as expense  : Decimal(11, 2),
+                amount      as net      : Decimal(11, 2)
+        }
+        where
+            status = 'APPROVED'
+    union all
+        select from Expenses {
+            key ID,
+                cashMonth,
+                event.ID    as event_ID,
+                'EXPENSE'   as kind     : String(10),
+                description,
+                0.0         as income   : Decimal(11, 2),
+                amount      as expense  : Decimal(11, 2),
+                -amount     as net      : Decimal(11, 2)
+        };
+
+// As linhas acima com a associação ao evento (título, ajuda de valores do filtro).
+view CashflowEntries as
+    select from CashflowRows
+    mixin {
+        event : Association to Events on event.ID = $projection.event_ID;
+    }
+    into {
+        *,
+        event
+    };
+
+// Saldo do caixa (seção 4.1): arrecadado (cobranças aprovadas) − despesas.
+// Uma linha só (ID = 1), com zero quando ainda não há movimento.
+view Balance as
+    select from CashflowRows {
+        key 1                          as ID      : Integer,
+            coalesce(sum(income), 0)   as income  : Decimal(11, 2),
+            coalesce(sum(expense), 0)  as expense : Decimal(11, 2),
+            coalesce(sum(net), 0)      as balance : Decimal(11, 2)
+    };
 
 // ---------- Votação ----------
 entity Votes : cuid, managed {

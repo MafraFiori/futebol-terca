@@ -1,0 +1,111 @@
+<!-- Caixa do grupo (issue #21; seções 4.1 e 7.1): saldo (view Balance) num
+     SmartForm, gráfico de entradas x saídas por mês (SmartChart, carregado à
+     parte em CashflowChart.fragment.xml) e a SmartTable editável das despesas.
+     O filtro (evento, mês) vale para o gráfico e para a tabela: é o que a
+     prestação de contas do churrasco usa (#28). -->
+<mvc:View controllerName="futebol.admin.controller.Cashflow"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  xmlns:smartForm="sap.ui.comp.smartform"
+  xmlns:u="sap.ui.unified" xmlns:core="sap.ui.core"
+  height="100%">
+  <f:DynamicPage id="page" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.cashflow}" level="H2"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnNewExpense" text="{i18n>cashflow.newExpense}" icon="sap-icon://add" type="Emphasized"
+            enabled="{= !${cashflowView>/editing} }" press=".onNewExpense"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbCashflow" entitySet="CashflowEntries"
+          persistencyKey="futebol.admin.cashflow.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}" search=".onSearch"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <VBox class="sapUiResponsiveContentPadding">
+        <smartForm:SmartForm id="balanceForm" title="{i18n>cashflow.balance}" editable="false"
+          class="sapUiSmallMarginBottom">
+          <smartForm:layout>
+            <smartForm:ColumnLayout columnsM="3" columnsL="3" columnsXL="3"/>
+          </smartForm:layout>
+          <!-- Valores em R$ e o saldo em verde ou vermelho (o SmartField mostraria só o número). -->
+          <smartForm:Group>
+            <smartForm:GroupElement label="{i18n>cashflow.income}">
+              <ObjectNumber id="balanceIncome" number="{path: 'income', formatter: '.moneyText'}" class="ftBalanceValue"/>
+            </smartForm:GroupElement>
+          </smartForm:Group>
+          <smartForm:Group>
+            <smartForm:GroupElement label="{i18n>cashflow.expense}">
+              <ObjectNumber id="balanceExpense" number="{path: 'expense', formatter: '.moneyText'}" class="ftBalanceValue"/>
+            </smartForm:GroupElement>
+          </smartForm:Group>
+          <smartForm:Group>
+            <smartForm:GroupElement label="{i18n>cashflow.balance}">
+              <ObjectNumber id="balanceTotal" number="{path: 'balance', formatter: '.moneyText'}" emphasized="true"
+                state="{= ${balance} === undefined ? 'None' : Number(${balance}) &lt; 0 ? 'Error' : 'Success' }"
+                class="ftBalanceValue"/>
+            </smartForm:GroupElement>
+          </smartForm:Group>
+        </smartForm:SmartForm>
+        <Text text="{i18n>cashflow.balanceHint}" class="sapUiTinyMarginBottom"/>
+        <MessageStrip id="filteredTotals" visible="{= !!${cashflowView>/filtered} }" text="{cashflowView>/filtered}"
+          type="Information" showIcon="true" class="sapUiSmallMarginTop"/>
+
+        <!-- O SmartChart entra aqui depois de carregar sap.viz e sap.chart (pesadas: só nesta tela). -->
+        <VBox id="chartBox" class="sapUiSmallMarginTop" busy="{= !${cashflowView>/chartReady} }" busyIndicatorDelay="0"
+          height="{= ${cashflowView>/chartReady} ? 'auto' : '22rem' }"/>
+
+        <smartTable:SmartTable id="stExpenses" entitySet="Expenses" smartFilterId="sfbCashflow"
+          tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="true"
+          enableAutoBinding="true" header="{i18n>cashflow.expenses}" showRowCount="true" demandPopin="true"
+          useInfoToolbar="Off" editable="{cashflowView>/editing}" class="sapUiMediumMarginTop"
+          requestAtLeastFields="ID,description,amount,hasAttachment">
+          <!-- SmartField em toda célula: sem isso, a tabela que começa só de leitura
+               usa Text e não vira campo ao entrar em edição. -->
+          <smartTable:customData>
+            <core:CustomData key="useSmartField" value="true"/>
+          </smartTable:customData>
+          <smartTable:customToolbar>
+            <OverflowToolbar design="Transparent">
+              <ToolbarSpacer/>
+              <Button id="btnViewAttachment" text="{i18n>cashflow.viewAttachment}" icon="sap-icon://attachment"
+                visible="{= !${cashflowView>/editing} }"
+                enabled="{= ${cashflowView>/selected} === 1 &amp;&amp; ${cashflowView>/selectedHasAttachment} }"
+                press=".onViewAttachment"/>
+              <u:FileUploader id="attachUploader" buttonOnly="true" buttonText="{i18n>cashflow.attach}"
+                icon="sap-icon://upload" sameFilenameAllowed="true" useMultipart="false"
+                fileType="jpg,jpeg,png,webp,pdf" mimeType="image/jpeg,image/png,image/webp,application/pdf"
+                visible="{= !${cashflowView>/editing} }" enabled="{= ${cashflowView>/selected} === 1 }"
+                change=".onAttachChosen" typeMissmatch=".onWrongType"/>
+              <Button id="btnDeleteExpense" text="{i18n>cashflow.delete}" icon="sap-icon://delete"
+                visible="{= !${cashflowView>/editing} }" enabled="{= ${cashflowView>/selected} > 0 }"
+                press=".onDelete"/>
+              <Button id="btnEditExpenses" text="{i18n>action.edit}" icon="sap-icon://edit"
+                visible="{= !${cashflowView>/editing} }" press=".onEdit"/>
+              <Button id="btnSaveExpenses" text="{i18n>action.save}" type="Emphasized"
+                visible="{cashflowView>/editing}" press=".onSave"/>
+              <Button id="btnCancelExpenses" text="{i18n>action.cancel}"
+                visible="{cashflowView>/editing}" press=".onCancelEdit"/>
+            </OverflowToolbar>
+          </smartTable:customToolbar>
+          <Table id="tblExpenses" mode="{= ${cashflowView>/editing} ? 'None' : 'MultiSelect' }" growing="true"
+            growingThreshold="30" growingScrollToLoad="true" sticky="ColumnHeaders,HeaderToolbar"
+            selectionChange=".onSelectionChange" updateFinished=".onSelectionChange">
+            <noData>
+              <IllustratedMessage illustrationType="sapIllus-NoEntries" title="{i18n>cashflow.empty}"
+                description="{i18n>cashflow.emptyHint}" enableVerticalResponsiveness="true"/>
+            </noData>
+          </Table>
+        </smartTable:SmartTable>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

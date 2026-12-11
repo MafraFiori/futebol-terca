@@ -1,4 +1,5 @@
 // Handlers do AdminService: jogadores (issue #12) e Central de Configurações (issue #11).
+// Eventos, pagamentos, chaves PIX e caixa ficam nos módulos de srv/lib (register).
 //
 // Faixas e listas válidas de cada campo ficam no modelo (@assert.range,
 // @assert.format em db/schema.cds) e o CAP já valida. Aqui ficam as regras
@@ -12,6 +13,7 @@ import { register as registerPlayerActions } from './lib/player-actions.js';
 import { register as registerEventActions } from './lib/event-actions.js';
 import { generateMonthlyFees } from './lib/charges.js';
 import { register as registerPaymentActions } from './lib/payment-actions.js';
+import { register as registerCashflow } from './lib/cashflow.js';
 import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -40,6 +42,7 @@ export default class AdminService extends cds.ApplicationService {
     registerPlayerActions(this);
     registerEventActions(this);
     registerPaymentActions(this);
+    registerCashflow(this);
 
     this.on('generateMonthlyFees', async (req) => {
       try {

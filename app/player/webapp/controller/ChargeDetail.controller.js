@@ -9,13 +9,18 @@ sap.ui.define(
     "sap/m/MessageBox",
     "sap/m/upload/UploadSetItem",
     "sap/ui/core/format/NumberFormat",
-    "./receipt"
+    "futebol/common/model/fileUpload"
   ],
-  function (BaseController, JSONModel, MessageToast, MessageBox, UploadSetItem, NumberFormat, receipt) {
+  function (BaseController, JSONModel, MessageToast, MessageBox, UploadSetItem, NumberFormat, fileUpload) {
     "use strict";
 
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
     var EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+
+    /** Rota do comprovante no servidor (srv/lib/receipts.js). */
+    function receiptUrl(sChargeId) {
+      return "/charges/" + encodeURIComponent(sChargeId) + "/receipt";
+    }
 
     return BaseController.extend("futebol.player.controller.ChargeDetail", {
       onInit: function () {
@@ -114,11 +119,11 @@ sap.ui.define(
           return;
         }
         oSet.setBusy(true);
-        receipt
+        fileUpload
           .prepare(oFile)
           .then(
             function (oBlob) {
-              return receipt.upload(this._sChargeId, oBlob);
+              return fileUpload.put(receiptUrl(this._sChargeId), oBlob);
             }.bind(this)
           )
           .then(
@@ -137,7 +142,7 @@ sap.ui.define(
       },
 
       onWrongType: function () {
-        MessageBox.error(this.getText("receipt.wrongType"));
+        MessageBox.error(this.getText("upload.wrongType"));
       },
 
       /** "Já paguei": vai para Em análise e os admins são avisados. */
@@ -186,7 +191,7 @@ sap.ui.define(
           new UploadSetItem({
             fileName: this.getText("receipt.fileName", [EXTENSION[oRow.receiptMimeType] || ""]),
             mediaType: oRow.receiptMimeType,
-            url: receipt.url(oRow.ID),
+            url: receiptUrl(oRow.ID),
             uploadState: "Complete",
             visibleEdit: false,
             visibleRemove: false

@@ -124,3 +124,8 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
 .ftBigButton.sapMBtn {
   min-width: 8rem;
 }
+
+/* Caixa (#21): valores do saldo um pouco maiores que o texto comum. */
+.ftBalanceValue .sapMObjectNumberText {
+  font-size: 1.25rem;
+}

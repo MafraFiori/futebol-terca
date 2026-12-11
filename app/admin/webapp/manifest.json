@@ -54,7 +54,14 @@
         "sap.tnt": {},
         "sap.ui.layout": {},
         "sap.ui.comp": {},
-        "sap.uxap": {}
+        "sap.uxap": {},
+        "sap.ui.unified": {},
+        "sap.chart": {
+          "lazy": true
+        },
+        "sap.viz": {
+          "lazy": true
+        }
       }
     },
     "contentDensities": {
@@ -191,6 +198,11 @@
           "target": "settings"
         },
         {
+          "name": "pixKeys",
+          "pattern": "configuracoes/chaves-pix",
+          "target": "pixKeys"
+        },
+        {
           "name": "audit",
           "pattern": "auditoria",
           "target": "audit"
@@ -270,8 +282,8 @@
           "level": 2
         },
         "cashflow": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Cashflow",
           "id": "cashflow",
           "level": 1
         },
@@ -279,6 +291,12 @@
           "path": "futebol.common.view",
           "name": "Placeholder",
           "id": "settings",
+          "level": 1
+        },
+        "pixKeys": {
+          "path": "futebol.admin.view",
+          "name": "PixKeys",
+          "id": "pixKeys",
           "level": 1
         },
         "audit": {

@@ -93,9 +93,11 @@ async function act(req, action) {
   if (action === 'reject' && !reason) return req.reject(400, 'Diga o motivo da rejeição: o jogador vê o texto', 'reason');
   if (!FROM[action].includes(charge.status)) return req.reject(409, wrongStatus(action, charge.status));
 
-  const now = new Date().toISOString();
+  const now = new Date();
+  // Mês do caixa (#21): o da aprovação no fuso do grupo, não em UTC.
+  const cashMonth = localDate(now, await settings.get('timeZone')).slice(0, 7);
   const set = {
-    approve: { status: 'APPROVED', approvedBy_ID: req.user.id, approvedAt: now, rejectionReason: null },
+    approve: { status: 'APPROVED', approvedBy_ID: req.user.id, approvedAt: now.toISOString(), rejectionReason: null, cashMonth },
     reject: { status: 'REJECTED', rejectionReason: reason },
     cancel: { status: 'CANCELLED' },
   }[action];

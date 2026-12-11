@@ -34,15 +34,27 @@ sap.ui.define(
         this._oAppView.setProperty("/chrome", !!this.getModel("session").getProperty("/loggedIn"));
       },
 
+      // Procura também nos subitens (ex.: Configurações → Chaves PIX, #21) e abre o grupo.
       _menuHasItem: function (sKey) {
         var oList = this.byId("sideNav").getItem();
         return !!oList && oList.getItems().some(function (oItem) {
-          return oItem.getKey() === sKey;
+          var bInGroup = oItem.getItems().some(function (oSub) {
+            return oSub.getKey() === sKey;
+          });
+          if (bInGroup) {
+            oItem.setExpanded(true);
+          }
+          return bInGroup || oItem.getKey() === sKey;
         });
       },
 
       onMenuSelect: function (oEvent) {
-        this.navTo(oEvent.getParameter("item").getKey());
+        var oItem = oEvent.getParameter("item");
+        // Item que é só grupo (não selecionável) não tem rota.
+        if (oItem.getSelectable && !oItem.getSelectable()) {
+          return;
+        }
+        this.navTo(oItem.getKey());
         if (Device.system.phone) {
           this._oAppView.setProperty("/sideExpanded", false);
         }

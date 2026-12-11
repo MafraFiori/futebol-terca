@@ -28,7 +28,12 @@
           <tnt:NavigationListItem key="events" text="{i18n>route.events}" icon="sap-icon://appointment"/>
           <tnt:NavigationListItem key="payments" text="{i18n>route.payments}" icon="sap-icon://money-bills"/>
           <tnt:NavigationListItem key="cashflow" text="{i18n>route.cashflow}" icon="sap-icon://wallet"/>
-          <tnt:NavigationListItem key="settings" text="{i18n>route.settings}" icon="sap-icon://action-settings"/>
+          <!-- Configurações (#21): grupo que só abre e fecha; as telas são os subitens. -->
+          <tnt:NavigationListItem key="settingsGroup" text="{i18n>route.settings}" icon="sap-icon://action-settings"
+            selectable="false" expanded="false">
+            <tnt:NavigationListItem key="settings" text="{i18n>menu.settingsGeneral}"/>
+            <tnt:NavigationListItem key="pixKeys" text="{i18n>route.pixKeys}"/>
+          </tnt:NavigationListItem>
           <tnt:NavigationListItem key="audit" text="{i18n>route.audit}" icon="sap-icon://history"/>
         </tnt:NavigationList>
       </tnt:SideNavigation>
