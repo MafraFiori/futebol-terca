@@ -146,6 +146,9 @@ Sem SAP Launchpad, não existe o Notification Center do Fiori. Proposta em camad
 ### 3.5 PIX
 - O admin cadastra chaves PIX (`PixKeys`) e escolhe qual chave usar para **mensalidade** (configuração geral) e para **cada churrasco** (no evento).
 - Para cada cobrança, o backend gera o **BR Code estático "copia e cola"** (padrão EMV do Banco Central: chave, valor, nome do recebedor, cidade, txid e CRC16) em `srv/lib/pix.js`, e uma imagem de **QR Code** (lib `qrcode`) exposta por endpoint `GET /pix/qrcode/:chargeId.png`.
+  - O código é gerado uma vez (`chargePix` ao criar a cobrança, ou no primeiro pedido do QR) e **gravado** em `Charges.txid`, `pixCopyPaste` e `qrCodeUrl`: mudar depois a chave, o nome ou a cidade não altera um PIX já enviado (mesma regra de "sem efeito retroativo" da seção 7.0).
+  - Nome e cidade vão sem acento, em maiúsculas e só com letras, números e espaço. A chave vai no formato do DICT (CPF/CNPJ só números, telefone `+55…`, e-mail e aleatória em minúsculas). `txid` = `FT` + 23 caracteres do ID da cobrança.
+  - O QR só é servido ao dono da cobrança ou a um admin (outros recebem 404) e só enquanto ela pode ser paga (`PENDING`, `REPORTED`, `REJECTED`).
 - Fluxo: jogador paga no app do banco → anexa o **comprovante** → status `INFORMADO` → admin aprova/rejeita.
 - **Fase 2 (opcional):** integrar um PSP com PIX dinâmico e webhook (ex.: Mercado Pago, Efí, Asaas) para baixa automática, eliminando a aprovação manual.
 
