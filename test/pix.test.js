@@ -1,4 +1,5 @@
 // PIX copia e cola e QR Code (issue #17): BR Code do Banco Central e GET /pix/qrcode/:id.png.
+import { jest } from "@jest/globals";
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import QRCode from "qrcode";
@@ -111,6 +112,10 @@ describe("BR Code", () => {
 });
 
 describe("GET /pix/qrcode/:id.png", () => {
+  // Dentro do Jest (sandbox do vm), cada PNG leva ~2 s, e mais no CI com a suíte
+  // toda rodando. No servidor de verdade leva 25 a 50 ms. Por isso o prazo maior
+  // (o setTimeout do Jest vale para o arquivo todo).
+  jest.setTimeout(60000);
   const ana = id();
   const bia = id();
   const adm = id();
@@ -145,11 +150,7 @@ describe("GET /pix/qrcode/:id.png", () => {
     cookies.ana = await login("ana@pix.com");
     cookies.bia = await login("bia@pix.com");
     cookies.adm = await login("adm@pix.com");
-    // Dentro do Jest, a 1ª imagem carrega o gerador de PNG pelo transform dele
-    // (2 a 5 s com a suíte toda rodando). Fora do Jest leva ~40 ms. Aquece aqui,
-    // com mais tempo, para o primeiro teste não estourar os 5 s.
-    await png("aquecimento");
-  }, 30000);
+  });
 
   test("o dono recebe o PNG, e o código fica gravado na cobrança", async () => {
     const ID = await charge();
