@@ -69,3 +69,30 @@ export function nextWeekday(isoWeekday, timeZone, from = new Date()) {
   const current = ((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
   return addDays(today, (isoWeekday - current + 7) % 7);
 }
+
+/** Instante (ms, UTC) do início do evento, a partir da data e hora locais do grupo. */
+export function startInstant(event, timeZone) {
+  return zonedToUtc(event.eventDate, event.startTime ?? '00:00:00', timeZone).getTime();
+}
+
+/** "ter 15/12 às 20:00" no fuso do grupo. */
+export function formatWhen(event, timeZone) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone,
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+    .format(new Date(startInstant(event, timeZone)))
+    .replace(',', '')
+    .replace(/ (\d{2}:\d{2})$/, ' às $1');
+}
+
+/** "15/12 16:00" no fuso do grupo. */
+export function formatInstant(instant, timeZone) {
+  return new Intl.DateTimeFormat('pt-BR', { timeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .format(new Date(instant))
+    .replace(',', '');
+}

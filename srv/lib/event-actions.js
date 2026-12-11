@@ -4,7 +4,7 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { audit } from './audit.js';
-import { zonedToUtc, addDays, addMinutes } from './time.js';
+import { addDays, addMinutes, startInstant, formatWhen, formatInstant } from './time.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
 const EVENTS = 'futebol.Events';
@@ -125,11 +125,6 @@ function checkTimes(req, event, timeZone) {
   }
 }
 
-/** Instante (ms, UTC) do início do evento, a partir da data e hora locais do grupo. */
-function startInstant(event, timeZone) {
-  return zonedToUtc(event.eventDate, event.startTime ?? '00:00:00', timeZone).getTime();
-}
-
 async function load(req) {
   const key = req.params.at(-1);
   const event = await SELECT.one.from(EVENTS, key?.ID ?? key);
@@ -232,26 +227,4 @@ async function addEventFigures(result, req) {
     r.confirmedCount = count(r.ID, 'CONFIRMED');
     r.waitlistCount = count(r.ID, 'WAITLIST');
   }
-}
-
-/** "ter., 15/12 às 20:00" no fuso do grupo. */
-function formatWhen(event, timeZone) {
-  return new Intl.DateTimeFormat('pt-BR', {
-    timeZone,
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-    .format(new Date(startInstant(event, timeZone)))
-    .replace(',', '')
-    .replace(/ (\d{2}:\d{2})$/, ' às $1');
-}
-
-/** "15/12 16:00" no fuso do grupo. */
-function formatInstant(instant, timeZone) {
-  return new Intl.DateTimeFormat('pt-BR', { timeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-    .format(new Date(instant))
-    .replace(',', '');
 }

@@ -1,7 +1,8 @@
 using { futebol } from '../db/schema';
+using from './annotations/agenda';
 
 // Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
-// As próximas issues completam (#16 perfil e CPF mascarado, #15 agenda, #19 financeiro...).
+// As próximas issues completam (#16 perfil e CPF mascarado, #19 financeiro...).
 @requires: 'Player'
 service PlayerService {
     // Cada jogador só enxerga a própria linha.
@@ -41,4 +42,76 @@ service PlayerService {
         // Conta e termos
         minPasswordLength, termsVersion
     };
+
+    // Agenda (#15; seções 5.2 e 6.4): uma linha por evento para o qual o jogador
+    // foi chamado (a presença nasce no publicar), com os dados do evento.
+    // Os campos virtuais dizem o que ele pode fazer agora e, se não pode, por quê.
+    @restrict: [{ grant: ['READ', 'confirm', 'decline'], where: 'player_ID = $user' }]
+    entity MyEvents as projection on futebol.Attendances {
+        key ID,
+            player.ID                  as player_ID,
+            event.ID                   as eventId,
+            event.title                as title,
+            event.eventType.name       as eventTypeName,
+            event.eventType.category   as eventCategory,
+            event.eventDate            as eventDate,
+            event.startTime            as startTime,
+            event.endTime              as endTime,
+            event.location             as location,
+            event.description          as description,
+            event.status               as eventStatus,
+            event.confirmationDeadline as confirmationDeadline,
+            event.outfieldSlots        as outfieldSlots,
+            event.goalkeeperSlots      as goalkeeperSlots,
+            event.slots                as slots,
+            status,
+            position,
+            waitlistPosition,
+            respondedAt,
+            virtual null as status_text          : String(60),
+            virtual null as eventStatus_text     : String(60),
+            virtual null as position_text        : String(60),
+            virtual null as statusCriticality    : Integer,
+            virtual null as confirmedCount       : Integer,
+            virtual null as outfieldConfirmed    : Integer,
+            virtual null as goalkeeperConfirmed  : Integer,
+            virtual null as totalSlots           : Integer,
+            virtual null as spotsLeft            : Integer,
+            virtual null as slotsPercent         : Integer,
+            virtual null as canConfirm           : Boolean,
+            virtual null as confirmGoesToWaitlist : Boolean,
+            virtual null as confirmHint          : String(200),
+            virtual null as canDecline           : Boolean,
+            virtual null as declineHint          : String(200),
+    } actions {
+        action confirm() returns AttendanceResult;
+        action decline() returns AttendanceResult;
+    };
+
+    type AttendanceResult {
+        status           : String(10);
+        waitlistPosition : Integer;
+        promoted         : Boolean; // a desistência liberou vaga para alguém da fila
+    }
+
+    // "Quem vai": confirmados e lista de espera dos eventos em que o jogador foi
+    // chamado (filtro no player-service.js). Quem recusou ou não respondeu não aparece.
+    @readonly
+    entity EventAttendees as projection on futebol.Attendances {
+        key ID,
+            event.ID        as eventId,
+            player.fullName as playerName,
+            player.nickname as playerNickname,
+            position,
+            status,
+            waitlistPosition,
+            respondedAt,
+            virtual null as status_text       : String(60),
+            virtual null as position_text     : String(60),
+            virtual null as statusCriticality : Integer,
+    } where status in ('CONFIRMED', 'WAITLIST') and player.ID is not null;
+
+    // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
+    @readonly
+    entity FixedValues as projection on futebol.FixedValues;
 }

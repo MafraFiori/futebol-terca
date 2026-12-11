@@ -1,0 +1,106 @@
+// Handlers do PlayerService: agenda e presença (issue #15).
+// As regras ficam em srv/lib/attendance.js; aqui só a ligação com o serviço.
+import cds from '@sap/cds';
+import * as settings from './lib/settings.js';
+import { register as registerFixedValues } from './lib/fixed-values.js';
+import {
+  ATTENDANCE_CRITICALITY,
+  confirmedCounts,
+  totalSlots,
+  evaluate,
+  confirm,
+  decline,
+} from './lib/attendance.js';
+
+const { SELECT } = cds.ql;
+
+// Campos calculados da agenda: só são montados se a tela pediu algum deles.
+const FIGURES = [
+  'statusCriticality', 'confirmedCount', 'outfieldConfirmed', 'goalkeeperConfirmed', 'totalSlots', 'spotsLeft', 'slotsPercent',
+  'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint',
+];
+
+export default class PlayerService extends cds.ApplicationService {
+  init() {
+    const { MyEvents, EventAttendees } = this.entities;
+
+    registerFixedValues(this);
+
+    this.after('READ', MyEvents, addAgendaFigures);
+    this.on('confirm', MyEvents, (req) => confirm(req, keyOf(req)));
+    this.on('decline', MyEvents, (req) => decline(req, keyOf(req)));
+
+    // Só os eventos para os quais o próprio jogador foi chamado.
+    this.before('READ', EventAttendees, (req) => {
+      req.query.where({
+        eventId: { in: SELECT('event_ID').from('futebol.Attendances').where({ player_ID: req.user.id }) },
+      });
+      // Confirmados primeiro, depois a fila na ordem (CONFIRMED < WAITLIST). Sem
+      // $orderby o CAP ordena só pela chave (paginação): essa dá lugar à nossa.
+      const orderBy = req.query.SELECT.orderBy;
+      if (!orderBy || orderBy.every((o) => o.ref?.at(-1) === 'ID')) {
+        req.query.SELECT.orderBy = ['status', 'waitlistPosition', 'playerName', 'ID'].map((name) => ({ ref: [name], sort: 'asc' }));
+      }
+    });
+    this.after('READ', EventAttendees, (result) => {
+      for (const row of [result].flat()) {
+        if (row && 'status' in row) row.statusCriticality = ATTENDANCE_CRITICALITY[row.status] ?? 0;
+      }
+    });
+
+    return super.init();
+  }
+}
+
+function keyOf(req) {
+  const key = req.params.at(-1);
+  return key?.ID ?? key;
+}
+
+/**
+ * Vagas, "posso confirmar?" e o motivo de não poder, por linha. Busca no banco
+ * o que precisa (presença + evento) pelo ID, sem depender do $select da tela.
+ */
+async function addAgendaFigures(result, req) {
+  const rows = [result].flat().filter((r) => r?.ID);
+  if (!rows.length) return;
+  const columns = req.query.SELECT.columns;
+  const wanted = !columns || columns.some((c) => c === '*' || FIGURES.includes(c.ref?.at(-1)));
+  if (!wanted) return;
+
+  const attendances = await SELECT.from('futebol.Attendances')
+    .columns(
+      'ID', 'status', 'position', 'waitlistPosition', 'event.ID as eventId', 'event.title as title',
+      'event.status as eventStatus', 'event.eventDate as eventDate', 'event.startTime as startTime',
+      'event.confirmationDeadline as confirmationDeadline', 'event.outfieldSlots as outfieldSlots',
+      'event.goalkeeperSlots as goalkeeperSlots', 'event.slots as slots',
+      'event.eventType.category as category',
+    )
+    .where({ ID: { in: rows.map((r) => r.ID) } });
+  const byId = new Map(attendances.map((a) => [a.ID, a]));
+  const counts = await confirmedCounts([...new Set(attendances.map((a) => a.eventId))]);
+  const s = await settings.getAll();
+  const now = Date.now();
+
+  for (const row of rows) {
+    const a = byId.get(row.ID);
+    if (!a) continue;
+    const event = { ...a, ID: a.eventId, status: a.eventStatus };
+    const c = counts[a.eventId];
+    const total = totalSlots(event);
+    const rule = evaluate(a, event, c, s, now);
+
+    row.statusCriticality = ATTENDANCE_CRITICALITY[a.status] ?? 0;
+    row.confirmedCount = c.ALL;
+    row.outfieldConfirmed = c.OUTFIELD;
+    row.goalkeeperConfirmed = c.GOALKEEPER;
+    row.totalSlots = total;
+    row.spotsLeft = total === null ? null : Math.max(total - c.ALL, 0);
+    row.slotsPercent = total ? Math.min(Math.round((c.ALL / total) * 100), 100) : 0;
+    row.canConfirm = !!rule.confirm;
+    row.confirmGoesToWaitlist = rule.confirm === 'WAITLIST';
+    row.confirmHint = rule.confirmHint;
+    row.canDecline = rule.canDecline;
+    row.declineHint = rule.declineHint;
+  }
+}

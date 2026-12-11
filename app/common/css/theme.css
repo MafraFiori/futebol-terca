@@ -92,3 +92,10 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
   letter-spacing: 0.08em;
   user-select: all;
 }
+
+/* Motivo de um botão desabilitado ou o que vai acontecer ao clicar (#15). */
+.ftHint.sapMText {
+  color: var(--sapContent_LabelColor);
+  font-size: var(--sapFontSmallSize);
+  margin-top: 0.25rem;
+}

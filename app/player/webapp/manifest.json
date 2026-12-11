@@ -228,14 +228,14 @@
           "level": 1
         },
         "agenda": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Agenda",
           "id": "agenda",
           "level": 1
         },
         "eventDetail": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "EventDetail",
           "id": "eventDetail",
           "level": 2
         },

@@ -1,0 +1,69 @@
+<!-- Agenda e presença (issue #15; seção 6.4). SmartFilterBar (período, minha
+     resposta) + SmartTable de MyEvents; as abas Próximos / Histórico filtram no
+     beforeRebindTable. Vou / Não vou na toolbar valem para a linha selecionada,
+     e o motivo de um botão desabilitado aparece logo abaixo, antes do clique. -->
+<mvc:View controllerName="futebol.player.controller.Agenda"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="false">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.agenda}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbAgenda" entitySet="MyEvents"
+          persistencyKey="futebol.player.agenda.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <IconTabBar id="tabs" selectedKey="{agendaView>/tab}" select=".onTabSelect"
+        expandable="false" applyContentPadding="false" stretchContentHeight="true"
+        headerBackgroundDesign="Transparent" class="sapUiResponsiveContentPadding">
+        <items>
+          <IconTabFilter key="upcoming" text="{i18n>agenda.upcoming}" icon="sap-icon://appointment"/>
+          <IconTabFilter key="history" text="{i18n>agenda.history}" icon="sap-icon://history"/>
+        </items>
+        <content>
+          <smartTable:SmartTable id="stAgenda" entitySet="MyEvents" smartFilterId="sfbAgenda"
+            tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+            enableAutoBinding="true" showRowCount="false" demandPopin="true" header=" " useInfoToolbar="Off"
+            beforeRebindTable=".onBeforeRebind"
+            requestAtLeastFields="ID,eventId,title,status,waitlistPosition,canConfirm,confirmGoesToWaitlist,confirmHint,canDecline,declineHint">
+            <smartTable:customToolbar>
+              <OverflowToolbar design="Transparent">
+                <ToolbarSpacer/>
+                <Button id="btnConfirm" icon="sap-icon://accept" type="Accept"
+                  text="{= ${agendaView>/selected/confirmGoesToWaitlist} ? ${i18n>agenda.joinWaitlist} : ${i18n>agenda.confirm} }"
+                  enabled="{= !!${agendaView>/selected/canConfirm} }" press=".onConfirm"/>
+                <Button id="btnDecline" icon="sap-icon://decline" type="Reject" text="{i18n>agenda.decline}"
+                  enabled="{= !!${agendaView>/selected/canDecline} }" press=".onDecline"/>
+              </OverflowToolbar>
+            </smartTable:customToolbar>
+            <Table id="tblAgenda" mode="SingleSelectLeft" growing="true" growingThreshold="20"
+              sticky="ColumnHeaders,HeaderToolbar" itemPress=".onItemPress"
+              selectionChange=".onSelectionChange" updateFinished=".onUpdateFinished">
+              <infoToolbar>
+                <OverflowToolbar visible="{= !!${agendaView>/hint} }" design="Info" active="false">
+                  <Text id="agendaHint" text="{agendaView>/hint}" wrapping="true"/>
+                </OverflowToolbar>
+              </infoToolbar>
+              <noData>
+                <IllustratedMessage illustrationType="sapIllus-NoActivities"
+                  title="{= ${agendaView>/tab} === 'history' ? ${i18n>agenda.emptyHistory} : ${i18n>agenda.empty} }"
+                  description="{= ${agendaView>/tab} === 'history' ? '' : ${i18n>agenda.emptyHint} }"
+                  enableVerticalResponsiveness="true"/>
+              </noData>
+            </Table>
+          </smartTable:SmartTable>
+        </content>
+      </IconTabBar>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>
