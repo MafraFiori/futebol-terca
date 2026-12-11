@@ -1,8 +1,9 @@
 using { futebol } from '../db/schema';
 using from './annotations/agenda';
+using from './annotations/home';
 
 // Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
-// As próximas issues completam (#16 perfil e CPF mascarado, #19 financeiro...).
+// As próximas issues completam (#19 financeiro, #22 votação...).
 @requires: 'Player'
 service PlayerService {
     // Cada jogador só enxerga a própria linha.
@@ -10,7 +11,17 @@ service PlayerService {
     @restrict: [{ grant: 'READ', where: 'ID = $user' }]
     entity Me as projection on futebol.Players {
         ID, fullName, nickname, email, phone, position, fieldRole,
-        playerType, status, isAdmin, rating, totalGames
+        playerType, status, isAdmin, rating, totalGames,
+        // Início (#16; seção 6.3). O CPF só sai mascarado (***.456.789-**):
+        // o número inteiro não está nesta projeção.
+        virtual null as maskedCpf      : String(14),
+        virtual null as position_text  : String(60),
+        virtual null as inEvaluation   : Boolean, // menos jogos avaliados que o mínimo da configuração
+        virtual null as openAmount     : Decimal(9, 2), // cobranças ainda não quitadas
+        virtual null as openCharges    : Integer,
+        virtual null as attendanceRate : Integer, // % dos jogos realizados no ano em que confirmou
+        virtual null as gamesThisYear  : Integer,
+        virtual null as votingOpen     : Boolean, // há votação aberta esperando o voto dele
     };
 
     // Regras que o jogador vê na tela (#11; seção 7.0): "confirmação até 16h",
@@ -78,6 +89,7 @@ service PlayerService {
             virtual null as totalSlots           : Integer,
             virtual null as spotsLeft            : Integer,
             virtual null as slotsPercent         : Integer,
+            virtual null as startsAt             : Timestamp, // início no fuso do grupo, para a contagem regressiva
             virtual null as canConfirm           : Boolean,
             virtual null as confirmGoesToWaitlist : Boolean,
             virtual null as confirmHint          : String(200),

@@ -63,6 +63,7 @@ annotate PlayerService.MyEvents with @(
     goalkeeperConfirmed   @UI.Hidden  @UI.HiddenFilter;
     spotsLeft             @title: 'Vagas restantes'  @UI.HiddenFilter;
     slotsPercent          @UI.Hidden  @UI.HiddenFilter;
+    startsAt              @UI.Hidden  @UI.HiddenFilter;
     canConfirm            @UI.Hidden  @UI.HiddenFilter;
     confirmGoesToWaitlist @UI.Hidden  @UI.HiddenFilter;
     confirmHint           @UI.Hidden  @UI.HiddenFilter;

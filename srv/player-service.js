@@ -3,6 +3,8 @@
 import cds from '@sap/cds';
 import * as settings from './lib/settings.js';
 import { register as registerFixedValues } from './lib/fixed-values.js';
+import { addMeFigures } from './lib/me.js';
+import { startInstant } from './lib/time.js';
 import {
   ATTENDANCE_CRITICALITY,
   confirmedCounts,
@@ -17,14 +19,16 @@ const { SELECT } = cds.ql;
 // Campos calculados da agenda: só são montados se a tela pediu algum deles.
 const FIGURES = [
   'statusCriticality', 'confirmedCount', 'outfieldConfirmed', 'goalkeeperConfirmed', 'totalSlots', 'spotsLeft', 'slotsPercent',
-  'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint',
+  'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint',
 ];
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { MyEvents, EventAttendees } = this.entities;
+    const { Me, MyEvents, EventAttendees } = this.entities;
 
     registerFixedValues(this);
+
+    this.after('READ', Me, addMeFigures);
 
     this.after('READ', MyEvents, addAgendaFigures);
     this.on('confirm', MyEvents, (req) => confirm(req, keyOf(req)));
@@ -97,6 +101,7 @@ async function addAgendaFigures(result, req) {
     row.totalSlots = total;
     row.spotsLeft = total === null ? null : Math.max(total - c.ALL, 0);
     row.slotsPercent = total ? Math.min(Math.round((c.ALL / total) * 100), 100) : 0;
+    row.startsAt = new Date(startInstant(event, s.timeZone)).toISOString();
     row.canConfirm = !!rule.confirm;
     row.confirmGoesToWaitlist = rule.confirm === 'WAITLIST';
     row.confirmHint = rule.confirmHint;

@@ -77,18 +77,8 @@ sap.ui.define(
         });
       },
 
-      /** Jogo: "Linha 10/14 · Goleiros 1/2". Outros: "3 vagas restantes" ou "8 confirmados". */
-      spotsText: function (sCategory, iConfirmed, iTotal, iLeft, iOutfield, iOutfieldSlots, iKeepers, iKeeperSlots) {
-        if (sCategory === "MATCH") {
-          return this.getText("event.spotsByPosition", [iOutfield || 0, iOutfieldSlots || 0, iKeepers || 0, iKeeperSlots || 0]);
-        }
-        if (iTotal === null || iTotal === undefined) {
-          return this.getText("event.confirmedNoLimit", [iConfirmed || 0]);
-        }
-        if (!iLeft) {
-          return this.getText("event.full");
-        }
-        return this.getText(iLeft === 1 ? "event.spotLeft" : "event.spotsLeft", [iLeft]);
+      spotsText: function () {
+        return presence.spotsText.apply(null, [this].concat(Array.prototype.slice.call(arguments)));
       },
 
       _afterAnswer: function () {

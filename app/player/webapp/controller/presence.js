@@ -38,6 +38,23 @@ sap.ui.define(["sap/m/MessageBox", "sap/m/MessageToast"], function (MessageBox, 
       return "";
     },
 
+    /** Jogo: "Linha 10/14 · Goleiros 1/2". Outros: "3 vagas restantes" ou "8 confirmados". */
+    spotsText: function (oController, sCategory, iConfirmed, iTotal, iLeft, iOutfield, iOutfieldSlots, iKeepers, iKeeperSlots) {
+      if (!sCategory) {
+        return "";
+      }
+      if (sCategory === "MATCH") {
+        return oController.getText("event.spotsByPosition", [iOutfield || 0, iOutfieldSlots || 0, iKeepers || 0, iKeeperSlots || 0]);
+      }
+      if (iTotal === null || iTotal === undefined) {
+        return oController.getText("event.confirmedNoLimit", [iConfirmed || 0]);
+      }
+      if (!iLeft) {
+        return oController.getText("event.full");
+      }
+      return oController.getText(iLeft === 1 ? "event.spotLeft" : "event.spotsLeft", [iLeft]);
+    },
+
     confirm: function (oController, oRow) {
       return run(oController, "MyEvents_confirm", oRow).then(function (oResult) {
         MessageToast.show(

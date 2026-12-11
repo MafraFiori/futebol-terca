@@ -222,8 +222,8 @@
           "level": 1
         },
         "home": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Home",
           "id": "home",
           "level": 1
         },
