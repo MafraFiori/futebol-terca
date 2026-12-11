@@ -87,6 +87,47 @@ sap.ui.define(
         );
       },
 
+      /**
+       * A mesma action em várias linhas (#20: aprovar em lote). Vão todas num
+       * $batch só, cada uma no seu changeset: uma que falha não desfaz as outras.
+       * @param {string} sName nome da function import, ex.: "Charges_approve"
+       * @param {object[]} aParams urlParameters de cada chamada
+       * @returns {Promise<{ok: object[], failed: {params: object, message: string}[]}>} nunca rejeita
+       */
+      callActionEach: function (sName, aParams) {
+        var oModel = this.getModel();
+        var oView = this.getView();
+        var sFallback = this.getText("error.generic");
+        oView.setBusy(true);
+        var aCalls = aParams.map(function (oParams, i) {
+          return new Promise(function (resolve) {
+            oModel.callFunction("/" + sName, {
+              method: "POST",
+              groupId: "actions",
+              changeSetId: "each" + i,
+              urlParameters: oParams,
+              success: function () {
+                resolve({ params: oParams, ok: true });
+              },
+              error: function (oError) {
+                resolve({ params: oParams, ok: false, message: errors.messageOf(oError, sFallback) });
+              }
+            });
+          });
+        });
+        return Promise.all(aCalls).then(function (aResults) {
+          oView.setBusy(false);
+          return {
+            ok: aResults.filter(function (r) {
+              return r.ok;
+            }),
+            failed: aResults.filter(function (r) {
+              return !r.ok;
+            })
+          };
+        });
+      },
+
       /** Caixa de erro com a mensagem do backend, ou uma genérica. */
       showError: function (oError) {
         MessageBox.error(errors.messageOf(oError, this.getText("error.generic")));

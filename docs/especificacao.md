@@ -787,6 +787,8 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 | **Configurações** | `Settings.view.xml`, `PixKeys.view.xml`, `EmailTemplates.view.xml` | **Central de Configurações** (seção 7.0): todos os parâmetros por grupo, chaves PIX, regras de notificação, modelos de e-mail e histórico de alterações |
 | **Auditoria** | `Audit.view.xml` | `SmartFilterBar` (ação, usuário, período) + `SmartTable` só leitura |
 
+- **Como ficou (#20):** as ações `approve()`, `reject(reason)` e `cancel(reason)` são do `AdminService.Charges` (`srv/lib/payment-actions.js`). Cada uma só muda a cobrança se ela ainda estiver no status esperado (update condicional); se outro admin mexeu antes, volta 409 e a tela avisa. Rejeitar exige motivo, porque o jogador vê o texto. Em massa, o app manda uma chamada por cobrança no mesmo `$batch`, cada uma no seu changeset: as que falham não desfazem as outras, e o resumo diz quais falharam e por quê. Aprovar também vale para cobrança `PENDING`/`REJECTED` (pagamento em dinheiro, sem comprovante). A nova cobrança avulsa e as mensalidades geradas já saem com o PIX copia e cola e avisam o jogador. Toda ação vai para a auditoria. Cobranças não se editam nem se apagam pelo OData (405): corrigir é cancelar e criar outra.
+
 **Convite de jogador:** admin cadastra nome, e-mail, CPF, nascimento, tipo e posição → **Convidar** → e-mail com link `.../player/#/convite/{token}` (validade 7 dias) → jogador define a senha → status `ATIVO`.
 
 **Redefinir senha pelo admin:** gera uma senha temporária exibida uma única vez num `Dialog` (ou enviada por e-mail) e marca `mustChangePassword = true`. O admin **nunca** vê a senha atual.

@@ -19,7 +19,7 @@ export const CHARGE_CRITICALITY = { PENDING: 1, REPORTED: 2, APPROVED: 3, REJECT
 // "Em análise" (comprovante enviado) fica com o admin, que decide se devolve.
 const UNPAID = ['PENDING', 'REJECTED'];
 
-const money = (value) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const money = (value) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const brDate = (iso) => iso.split('-').reverse().join('/'); // 2026-12-10 → 10/12/2026
 const monthLabel = (month) => `${month.slice(5)}/${month.slice(0, 4)}`; // 2026-12 → 12/2026
 
@@ -87,7 +87,7 @@ export async function generateMonthlyFees(referenceMonth) {
       },
       pixKey,
     );
-    await notify(p.ID, charge, `${description}: ${money(charge.amount)}, vence em ${brDate(dueDate)}. Pague com PIX no app.`);
+    await notifyNewCharge(p.ID, charge, `${description}: ${money(charge.amount)}, vence em ${brDate(dueDate)}. Pague com PIX no app.`);
   }
   return { referenceMonth, created: pending.length, skipped: players.length - pending.length };
 }
@@ -122,7 +122,7 @@ export async function chargeDropIn(event, playerId, s) {
     dueDate: event.paymentDeadline ?? addDays(event.eventDate, s.paymentDeadlineDays),
     pixKey_ID: event.pixKey_ID ?? s.gameFeePix_ID ?? null,
   });
-  await notify(
+  await notifyNewCharge(
     playerId,
     charge,
     `Diária do jogo de ${formatWhen(event, s.timeZone)}: ${money(charge.amount)}, vence em ${brDate(charge.dueDate)}. Pague com PIX no app.`,
@@ -189,7 +189,8 @@ export async function informPayment(req, chargeId) {
 
 // ---------------------------------------------------------------- apoio
 
-function notify(playerId, charge, text) {
+/** Aviso de cobrança nova no app, com link para pagar. */
+export function notifyNewCharge(playerId, charge, text) {
   return INSERT.into('futebol.Notifications').entries({
     player_ID: playerId,
     title: `Nova cobrança: ${charge.description}`.slice(0, 80),

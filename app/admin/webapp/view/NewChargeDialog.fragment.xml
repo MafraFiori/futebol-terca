@@ -1,0 +1,29 @@
+<!-- Nova cobrança avulsa (issue #20): jogador, descrição e valor. Tipo, vencimento
+     e chave PIX já vêm preenchidos; o servidor gera o PIX e avisa o jogador. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield">
+  <Dialog id="newChargeDialog" title="{i18n>payments.new}" contentWidth="32rem"
+    stretch="{device>/system/phone}" escapeHandler=".onCancelNew" afterClose=".onNewDialogClosed">
+    <smartForm:SmartForm id="newChargeForm" editable="true" validationMode="Async">
+      <smartForm:layout>
+        <smartForm:ColumnLayout columnsM="1" columnsL="1" columnsXL="1"/>
+      </smartForm:layout>
+      <smartForm:Group>
+        <smartForm:GroupElement><smartField:SmartField id="newPlayer" value="{player_ID}" mandatory="true" textInEditModeSource="ValueList"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newDescription" value="{description}" mandatory="true"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newAmount" value="{amount}" mandatory="true"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newType" value="{chargeType}"/></smartForm:GroupElement>
+        <smartForm:GroupElement visible="{= ${chargeType} === 'MONTHLY_FEE' }"><smartField:SmartField id="newMonth" value="{referenceMonth}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newDueDate" value="{dueDate}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="newPixKey" value="{pixKey_ID}"/></smartForm:GroupElement>
+      </smartForm:Group>
+    </smartForm:SmartForm>
+    <MessageStrip text="{i18n>payments.newHint}" showIcon="true" class="sapUiSmallMargin"/>
+    <beginButton>
+      <Button id="btnSaveCharge" text="{i18n>payments.create}" type="Emphasized" press=".onSaveNew"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelNew"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

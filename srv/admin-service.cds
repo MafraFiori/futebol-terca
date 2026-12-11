@@ -1,6 +1,7 @@
 using { futebol } from '../db/schema';
 using from './annotations/players';
 using from './annotations/events';
+using from './annotations/payments';
 
 @requires: 'Admin'
 service AdminService {
@@ -82,6 +83,29 @@ service AdminService {
     // Dropdowns dos enums (seção 4.0; srv/lib/fixed-values.js).
     @readonly
     entity FixedValues as projection on futebol.FixedValues;
+
+    // Pagamentos (#20; seções 5.3, 7.1 e 7.2). Criar = cobrança avulsa (o PIX é
+    // gerado na hora); editar e excluir, não: cancela e cria outra. O comprovante
+    // não sai aqui: o app abre GET /charges/:id/receipt (srv/lib/receipts.js).
+    entity Charges as projection on futebol.Charges {
+        *,
+        player.fullName     as playerName,
+        player.nickname     as playerNickname,
+        event.title         as eventTitle,
+        pixKey.description  as pixKeyDescription,
+        approvedBy.fullName as approvedByName,
+        virtual null as status_text       : String(60),
+        virtual null as chargeType_text   : String(60),
+        virtual null as statusCriticality : Integer,
+        virtual null as overdue           : Boolean,
+        virtual null as hasReceipt        : Boolean,
+    } excluding { receipt } actions {
+        // Aprovar: em análise (ou pendente/rejeitada, se pagou por fora) → aprovada.
+        action approve()                     returns String;
+        // Só pagamento informado; o motivo aparece para o jogador.
+        action reject(reason : String(200))  returns String;
+        action cancel(reason : String(200))  returns String;
+    };
 
     // Mensalidades (#18): uma por mensalista ativo na competência (AAAA-MM).
     // Rodar de novo não duplica. O botão fica na tela de Pagamentos (#20) e o

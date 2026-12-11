@@ -258,14 +258,14 @@
           "level": 2
         },
         "payments": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Payments",
           "id": "payments",
           "level": 1
         },
         "paymentDetail": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "PaymentDetail",
           "id": "paymentDetail",
           "level": 2
         },

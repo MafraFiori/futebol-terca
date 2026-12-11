@@ -11,6 +11,7 @@ import { isValidCpf } from './lib/cpf.js';
 import { register as registerPlayerActions } from './lib/player-actions.js';
 import { register as registerEventActions } from './lib/event-actions.js';
 import { generateMonthlyFees } from './lib/charges.js';
+import { register as registerPaymentActions } from './lib/payment-actions.js';
 import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -38,6 +39,7 @@ export default class AdminService extends cds.ApplicationService {
     registerFixedValues(this);
     registerPlayerActions(this);
     registerEventActions(this);
+    registerPaymentActions(this);
 
     this.on('generateMonthlyFees', async (req) => {
       try {

@@ -1,0 +1,76 @@
+<!-- Pagamentos (issue #20; seções 7 e 7.2). Abas com contadores (Aguardando ·
+     Pendentes · Vencidos · Aprovados) que filtram no beforeRebindTable,
+     SmartFilterBar (jogador, tipo, competência, vencimento) e SmartTable com
+     seleção múltipla. Toolbar: Aprovar, Rejeitar, Cancelar, Nova cobrança
+     avulsa e Gerar mensalidades do mês. -->
+<mvc:View controllerName="futebol.admin.controller.Payments"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.payments}" level="H2"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnGenerate" text="{i18n>payments.generate}" icon="sap-icon://appointment-2" press=".onGenerate"/>
+          <Button id="btnNewCharge" text="{i18n>payments.new}" icon="sap-icon://add" type="Emphasized" press=".onNewCharge"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbPayments" entitySet="Charges"
+          persistencyKey="futebol.admin.payments.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <IconTabBar id="tabs" selectedKey="{paymentsView>/tab}" select=".onTabSelect"
+        expandable="false" applyContentPadding="false" stretchContentHeight="true"
+        headerBackgroundDesign="Transparent" class="sapUiResponsiveContentPadding">
+        <items>
+          <IconTabFilter key="review" text="{i18n>payments.tab.review}" icon="sap-icon://inspection" iconColor="Critical"
+            count="{paymentsView>/counts/review}"/>
+          <IconTabFilter key="open" text="{i18n>payments.tab.open}" icon="sap-icon://pending" iconColor="Neutral"
+            count="{paymentsView>/counts/open}"/>
+          <IconTabFilter key="overdue" text="{i18n>payments.tab.overdue}" icon="sap-icon://alert" iconColor="Negative"
+            count="{paymentsView>/counts/overdue}"/>
+          <IconTabFilter key="paid" text="{i18n>payments.tab.paid}" icon="sap-icon://paid-leave" iconColor="Positive"
+            count="{paymentsView>/counts/paid}"/>
+        </items>
+        <content>
+          <smartTable:SmartTable id="stPayments" entitySet="Charges" smartFilterId="sfbPayments"
+            tableType="ResponsiveTable" useVariantManagement="true" useExportToExcel="true"
+            persistencyKey="futebol.admin.payments.table" enableAutoBinding="true"
+            header=" " showRowCount="false" demandPopin="true" useInfoToolbar="Off"
+            beforeRebindTable=".onBeforeRebind" requestAtLeastFields="ID,status,playerName,playerNickname,description,amount">
+            <smartTable:customToolbar>
+              <OverflowToolbar design="Transparent">
+                <ToolbarSpacer/>
+                <Button id="btnApprove" text="{i18n>payments.approve}" icon="sap-icon://accept" type="Accept"
+                  enabled="{= ${paymentsView>/selected} > 0 }" press=".onApprove"/>
+                <Button id="btnReject" text="{i18n>payments.reject}" icon="sap-icon://decline" type="Reject"
+                  enabled="{= ${paymentsView>/selected} > 0 }" press=".onReject"/>
+                <Button id="btnCancel" text="{i18n>payments.cancel}" icon="sap-icon://cancel"
+                  enabled="{= ${paymentsView>/selected} > 0 }" press=".onCancel"/>
+              </OverflowToolbar>
+            </smartTable:customToolbar>
+            <Table id="tblPayments" mode="MultiSelect" growing="true" growingThreshold="30" growingScrollToLoad="true"
+              sticky="ColumnHeaders,HeaderToolbar" itemPress=".onItemPress"
+              selectionChange=".onSelectionChange" updateFinished=".onUpdateFinished">
+              <noData>
+                <IllustratedMessage illustrationType="{= ${paymentsView>/tab} === 'review' ? 'sapIllus-SuccessHighFive' : 'sapIllus-NoData' }"
+                  title="{= ${paymentsView>/tab} === 'review' ? ${i18n>payments.empty.review} : ${i18n>payments.empty} }"
+                  description="{= ${paymentsView>/tab} === 'review' ? ${i18n>payments.empty.reviewHint} : '' }"
+                  enableVerticalResponsiveness="true"/>
+              </noData>
+            </Table>
+          </smartTable:SmartTable>
+        </content>
+      </IconTabBar>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

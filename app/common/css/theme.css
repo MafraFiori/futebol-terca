@@ -111,3 +111,16 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
   flex: 1 1 18rem;
   min-width: 0;
 }
+
+/* Prévia do comprovante no app admin (#20): a foto inteira, sem cortar. */
+.ftReceipt {
+  object-fit: contain;
+  object-position: left top;
+  cursor: zoom-in;
+  max-width: 40rem;
+}
+
+/* Aprovar / Rejeitar no rodapé do detalhe: alvo grande, também no celular. */
+.ftBigButton.sapMBtn {
+  min-width: 8rem;
+}

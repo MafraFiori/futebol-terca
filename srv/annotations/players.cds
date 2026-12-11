@@ -5,7 +5,8 @@ using { AdminService } from '../admin-service';
 
 // Rótulos valem para todos os serviços que expõem Players.
 annotate futebol.Players with {
-    ID                   @title: 'ID'  @UI.Hidden;
+    // O nome é o texto do ID: quem escolhe um jogador (ex.: nova cobrança, #20) vê o nome.
+    ID                   @title: 'ID'  @UI.Hidden  @Common: { Text: fullName, TextArrangement: #TextOnly };
     fullName             @title: 'Nome completo';
     nickname             @title: 'Apelido';
     email                @title: 'E-mail';
