@@ -9,6 +9,7 @@ import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { startInstant, formatInstant, formatWhen } from './time.js';
 import { chargeDropIn, cancelDropIn } from './charges.js';
+import { chargesPerPerson, playerTier, syncCharges } from './event-charges.js';
 import { notify } from './notify.js';
 
 const { SELECT, UPDATE } = cds.ql;
@@ -129,7 +130,7 @@ export function loadEvent(eventId) {
     .columns(
       'ID', 'title', 'status', 'eventDate', 'startTime', 'location', 'confirmationDeadline',
       'outfieldSlots', 'goalkeeperSlots', 'slots', 'eventType.category as category',
-      'chargeMode', 'pixKey_ID', 'paymentDeadline',
+      'chargeMode', 'pixKey_ID', 'paymentDeadline', 'totalCost',
     )
     .where({ ID: eventId });
 }
@@ -161,10 +162,22 @@ export async function confirm(req, attendanceId) {
 
   const position = positionOf(current);
   const data = { status: rule.confirm, position, respondedAt: new Date().toISOString(), waitlistPosition: null };
+  // Evento social por pessoa (#26): a faixa escolhida (ou a de jogador) define o valor.
+  if (chargesPerPerson(event)) {
+    const tier = await playerTier(event.ID, req.data?.priceTierId);
+    if (tier?.error) return req.reject(400, tier.error, 'priceTierId');
+    data.priceTier_ID = tier?.ID ?? null;
+  }
   if (rule.confirm === 'WAITLIST') data.waitlistPosition = (await lastInQueue(event, current)) + 1;
   await UPDATE(ATTENDANCES, attendanceId).set(data);
-  // Avulso com vaga garantida: diária no nome dele (o app oferece pagar na hora).
-  const charge = data.status === 'CONFIRMED' ? await chargeDropIn(event, current.player_ID, s) : null;
+  // Vaga garantida: a diária do avulso (#18) ou a cobrança do evento social (#26),
+  // no nome dele (o app oferece pagar na hora).
+  const charge =
+    data.status !== 'CONFIRMED'
+      ? null
+      : chargesPerPerson(event)
+        ? await syncCharges(event, current.player_ID, s)
+        : await chargeDropIn(event, current.player_ID, s);
   const linked = isMatch(event) && s.suggestBarbecue ? await linkedOffer(event.ID, current.player_ID) : null;
   return {
     status: data.status,
@@ -215,7 +228,11 @@ export async function decline(req, attendanceId) {
     respondedAt: new Date().toISOString(),
     waitlistPosition: null,
   });
-  if (current.status === 'CONFIRMED') await cancelDropIn(event, current.player_ID);
+  if (current.status === 'CONFIRMED') {
+    await cancelDropIn(event, current.player_ID);
+    // Social por pessoa: a cobrança em aberto cai junto (a já paga fica com o admin).
+    await syncCharges(event, current.player_ID, s);
+  }
 
   let promoted = null;
   if (current.status === 'WAITLIST') {
@@ -249,7 +266,8 @@ async function promoteFirst(event, freed, s) {
       link: `#/agenda/${event.ID}`,
       vars: { titulo: event.title, data: when, local: event.location },
     });
-    await chargeDropIn(event, first.player_ID, s);
+    if (chargesPerPerson(event)) await syncCharges(event, first.player_ID, s);
+    else await chargeDropIn(event, first.player_ID, s);
   }
   return first;
 }

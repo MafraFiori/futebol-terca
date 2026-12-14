@@ -78,7 +78,15 @@ service AdminService {
         action duplicate(eventDate : Date)            returns String;
         // #25: evento social vinculado a este jogo (ex.: churrasco); devolve o ID.
         action createLinkedEvent(eventTypeId : UUID)  returns String;
+        // #26: ninguém mais confirma; no rateio, calcula o valor e gera as cobranças.
+        action closeList()                            returns CloseResult;
     };
+
+    type CloseResult {
+        payers      : Integer; // confirmados que pagam o rateio
+        splitAmount : Decimal(9, 2);
+        charges     : Integer; // cobranças geradas
+    }
 
     type VotingResult {
         voters    : Integer; // cédulas (jogadores confirmados)

@@ -11,19 +11,25 @@ sap.ui.define(
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
     "sap/ui/core/format/DateFormat",
+    "sap/ui/core/format/NumberFormat",
     "futebol/common/model/errors",
     "futebol/common/model/fileUpload"
   ],
-  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, DateFormat, errors, fileUpload) {
+  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, DateFormat, NumberFormat, errors, fileUpload) {
     "use strict";
 
     var WHEN = DateFormat.getDateTimeInstance({ pattern: "dd/MM HH:mm" });
+    var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
 
     return BaseController.extend("futebol.admin.controller.EventDetail", {
       onInit: function () {
         this._oViewModel = new JSONModel({ editable: false, duplicateDate: "", coverVersion: 0 });
         this.setModel(this._oViewModel, "detailView");
         this.setModel(new JSONModel({ reason: "" }), "cancelDialog");
+        this.setModel(new JSONModel({ prices: [] }), "pricesDialog");
+        // Faixas do evento (#26): grupo adiado próprio, separado da edição do formulário.
+        var oModel = this.getOwnerComponent().getModel();
+        oModel.setDeferredGroups(oModel.getDeferredGroups().concat(["prices"]));
         this.setModel(Messaging.getMessageModel(), "message");
         Messaging.registerObject(this.getView(), true);
         this.getRouter().getRoute("eventDetail").attachPatternMatched(this._onMatched, this);
@@ -329,6 +335,157 @@ sap.ui.define(
 
       onOpenLinkedGame: function () {
         this.navTo("eventDetail", { eventId: this.getView().getBindingContext().getProperty("linkedGame_ID") });
+      },
+
+      // ---------- Fechar lista e faixas (#26) ----------
+
+      onCloseList: function () {
+        var oContext = this.getView().getBindingContext();
+        var bSplit = oContext.getProperty("eventCategory") === "SOCIAL" && oContext.getProperty("chargeMode") === "SPLIT";
+        var sAction = this.getText("event.closeList");
+        MessageBox.confirm(this.getText(bSplit ? "event.confirmCloseSplit" : "event.confirmCloseList", [this._title()]), {
+          title: sAction,
+          actions: [sAction, MessageBox.Action.CANCEL],
+          emphasizedAction: sAction,
+          onClose: function (sChosen) {
+            if (sChosen !== sAction) {
+              return;
+            }
+            this.callAction("Events_closeList", { ID: this._id() }).then(
+              function (oResult) {
+                this._refresh();
+                var sText = !bSplit
+                  ? this.getText("event.listClosed")
+                  : oResult.splitAmount
+                    ? this.getText("event.listClosedSplit", [MONEY.format(Number(oResult.splitAmount)), oResult.charges])
+                    : this.getText("event.listClosedNobody");
+                MessageToast.show(sText);
+              }.bind(this),
+              function () {}
+            );
+          }.bind(this)
+        });
+      },
+
+      onEditPrices: function () {
+        var oModel = this.getModel();
+        this._setBusy(true);
+        oModel.read(this.getView().getBindingContext().getPath() + "/prices", {
+          groupId: "actions",
+          urlParameters: { $orderby: "sortOrder" },
+          success: function (oData) {
+            this._setBusy(false);
+            this._aOldPrices = oData.results;
+            this.getModel("pricesDialog").setProperty(
+              "/prices",
+              oData.results.map(function (p) {
+                return { ID: p.ID, description: p.description, amount: Number(p.amount), forGuest: !!p.forGuest };
+              })
+            );
+            if (!this._pPricesDialog) {
+              this._pPricesDialog = this.loadFragment({ name: "futebol.admin.view.EventPricesDialog" });
+            }
+            this._pPricesDialog.then(function (oDialog) {
+              oDialog.open();
+            });
+          }.bind(this),
+          error: function (oError) {
+            this._setBusy(false);
+            this.showError(oError);
+          }.bind(this)
+        });
+      },
+
+      onAddEventPrice: function () {
+        var oPrices = this.getModel("pricesDialog");
+        oPrices.setProperty("/prices", oPrices.getProperty("/prices").concat([{ description: "", amount: 0, forGuest: false }]));
+      },
+
+      onRemoveEventPrice: function (oEvent) {
+        var oPrices = this.getModel("pricesDialog");
+        var iIndex = Number(oEvent.getSource().getBindingContext("pricesDialog").getPath().split("/").pop());
+        var aPrices = oPrices.getProperty("/prices").slice();
+        aPrices.splice(iIndex, 1);
+        oPrices.setProperty("/prices", aPrices);
+      },
+
+      /**
+       * Grava só o que mudou, num $batch atômico (grupo "prices"): faixa nova é
+       * criada, a que saiu é apagada e a alterada é atualizada pelo ID, porque
+       * as presenças apontam para a faixa escolhida.
+       */
+      onSavePrices: function () {
+        var oModel = this.getModel();
+        var oDialog = this.byId("eventPricesDialog");
+        var aPrices = this.getModel("pricesDialog").getProperty("/prices");
+        if (
+          aPrices.some(function (p) {
+            return !(p.description || "").trim();
+          })
+        ) {
+          MessageBox.error(this.getText("prices.missingName"));
+          return;
+        }
+        var sEventId = this._id();
+        var aKept = [];
+        var iChanges = 0;
+        aPrices.forEach(function (p, i) {
+          var oData = { description: p.description.trim(), amount: (Number(p.amount) || 0).toFixed(2), forGuest: !!p.forGuest, sortOrder: i + 1 };
+          if (!p.ID) {
+            oModel.create("/EventPrices", Object.assign({ event_ID: sEventId }, oData), { groupId: "prices" });
+            iChanges++;
+            return;
+          }
+          aKept.push(p.ID);
+          var oOld = this._aOldPrices.find(function (o) {
+            return o.ID === p.ID;
+          });
+          if (
+            oOld.description !== oData.description ||
+            Number(oOld.amount).toFixed(2) !== oData.amount ||
+            !!oOld.forGuest !== oData.forGuest ||
+            oOld.sortOrder !== oData.sortOrder
+          ) {
+            oModel.update(oModel.createKey("/EventPrices", { ID: p.ID }), oData, { groupId: "prices" });
+            iChanges++;
+          }
+        }, this);
+        this._aOldPrices.forEach(function (o) {
+          if (aKept.indexOf(o.ID) < 0) {
+            oModel.remove(oModel.createKey("/EventPrices", { ID: o.ID }), { groupId: "prices" });
+            iChanges++;
+          }
+        });
+        if (!iChanges) {
+          oDialog.close();
+          return;
+        }
+        oDialog.setBusy(true);
+        oModel.submitChanges({
+          groupId: "prices",
+          success: function (oData) {
+            oDialog.setBusy(false);
+            var sError = errors.batchMessage(oData, this.getText("error.generic"));
+            if (sError) {
+              MessageBox.error(sError);
+              return;
+            }
+            oDialog.close();
+            MessageToast.show(this.getText("event.pricesSaved"));
+            this._refresh();
+          }.bind(this),
+          error: function (oError) {
+            oDialog.setBusy(false);
+            this.showError(oError);
+          }.bind(this)
+        });
+      },
+
+      onCancelPrices: function (oPromise) {
+        this.byId("eventPricesDialog").close();
+        if (oPromise && typeof oPromise.resolve === "function") {
+          oPromise.resolve();
+        }
       },
 
       // ---------- Capa (#25) ----------

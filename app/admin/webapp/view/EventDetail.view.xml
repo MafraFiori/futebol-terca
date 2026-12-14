@@ -55,6 +55,9 @@
           <Button id="btnLinked" text="{i18n>event.createLinked}" icon="sap-icon://meal"
             visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }"
             press=".onCreateLinked"/>
+          <!-- #26: ninguém mais confirma; no rateio, gera as cobranças. -->
+          <Button id="btnCloseList" text="{i18n>event.closeList}" icon="sap-icon://locked"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'OPEN' }" press=".onCloseList"/>
           <Button id="btnDuplicate" text="{i18n>event.duplicate}" icon="sap-icon://copy"
             visible="{= !${detailView>/editable} }" press=".onDuplicate"/>
         </uxap:actions>
@@ -138,6 +141,7 @@
               <smartForm:Group label="{i18n>event.group.payment}">
                 <smartForm:GroupElement><smartField:SmartField value="{chargeMode}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{totalCost}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${chargeMode} === 'SPLIT' }"><smartField:SmartField value="{splitAmount}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{pixKey_ID}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{paymentDeadline}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{notes}"/></smartForm:GroupElement>
@@ -155,6 +159,14 @@
               tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
               enableAutoBinding="true" header="{i18n>eventTypes.prices}" showRowCount="false" demandPopin="true"
               useTablePersonalisation="false">
+              <smartTable:customToolbar>
+                <OverflowToolbar design="Transparent">
+                  <ToolbarSpacer/>
+                  <!-- #26: as faixas do evento se editam aqui (as do tipo ficam como estavam). -->
+                  <Button id="btnEditPrices" text="{i18n>event.editPrices}" icon="sap-icon://edit"
+                    visible="{= ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }" press=".onEditPrices"/>
+                </OverflowToolbar>
+              </smartTable:customToolbar>
               <Table>
                 <noData>
                   <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"

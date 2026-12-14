@@ -35,7 +35,7 @@
             tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
             enableAutoBinding="true" showRowCount="false" demandPopin="true" header=" " useInfoToolbar="Off"
             beforeRebindTable=".onBeforeRebind"
-            requestAtLeastFields="ID,eventId,title,eventTypeIcon,eventTypeColor,hasCover,status,waitlistPosition,canConfirm,confirmGoesToWaitlist,confirmHint,canDecline,declineHint">
+            requestAtLeastFields="ID,eventId,title,eventCategory,chargeMode,eventTypeIcon,eventTypeColor,hasCover,status,waitlistPosition,canConfirm,confirmGoesToWaitlist,confirmHint,canDecline,declineHint">
             <smartTable:customToolbar>
               <OverflowToolbar design="Transparent">
                 <ToolbarSpacer/>

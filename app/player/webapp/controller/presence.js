@@ -4,6 +4,8 @@
 // um jogo recebe a diária (#18): o app mostra o valor e oferece pagar na hora.
 // Jogo com churrasco vinculado (#25): logo depois de confirmar, o diálogo
 // "Bora pro churrasco? 🍖" oferece confirmar o churrasco também.
+// Evento social por pessoa (#26): com mais de uma faixa para o jogador, ele
+// escolhe a dele antes; a cobrança nasce na hora e o app vai direto pagar.
 sap.ui.define(
   [
     "sap/m/MessageBox",
@@ -15,9 +17,14 @@ sap.ui.define(
     "sap/m/Title",
     "sap/m/Text",
     "sap/m/ObjectNumber",
-    "sap/ui/core/Icon"
+    "sap/ui/core/Icon",
+    "sap/m/List",
+    "sap/m/StandardListItem",
+    "sap/ui/model/Filter",
+    "sap/ui/model/FilterOperator",
+    "sap/ui/model/Sorter"
   ],
-  function (MessageBox, MessageToast, NumberFormat, Dialog, Button, VBox, Title, Text, ObjectNumber, Icon) {
+  function (MessageBox, MessageToast, NumberFormat, Dialog, Button, VBox, Title, Text, ObjectNumber, Icon, List, StandardListItem, Filter, FilterOperator, Sorter) {
     "use strict";
 
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
@@ -106,8 +113,8 @@ sap.ui.define(
     }
 
     /** Nunca rejeita: em erro, o callAction já mostrou a mensagem e a promise fica pendente. */
-    function run(oController, sAction, oRow) {
-      return oController.callAction(sAction, { ID: oRow.ID }).then(
+    function run(oController, sAction, oRow, oExtra) {
+      return oController.callAction(sAction, Object.assign({ ID: oRow.ID }, oExtra)).then(
         function (oResult) {
           oController.getModel().refresh(true);
           return oResult;
@@ -116,6 +123,66 @@ sap.ui.define(
           return new Promise(function () {});
         }
       );
+    }
+
+    /**
+     * Faixa do jogador num evento social por pessoa. Com uma faixa só (o comum:
+     * "Jogador do grupo"), o servidor já usa essa: resolve null sem perguntar.
+     * Fechar o diálogo sem escolher deixa a promise pendente (nada acontece).
+     */
+    function chooseTier(oController, oRow) {
+      if (oRow.eventCategory !== "SOCIAL" || oRow.chargeMode !== "PER_PERSON") {
+        return Promise.resolve(null);
+      }
+      return new Promise(function (resolve) {
+        oController.getModel().read("/EventPrices", {
+          groupId: "actions",
+          filters: [new Filter("event_ID", FilterOperator.EQ, oRow.eventId), new Filter("forGuest", FilterOperator.EQ, false)],
+          sorters: [new Sorter("sortOrder")],
+          success: function (oData) {
+            var aTiers = oData.results;
+            if (aTiers.length <= 1) {
+              resolve(null);
+              return;
+            }
+            var oDialog = new Dialog({
+              title: oController.getText("tier.title"),
+              contentWidth: "20rem",
+              content: [
+                new List({
+                  mode: "SingleSelectMaster",
+                  items: aTiers.map(function (t) {
+                    var fAmount = Number(t.amount) || 0;
+                    return new StandardListItem({
+                      title: t.description,
+                      info: fAmount ? "R$ " + MONEY.format(fAmount) : oController.getText("tier.free")
+                    }).data("id", t.ID);
+                  }),
+                  selectionChange: function (oEvent) {
+                    var sId = oEvent.getParameter("listItem").data("id");
+                    oDialog.close();
+                    resolve(sId);
+                  }
+                })
+              ],
+              endButton: new Button({
+                text: oController.getText("linked.notNow"),
+                press: function () {
+                  oDialog.close();
+                }
+              }),
+              afterClose: function () {
+                oDialog.destroy();
+              }
+            });
+            oController.getView().addDependent(oDialog);
+            oDialog.open();
+          },
+          error: function () {
+            resolve(null); // sem as faixas, o servidor usa a de jogador
+          }
+        });
+      });
     }
 
     return {
@@ -157,20 +224,32 @@ sap.ui.define(
       },
 
       confirm: function (oController, oRow) {
-        return run(oController, "MyEvents_confirm", oRow).then(function (oResult) {
-          var pLinked = oResult.linkedAttendanceId ? offerLinked(oController, oResult) : Promise.resolve();
-          return pLinked.then(function () {
-            if (oResult.chargeId) {
-              offerPayment(oController, oResult);
-              return;
-            }
-            if (!oResult.linkedAttendanceId) {
-              MessageToast.show(
-                oResult.status === "WAITLIST"
-                  ? oController.getText("presence.waitlisted", [oResult.waitlistPosition])
-                  : oController.getText("presence.confirmed")
-              );
-            }
+        return chooseTier(oController, oRow).then(function (sTierId) {
+          return run(oController, "MyEvents_confirm", oRow, sTierId ? { priceTierId: sTierId } : null).then(function (oResult) {
+            var pLinked = oResult.linkedAttendanceId ? offerLinked(oController, oResult) : Promise.resolve();
+            return pLinked.then(function () {
+              // Evento social por pessoa: direto para o pagamento (seção 7.0.1).
+              if (oResult.chargeId && oRow.eventCategory === "SOCIAL") {
+                MessageToast.show(oController.getText("presence.eventCharge", ["R$ " + MONEY.format(Number(oResult.chargeAmount) || 0)]));
+                oController.navTo("chargeDetail", { chargeId: oResult.chargeId });
+                return;
+              }
+              if (oResult.chargeId) {
+                offerPayment(oController, oResult);
+                return;
+              }
+              if (oResult.status === "CONFIRMED" && oRow.chargeMode === "SPLIT" && oRow.eventCategory === "SOCIAL") {
+                MessageToast.show(oController.getText("presence.splitConfirmed"));
+                return;
+              }
+              if (!oResult.linkedAttendanceId) {
+                MessageToast.show(
+                  oResult.status === "WAITLIST"
+                    ? oController.getText("presence.waitlisted", [oResult.waitlistPosition])
+                    : oController.getText("presence.confirmed")
+                );
+              }
+            });
           });
         });
       },

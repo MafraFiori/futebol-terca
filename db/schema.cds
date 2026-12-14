@@ -547,10 +547,10 @@ entity Attendances : cuid, managed {
     checkedInAt        : Timestamp;
     team               : Association to Teams; // time do sorteio publicado
     rotatingGoalkeeper : Boolean default false;
+    priceTier          : Association to EventPrices; // faixa escolhida ao confirmar (#26): Jogador, Convidado, Criança...
 // gols/assistências: calculados a partir de Goals (view PlayerStats)
 }
 // unique (event, player) e (event, guest); exatamente um de player/guest preenchido
-// + priceTier : Association to EventPrices  (faixa escolhida: Jogador, Convidado, Criança...)
 
 entity EventPrices : cuid { // faixas de preço do evento (copiadas do tipo, editáveis)
     event       : Association to Events;
@@ -629,6 +629,7 @@ entity Charges : cuid, managed {
     chargeType      : ChargeTypes not null;
     referenceMonth  : String(7); // AAAA-MM (mensalidade)
     event           : Association to Events; // churrasco / diária
+    attendance      : Association to Attendances; // evento social sem cobrança agrupada (#26): uma por participante
     description     : String(120);
     amount          : Decimal(9, 2) not null;
     dueDate         : Date;

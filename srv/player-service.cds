@@ -72,6 +72,12 @@ service PlayerService {
             event.eventType.color      as eventTypeColor,
             (event.coverMimeType is not null) as hasCover : Boolean, // imagem em /events/:id/cover (#25)
             event.linkedGame.ID        as linkedGameId,
+            // Cobrança do evento social (#26): modo, faixa escolhida e o resumo do valor.
+            event.chargeMode           as chargeMode,
+            event.splitAmount          as splitAmount,
+            priceTier.ID               as priceTier_ID,
+            priceTier.description      as priceTierName,
+            virtual null as priceInfo            : String(300),
             event.eventDate            as eventDate,
             event.startTime            as startTime,
             event.endTime              as endTime,
@@ -103,9 +109,14 @@ service PlayerService {
             virtual null as canDecline           : Boolean,
             virtual null as declineHint          : String(200),
     } actions {
-        action confirm() returns AttendanceResult;
+        // priceTierId (#26): faixa do evento social por pessoa; vazio = a de jogador.
+        action confirm(priceTierId : UUID) returns AttendanceResult;
         action decline() returns AttendanceResult;
     };
+
+    // Faixas de preço dos eventos (#26), para o jogador escolher ao confirmar.
+    @readonly
+    entity EventPrices as projection on futebol.EventPrices;
 
     type AttendanceResult {
         status           : String(10);

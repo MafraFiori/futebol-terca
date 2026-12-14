@@ -5,6 +5,8 @@ import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
+import { loadEvent } from './attendance.js';
+import { closeList } from './event-charges.js';
 import { addDays, addMinutes, startInstant, formatWhen, formatInstant } from './time.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
@@ -49,6 +51,36 @@ export function register(srv) {
   srv.on('duplicate', Events, duplicate);
   srv.on('createLinkedEvent', Events, createLinkedEvent);
   srv.on('eventDefaults', eventDefaults);
+  srv.on('closeList', Events, async (req) => {
+    const key = req.params.at(-1);
+    const event = await loadEvent(key?.ID ?? key);
+    if (!event) return req.reject(404, 'Evento não encontrado');
+    await SELECT.one.from(EVENTS).columns('ID').where({ ID: event.ID }).forUpdate();
+    return closeList(req, event, await settings.getAll());
+  });
+
+  // Faixas do evento (#26): editáveis enquanto o evento não acabou. Faixa já
+  // escolhida por alguém não se apaga (a presença aponta para ela).
+  const { EventPrices } = srv.entities;
+  srv.before(['CREATE', 'UPDATE', 'DELETE'], EventPrices, async (req) => {
+    const key = req.params.at(-1);
+    const priceId = key?.ID ?? key;
+    const price = priceId ? await SELECT.one.from('futebol.EventPrices').columns('ID', 'event_ID').where({ ID: priceId }) : null;
+    const eventId = price?.event_ID ?? req.data.event_ID;
+    const event = eventId && (await SELECT.one.from(EVENTS).columns('status').where({ ID: eventId }));
+    if (!event) return req.reject(400, 'Faixa sem evento', 'event_ID');
+    if (LOCKED.includes(event.status)) return req.reject(409, 'Evento encerrado ou cancelado não muda mais');
+    if (req.event === 'DELETE') {
+      const used = await SELECT.one.from('futebol.Attendances').columns('ID').where({ priceTier_ID: priceId });
+      if (used) return req.reject(409, 'Alguém já confirmou nesta faixa. Mude o valor em vez de apagar');
+      return;
+    }
+    const { data } = req;
+    if ('description' in data && !String(data.description ?? '').trim()) req.error(400, 'Informe o nome da faixa', 'description');
+    if ('amount' in data && (data.amount == null || Number(data.amount) < 0)) {
+      req.error(400, 'O valor da faixa não pode ser negativo (use 0 para grátis)', 'amount');
+    }
+  });
 }
 
 /** Prévia dos padrões de um tipo numa data (assistente Novo evento, #25). Não grava nada. */

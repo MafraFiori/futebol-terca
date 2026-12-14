@@ -61,6 +61,13 @@
             state="{= ${confirmGoesToWaitlist} || ${spotsLeft} === 0 ? 'Warning' : 'None' }" displayOnly="true"/>
           <Text id="spotsText" text="{parts: ['eventCategory', 'confirmedCount', 'totalSlots', 'spotsLeft', 'outfieldConfirmed', 'outfieldSlots', 'goalkeeperConfirmed', 'goalkeeperSlots'], formatter: '.spotsText'}"/>
         </VBox>
+        <!-- #26: faixas de preço, estimativa do rateio ou "Gratuito"; e a faixa escolhida. -->
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" width="18rem" visible="{= !!${priceInfo} }">
+          <Label text="{i18n>event.price}"/>
+          <Text id="priceInfo" text="{priceInfo}" wrapping="true"/>
+          <ObjectStatus text="{i18n>event.myTier} {priceTierName}" visible="{= !!${priceTierName} &amp;&amp; ${status} === 'CONFIRMED' }"
+            icon="sap-icon://tag" class="sapUiTinyMarginTop"/>
+        </VBox>
         <VBox class="sapUiSmallMarginBottom" width="20rem">
           <HBox wrap="Wrap">
             <Button id="btnGoing" icon="sap-icon://accept" type="Accept" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"

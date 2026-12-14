@@ -7,6 +7,7 @@ import { addMeFigures } from './lib/me.js';
 import { startInstant, localDate } from './lib/time.js';
 import { CHARGE_CRITICALITY, informPayment } from './lib/charges.js';
 import { chargePix } from './lib/pix.js';
+import { priceInfo } from './lib/event-charges.js';
 import { isOpen, updateBallotItem, submitVotes } from './lib/voting.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -22,7 +23,7 @@ const { SELECT, UPDATE } = cds.ql;
 // Campos calculados da agenda: só são montados se a tela pediu algum deles.
 const FIGURES = [
   'statusCriticality', 'confirmedCount', 'outfieldConfirmed', 'goalkeeperConfirmed', 'totalSlots', 'spotsLeft', 'slotsPercent',
-  'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint',
+  'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint', 'priceInfo',
 ];
 
 export default class PlayerService extends cds.ApplicationService {
@@ -146,9 +147,15 @@ async function addAgendaFigures(result, req) {
       'event.status as eventStatus', 'event.eventDate as eventDate', 'event.startTime as startTime',
       'event.confirmationDeadline as confirmationDeadline', 'event.outfieldSlots as outfieldSlots',
       'event.goalkeeperSlots as goalkeeperSlots', 'event.slots as slots',
-      'event.eventType.category as category',
+      'event.eventType.category as category', 'event.chargeMode as chargeMode', 'event.totalCost as totalCost',
+      'event.splitAmount as splitAmount',
     )
     .where({ ID: { in: rows.map((r) => r.ID) } });
+  // Faixas dos eventos sociais por pessoa (#26), para o resumo do valor.
+  const perPerson = attendances.filter((a) => a.category === 'SOCIAL' && a.chargeMode === 'PER_PERSON').map((a) => a.eventId);
+  const tiers = perPerson.length
+    ? await SELECT.from('futebol.EventPrices').columns('event_ID', 'description', 'amount').where({ event_ID: { in: perPerson } }).orderBy('sortOrder')
+    : [];
   const byId = new Map(attendances.map((a) => [a.ID, a]));
   const counts = await confirmedCounts([...new Set(attendances.map((a) => a.eventId))]);
   const s = await settings.getAll();
@@ -175,5 +182,6 @@ async function addAgendaFigures(result, req) {
     row.confirmHint = rule.confirmHint;
     row.canDecline = rule.canDecline;
     row.declineHint = rule.declineHint;
+    row.priceInfo = priceInfo(event, c.ALL, tiers.filter((t) => t.event_ID === a.eventId));
   }
 }

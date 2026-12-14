@@ -21,6 +21,7 @@ annotate PlayerService.MyEvents with @(
         { Value: location },
         { Value: status, Criticality: statusCriticality },
         { Value: spotsLeft },
+        { Value: priceInfo },
         { Value: eventStatus },
     ],
 ) {
@@ -34,6 +35,12 @@ annotate PlayerService.MyEvents with @(
     eventTypeColor        @UI.Hidden;
     hasCover              @UI.Hidden;
     linkedGameId          @UI.Hidden;
+    // #26: cobrança do evento social
+    priceInfo             @title: 'Valor'  @UI.HiddenFilter;
+    chargeMode            @UI.Hidden;
+    splitAmount           @UI.Hidden;
+    priceTier_ID          @UI.Hidden;
+    priceTierName         @title: 'Minha faixa'  @UI.HiddenFilter;
     eventDate             @title: 'Data';
     startTime             @title: 'Início';
     endTime               @title: 'Fim';

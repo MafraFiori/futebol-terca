@@ -980,6 +980,30 @@ Ações extras no detalhe do evento: **Duplicar** (ex.: copiar o fim de ano do a
   - **"Bora pro churrasco? 🍖":** o `confirm()` do jogo devolve o evento social vinculado e aberto em que o jogador ainda não respondeu, com o valor da faixa de jogador e quantos já vão. Isso respeita o switch "Sugerir churrasco ao confirmar o jogo".
     - **Bora!** confirma o churrasco. Se a confirmação gerar cobrança, o app vai direto para `financeiro/{chargeId}`.
     - A cobrança por faixa ao confirmar evento social é a #26; até lá, o app só mostra a confirmação.
+- **Como ficou (#26):**
+  - **Por pessoa:** `confirm(priceTierId)` grava a faixa em `Attendances.priceTier`.
+    - Sem faixa informada, vale a primeira que não é de convidado. Faixa de convidado ou de outro evento é recusada.
+    - No app, o jogador só escolhe quando há mais de uma faixa de jogador.
+    - Com a vaga garantida, nasce a cobrança `EVENT` com o PIX do evento (ou o do churrasco padrão), vencendo em `paymentDeadline`, e o app vai direto para `financeiro/{chargeId}`.
+    - Na lista de espera não há cobrança; ela nasce na promoção. Faixa de valor zero não gera cobrança.
+  - **Uma função só** (`syncCharges` em `srv/lib/event-charges.js`) acerta o que o jogador deve: ele mais os convidados dele (`Guests.invitedBy`, cadastro na #27).
+    - É chamada ao confirmar, desistir e ser promovido; a #27 vai chamá-la ao levar ou tirar convidado.
+    - Cobrança paga ou em análise nunca muda; devolução fica com o admin.
+    - Cobrança em aberto com o valor errado é cancelada e sai outra, com o PIX do valor novo.
+  - **`groupedCharges`:**
+    - Ligado: uma cobrança com o total. Se parte já foi paga, sai só a diferença.
+    - Desligado: uma cobrança por participante (`Charges.attendance`).
+  - **Desistir** cancela a cobrança pendente ou rejeitada (desistir só é possível antes do evento).
+  - **Rateio:** confirmar só registra. A agenda mostra a estimativa ("~R$ 50,00 por pessoa com 2 confirmado(s)").
+    - **Fechar lista** (`closeList()`, qualquer evento aberto) passa o evento para `CLOSED`.
+    - No rateio, calcula `splitAmount` = custo ÷ confirmados (convidados contam), em centavos inteiros arredondados para cima (R$ 100 ÷ 3 = R$ 33,34), e gera as cobranças, agrupadas por jogador ou uma por pessoa.
+    - Depois de fechada, a desistência não cancela a cobrança do rateio.
+  - **Gratuito:** nunca cobra, nem ao fechar a lista.
+  - **Faixas no evento:** o admin edita no detalhe (**Editar faixas**).
+    - O valor novo vale para quem confirmar depois.
+    - Faixa que alguém já escolheu não se apaga.
+    - Evento encerrado ou cancelado não muda.
+  - **Agenda e detalhe do jogador:** campo **Valor** (faixas, estimativa ou valor do rateio, "Gratuito") e **Minha faixa**.
 
 ### 7.0.2 Dia do jogo: check-in e sorteio de times
 
