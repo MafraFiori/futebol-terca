@@ -183,6 +183,11 @@
           "target": "gameDay"
         },
         {
+          "name": "eventAccount",
+          "pattern": "eventos/{eventId}/prestacao-de-contas",
+          "target": "eventAccount"
+        },
+        {
           "name": "payments",
           "pattern": "pagamentos:?query:",
           "target": "payments"
@@ -277,6 +282,12 @@
           "name": "EventDetail",
           "id": "eventDetail",
           "level": 2
+        },
+        "eventAccount": {
+          "path": "futebol.admin.view",
+          "name": "EventAccount",
+          "id": "eventAccount",
+          "level": 3
         },
         "gameDay": {
           "path": "futebol.common.view",

@@ -1022,6 +1022,18 @@ Ações extras no detalhe do evento: **Duplicar** (ex.: copiar o fim de ano do a
     - Evento encerrado ou cancelado não muda.
   - **Agenda e detalhe do jogador:** campo **Valor** (faixas, estimativa ou valor do rateio, "Gratuito") e **Minha faixa**.
 
+- **Como ficou (#28): prestação de contas**
+  - **Botão Prestação de contas** no detalhe do evento (admin, fora do rascunho) abre a página `eventos/{id}/prestacao-de-contas`.
+  - **Números** (campos calculados de `AdminService.Events`, `srv/lib/accountability.js`):
+    - **Arrecadado:** cobranças aprovadas do evento, o mesmo critério do Caixa.
+    - **A receber:** cobranças em aberto (pendentes, em análise ou rejeitadas). Cobrança cancelada não conta.
+    - **Custo real:** despesas do caixa ligadas ao evento (`Expenses.event`).
+    - **Sobra ou falta** = arrecadado − custo real, em verde ou vermelho. **Se todos pagarem** soma o a receber.
+  - **Nova despesa** ali mesmo: o mesmo diálogo do Caixa (agora um módulo comum, `newExpense.js`), com o evento fixo e a categoria Churrasco. A despesa entra no Caixa já com o evento.
+  - A página lista as despesas e as cobranças do evento (sem as canceladas).
+  - **Copiar resumo** e **Mandar no WhatsApp** (`wa.me`): texto pronto com os totais, as despesas e o resultado. Não leva nomes de quem pagou ou deve.
+  - Cada evento tem a própria conta: o churrasco vinculado ao jogo não soma com o jogo.
+
 ### 7.0.2 Dia do jogo: check-in e sorteio de times
 
 **Fluxo no dia**

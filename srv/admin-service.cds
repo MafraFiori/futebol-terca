@@ -65,6 +65,17 @@ service AdminService {
         virtual null as waitlistCount     : Integer,
         virtual null as ballotsTotal      : Integer, // votação (#22): cédulas criadas
         virtual null as ballotsSubmitted  : Integer, // e já enviadas
+        // Prestação de contas (#28): arrecadado x custo real (srv/lib/accountability.js).
+        virtual null as accountIncome      : Decimal(11, 2), // cobranças aprovadas
+        virtual null as accountReceivable  : Decimal(11, 2), // cobranças em aberto
+        virtual null as accountExpenses    : Decimal(11, 2), // despesas do caixa ligadas ao evento
+        virtual null as accountBalance     : Decimal(11, 2), // arrecadado − custo real
+        virtual null as accountProjected   : Decimal(11, 2), // o mesmo, se todos pagarem
+        virtual null as accountPaid        : Integer,
+        virtual null as accountOpen        : Integer,
+        virtual null as accountResult      : String(80), // "Sobra de R$ 20,00" / "Falta R$ 30,00"
+        virtual null as accountCriticality : Integer,
+        virtual null as accountText        : String(2000), // resumo para compartilhar no grupo
     } excluding { cover, coverMimeType, votes } // capa: tipos e eventos sociais (#25)
     actions {
         // Devolve quantos jogadores foram chamados.

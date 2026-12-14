@@ -124,6 +124,17 @@ annotate AdminService.Events with @(
     statusCriticality    @UI.Hidden;
     confirmedCount       @title: 'Confirmados';
     waitlistCount        @title: 'Na espera';
+    // Prestação de contas (#28): calculados no servidor, sem filtro nem ordenação.
+    accountIncome        @title: 'Arrecadado'  @UI.HiddenFilter;
+    accountReceivable    @title: 'A receber'  @UI.HiddenFilter;
+    accountExpenses      @title: 'Custo real'  @UI.HiddenFilter;
+    accountBalance       @title: 'Sobra ou falta'  @UI.HiddenFilter;
+    accountProjected     @title: 'Se todos pagarem'  @UI.HiddenFilter;
+    accountPaid          @title: 'Pagamentos'  @UI.HiddenFilter;
+    accountOpen          @title: 'Em aberto'  @UI.HiddenFilter;
+    accountResult        @title: 'Resultado'  @UI.HiddenFilter;
+    accountCriticality   @UI.Hidden;
+    accountText          @UI.Hidden;
     // Calculados ou controlados por actions de outras issues
     splitAmount          @readonly;
     teamsPublished       @readonly;

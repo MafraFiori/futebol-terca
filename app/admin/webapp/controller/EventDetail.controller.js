@@ -377,6 +377,12 @@ sap.ui.define(
         });
       },
 
+      // ---------- Prestação de contas (#28) ----------
+
+      onAccount: function () {
+        this.navTo("eventAccount", { eventId: this._id() });
+      },
+
       // ---------- Participantes e convidados (#27) ----------
 
       onAttendanceSelect: function (oEvent) {

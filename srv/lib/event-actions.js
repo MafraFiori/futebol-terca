@@ -7,6 +7,7 @@ import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { loadEvent, fillSpots } from './attendance.js';
 import { addParticipant, removeGuest } from './guests.js';
+import { eventAccounts, eventAccount, balanceText } from './accountability.js';
 import { closeList } from './event-charges.js';
 import { addDays, addMinutes, startInstant, formatWhen, formatInstant } from './time.js';
 
@@ -441,6 +442,29 @@ async function cancel(req) {
 }
 
 /** Contagens e cor do status, só quando pedidas no $select. */
+const ACCOUNT_FIELDS = [
+  'accountIncome', 'accountReceivable', 'accountExpenses', 'accountBalance', 'accountProjected',
+  'accountPaid', 'accountOpen', 'accountResult', 'accountCriticality', 'accountText',
+];
+
+/** Prestação de contas (#28): os totais; o texto para o grupo só no detalhe. */
+async function addAccountFigures(rows, wants) {
+  const accounts = await eventAccounts(rows.map((r) => r.ID));
+  for (const r of rows) {
+    const a = accounts[r.ID];
+    r.accountIncome = a.income;
+    r.accountReceivable = a.receivable;
+    r.accountExpenses = a.expenses;
+    r.accountBalance = a.balance;
+    r.accountProjected = a.projected;
+    r.accountPaid = a.paidCharges;
+    r.accountOpen = a.openCharges;
+    r.accountResult = balanceText(a.balance);
+    r.accountCriticality = a.balance > 0 ? 3 : a.balance < 0 ? 1 : 0;
+    if (wants('accountText') && rows.length === 1) r.accountText = (await eventAccount(r.ID)).text;
+  }
+}
+
 async function addEventFigures(result, req) {
   const rows = [result].flat().filter((r) => r?.ID);
   if (!rows.length) return;
@@ -448,6 +472,7 @@ async function addEventFigures(result, req) {
   const wants = (name) => !columns || columns.some((c) => c === '*' || c.ref?.at(-1) === name);
 
   if (wants('statusCriticality')) for (const r of rows) r.statusCriticality = EVENT_CRITICALITY[r.status] ?? 0;
+  if (ACCOUNT_FIELDS.some(wants)) await addAccountFigures(rows, wants);
   if (!wants('confirmedCount') && !wants('waitlistCount')) return;
 
   const counts = await SELECT.from('futebol.Attendances')

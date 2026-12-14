@@ -58,6 +58,9 @@
           <!-- #26: ninguém mais confirma; no rateio, gera as cobranças. -->
           <Button id="btnCloseList" text="{i18n>event.closeList}" icon="sap-icon://locked"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'OPEN' }" press=".onCloseList"/>
+          <!-- #28: arrecadado x custo real, com as despesas do evento. -->
+          <Button id="btnAccount" text="{i18n>account.title}" icon="sap-icon://lead"
+            visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'DRAFT' }" press=".onAccount"/>
           <Button id="btnDuplicate" text="{i18n>event.duplicate}" icon="sap-icon://copy"
             visible="{= !${detailView>/editable} }" press=".onDuplicate"/>
         </uxap:actions>

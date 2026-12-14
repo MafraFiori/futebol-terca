@@ -11,16 +11,12 @@ sap.ui.define(
     "sap/m/MessageToast",
     "sap/ui/core/format/NumberFormat",
     "futebol/common/model/errors",
-    "futebol/common/model/fileUpload"
+    "./newExpense"
   ],
-  function (BaseController, JSONModel, Lib, MessageBox, MessageToast, NumberFormat, errors, fileUpload) {
+  function (BaseController, JSONModel, Lib, MessageBox, MessageToast, NumberFormat, errors, newExpense) {
     "use strict";
 
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
-
-    function attachmentUrl(sExpenseId) {
-      return "/expenses/" + encodeURIComponent(sExpenseId) + "/attachment";
-    }
 
     return BaseController.extend("futebol.admin.controller.Cashflow", {
       onInit: function () {
@@ -216,7 +212,7 @@ sap.ui.define(
       onViewAttachment: function () {
         var oContext = this._selected()[0];
         if (oContext) {
-          window.open(attachmentUrl(oContext.getProperty("ID")), "_blank", "noopener");
+          window.open(newExpense.attachmentUrl(oContext.getProperty("ID")), "_blank", "noopener");
         }
       },
 
@@ -247,9 +243,7 @@ sap.ui.define(
       },
 
       _upload: function (sExpenseId, oFile) {
-        return fileUpload.prepare(oFile).then(function (oBlob) {
-          return fileUpload.put(attachmentUrl(sExpenseId), oBlob);
-        });
+        return newExpense.upload(sExpenseId, oFile);
       },
 
       _uploadError: function (oError) {
@@ -257,92 +251,26 @@ sap.ui.define(
       },
 
       // ---------------------------------------------------------------- nova despesa
+      // O fluxo fica em newExpense.js (também usado pela Prestação de contas, #28).
 
       onNewExpense: function () {
-        var oNow = new Date();
-        this._oNewFile = null;
-        this._oNewContext = this.getModel().createEntry("/Expenses", {
-          groupId: "changes",
-          properties: {
-            category: "COURT",
-            // Edm.DateTime de data pura: meia-noite UTC do dia de hoje.
-            expenseDate: new Date(Date.UTC(oNow.getFullYear(), oNow.getMonth(), oNow.getDate()))
-          }
-        });
-        if (!this._pNewDialog) {
-          this._pNewDialog = this.loadFragment({ name: "futebol.admin.view.NewExpenseDialog" });
-        }
-        this._pNewDialog.then(
-          function (oDialog) {
-            this.byId("newExpenseFile").clear();
-            oDialog.setBindingContext(this._oNewContext);
-            oDialog.open();
-          }.bind(this)
-        );
+        newExpense.open(this, { onSaved: this._reloadTable.bind(this) });
       },
 
       onNewFileChosen: function (oEvent) {
-        this._oNewFile = (oEvent.getParameter("files") || [])[0] || null;
+        newExpense.fileChosen(this, oEvent);
       },
 
       onSaveNew: function () {
-        var oDialog = this.byId("newExpenseDialog");
-        this.byId("newExpenseForm")
-          .check()
-          .then(
-            function (aErrors) {
-              if (aErrors.length) {
-                return;
-              }
-              oDialog.setBusy(true);
-              this.getModel().submitChanges({
-                groupId: "changes",
-                success: function (oData) {
-                  var sError = errors.batchMessage(oData, this.getText("error.generic"));
-                  if (sError) {
-                    oDialog.setBusy(false);
-                    MessageBox.error(sError);
-                    return;
-                  }
-                  var sId = this._oNewContext.getProperty("ID");
-                  var oFile = this._oNewFile;
-                  this._oNewContext = null;
-                  var pUpload = oFile
-                    ? this._upload(sId, oFile).catch(
-                        function (oError) {
-                          MessageBox.error(this.getText("cashflow.attachFailed", [oError.i18nKey ? this.getText(oError.i18nKey) : oError.message]));
-                        }.bind(this)
-                      )
-                    : Promise.resolve();
-                  pUpload.then(
-                    function () {
-                      oDialog.setBusy(false);
-                      oDialog.close();
-                      this._reloadTable();
-                    }.bind(this)
-                  );
-                }.bind(this),
-                error: function (oError) {
-                  oDialog.setBusy(false);
-                  this.showError(oError);
-                }.bind(this)
-              });
-            }.bind(this)
-          );
+        newExpense.save(this);
       },
 
       onCancelNew: function (oPromise) {
-        this.byId("newExpenseDialog").close();
-        if (oPromise && typeof oPromise.resolve === "function") {
-          oPromise.resolve();
-        }
+        newExpense.cancel(this, oPromise);
       },
 
       onNewDialogClosed: function () {
-        if (this._oNewContext) {
-          this.getModel().resetChanges([this._oNewContext.getPath()], false, true);
-          this._oNewContext = null;
-        }
+        newExpense.closed(this);
       }
     });
   }
