@@ -68,6 +68,10 @@ service PlayerService {
             event.title                as title,
             event.eventType.name       as eventTypeName,
             event.eventType.category   as eventCategory,
+            event.eventType.icon       as eventTypeIcon,
+            event.eventType.color      as eventTypeColor,
+            (event.coverMimeType is not null) as hasCover : Boolean, // imagem em /events/:id/cover (#25)
+            event.linkedGame.ID        as linkedGameId,
             event.eventDate            as eventDate,
             event.startTime            as startTime,
             event.endTime              as endTime,
@@ -109,6 +113,12 @@ service PlayerService {
         promoted         : Boolean; // a desistência liberou vaga para alguém da fila
         chargeId         : UUID; // avulso confirmado: a diária, para ir direto ao pagamento (#18)
         chargeAmount     : Decimal(9, 2);
+        // #25: confirmou um jogo com evento social vinculado (churrasco) ainda
+        // sem resposta: o app oferece "Bora pro churrasco?" com estes dados.
+        linkedAttendanceId : UUID;
+        linkedTitle        : String(80);
+        linkedAmount       : Decimal(9, 2); // faixa de jogador; nulo se gratuito/rateio
+        linkedConfirmed    : Integer;       // quantos já confirmaram
     }
 
     // Financeiro (#18 e #19; seções 5.2 e 6.6): as cobranças do próprio jogador,

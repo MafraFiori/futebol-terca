@@ -52,7 +52,12 @@ service AdminService {
         *,
         eventType.name     as eventTypeName,
         eventType.category as eventCategory,
+        eventType.icon     as eventTypeIcon,
+        eventType.color    as eventTypeColor,
         pixKey.description as pixKeyDescription,
+        linkedGame.title   as linkedGameTitle,
+        // A imagem vai pela rota /events/:id/cover (srv/lib/event-cover.js).
+        (coverMimeType is not null) as hasCover : Boolean,
         virtual null as status_text       : String(60),
         virtual null as chargeMode_text   : String(60),
         virtual null as statusCriticality : Integer,
@@ -69,6 +74,10 @@ service AdminService {
         // encerrar descarta o que não foi enviado e recalcula os ratings.
         action openVoting()  returns VotingResult;
         action closeVoting() returns VotingResult;
+        // #25: copia como rascunho para outra data; devolve o ID do evento novo.
+        action duplicate(eventDate : Date)            returns String;
+        // #25: evento social vinculado a este jogo (ex.: churrasco); devolve o ID.
+        action createLinkedEvent(eventTypeId : UUID)  returns String;
     };
 
     type VotingResult {
@@ -100,9 +109,42 @@ service AdminService {
         virtual null as statusCriticality : Integer,
     };
 
-    // Tipos de evento: só leitura por enquanto (o cadastro é a #25).
-    @readonly
-    entity EventTypes as projection on futebol.EventTypes;
+    // Tipos de evento (#25; seção 7.0.1): cadastro em Configurações → Tipos de
+    // evento, com as faixas de preço padrão. Tipo já usado não se apaga: desativa
+    // (srv/lib/event-types.js).
+    entity EventTypes as projection on futebol.EventTypes {
+        *,
+        virtual null as category_text          : String(60),
+        virtual null as defaultChargeMode_text : String(60),
+    };
+
+    entity EventTypePrices as projection on futebol.EventTypePrices;
+
+    // Faixas de preço do evento (copiadas do tipo ao criar; editáveis no evento).
+    entity EventPrices as projection on futebol.EventPrices;
+
+    // Assistente Novo evento (#25): os padrões que o servidor gravaria para o tipo
+    // nessa data (horário, local, vagas, prazos, PIX...). Não grava nada.
+    function eventDefaults(eventTypeId : UUID, eventDate : Date, startTime : Time) returns EventDefaults;
+
+    type EventDefaults {
+        eventType_ID         : UUID;
+        category             : String(10);
+        title                : String(80);
+        startTime            : Time;
+        endTime              : Time;
+        location             : String(120);
+        chargeMode           : String(12);
+        outfieldSlots        : Integer;
+        goalkeeperSlots      : Integer;
+        slots                : Integer;
+        maxGuests            : Integer;
+        pixKey_ID            : UUID;
+        allowGuests          : Boolean;
+        limitSlots           : Boolean;
+        confirmationDeadline : Timestamp;
+        paymentDeadline      : Date;
+    }
 
     // Chaves PIX (#21; seção 3.5). A chave é conferida conforme o tipo e gravada
     // no formato do DICT; em uso, não se apaga: desativa (srv/lib/cashflow.js).

@@ -18,6 +18,13 @@ const ATTENDANCE_CRITICALITY = { PENDING: 0, CONFIRMED: 3, DECLINED: 1, WAITLIST
 const LOCKED = ['COMPLETED', 'CANCELLED'];
 // Cobrança ainda não quitada: o cancelamento do evento cancela essas.
 const OPEN_CHARGE = ['PENDING', 'REPORTED', 'REJECTED'];
+// Quem é chamado ao publicar: todos os ativos, só mensalistas ou a seleção feita no assistente.
+const AUDIENCES = ['ALL', 'MONTHLY', 'SELECTED'];
+// Campos que o Duplicar copia (o resto é do evento novo: status, presenças, placar...).
+const COPY_FIELDS = [
+  'eventType_ID', 'title', 'description', 'startTime', 'endTime', 'location', 'outfieldSlots', 'goalkeeperSlots', 'slots',
+  'chargeMode', 'totalCost', 'pixKey_ID', 'maxGuests', 'audience',
+];
 
 export function register(srv) {
   const { Events, Attendances } = srv.entities;
@@ -39,6 +46,87 @@ export function register(srv) {
 
   srv.on('publish', Events, publish);
   srv.on('cancel', Events, cancel);
+  srv.on('duplicate', Events, duplicate);
+  srv.on('createLinkedEvent', Events, createLinkedEvent);
+  srv.on('eventDefaults', eventDefaults);
+}
+
+/** Prévia dos padrões de um tipo numa data (assistente Novo evento, #25). Não grava nada. */
+async function eventDefaults(req) {
+  const { eventTypeId, eventDate, startTime } = req.data;
+  const type = await SELECT.one.from('futebol.EventTypes', eventTypeId);
+  if (!type) return req.reject(404, 'Tipo de evento não encontrado');
+  const s = await settings.getAll();
+  // Com a hora, o prazo de confirmação sai calculado a partir dela.
+  const data = await applyTypeDefaults({ eventDate: eventDate || null, startTime: startTime || undefined }, type, s);
+  delete data.prices; // o assistente lê as faixas do tipo em EventTypePrices
+  const allowGuests = type.category === 'MATCH' ? data.maxGuests > 0 : type.allowGuests !== false;
+  return { ...data, category: type.category, allowGuests, limitSlots: !!type.limitSlots };
+}
+
+/**
+ * Copia o evento para outra data como rascunho (ex.: o fim de ano do ano passado).
+ * Prazos andam junto, com a mesma antecedência; faixas de preço vêm junto.
+ * @returns o ID do evento novo
+ */
+async function duplicate(req) {
+  const event = await load(req);
+  const eventDate = req.data.eventDate;
+  if (!eventDate) return req.reject(400, 'Informe a data do evento novo', 'eventDate');
+  const tz = await settings.get('timeZone');
+
+  const copy = Object.fromEntries(COPY_FIELDS.map((f) => [f, event[f]]));
+  copy.ID = cds.utils.uuid();
+  copy.eventDate = eventDate;
+  copy.status = 'DRAFT';
+  if (event.confirmationDeadline) {
+    const gap = startInstant(event, tz) - new Date(event.confirmationDeadline).getTime();
+    copy.confirmationDeadline = new Date(startInstant(copy, tz) - gap).toISOString();
+  }
+  if (event.paymentDeadline) {
+    const days = Math.round((Date.parse(event.paymentDeadline) - Date.parse(event.eventDate)) / 86400_000);
+    copy.paymentDeadline = addDays(eventDate, days);
+  }
+  copy.prices = await SELECT.from('futebol.EventPrices')
+    .columns('description', 'amount', 'forGuest', 'sortOrder')
+    .where({ event_ID: event.ID });
+  if (startInstant(copy, tz) <= Date.now()) return req.reject(400, 'Escolha uma data futura para a cópia', 'eventDate');
+
+  await INSERT.into(EVENTS).entries(copy);
+  await audit('DUPLICATE_EVENT', 'Events', copy.ID, { from: event.ID, eventDate });
+  return copy.ID;
+}
+
+/**
+ * Cria um evento social vinculado ao jogo (ex.: o churrasco depois do jogo de
+ * terça): mesmo dia e local, começando quando o jogo termina.
+ * @returns o ID do evento novo
+ */
+async function createLinkedEvent(req) {
+  const game = await load(req);
+  if (LOCKED.includes(game.status)) return req.reject(409, 'O jogo já foi encerrado ou cancelado');
+  const gameType = await SELECT.one.from('futebol.EventTypes').columns('category').where({ ID: game.eventType_ID });
+  if (gameType?.category !== 'MATCH') return req.reject(400, 'Só dá para vincular eventos a um jogo');
+  const type = await SELECT.one.from('futebol.EventTypes', req.data.eventTypeId);
+  if (!type || type.category !== 'SOCIAL') return req.reject(400, 'Escolha um tipo de evento social', 'eventTypeId');
+  if (type.active === false) return req.reject(400, `O tipo "${type.name}" está desativado`, 'eventTypeId');
+
+  const s = await settings.getAll();
+  const data = {
+    ID: cds.utils.uuid(),
+    status: 'DRAFT',
+    linkedGame_ID: game.ID,
+    eventDate: game.eventDate,
+    startTime: game.endTime ?? null,
+    location: game.location,
+    audience: game.audience,
+  };
+  if (data.startTime) data.endTime = addMinutes(data.startTime, 180); // três horas, sem passar da meia-noite
+  await applyTypeDefaults(data, type, s);
+  // O prazo do social não passa do início dele (que é depois do jogo): fica o do tipo.
+  await INSERT.into(EVENTS).entries(data);
+  await audit('CREATE_LINKED_EVENT', 'Events', data.ID, { game: game.ID, eventType: type.ID });
+  return data.ID;
 }
 
 /**
@@ -54,9 +142,46 @@ async function fillDefaults(req) {
     ? await SELECT.one.from('futebol.EventTypes', data.eventType_ID)
     : await SELECT.one.from('futebol.EventTypes').where({ category: 'MATCH', active: true });
   if (!type) return req.reject(400, 'Escolha um tipo de evento válido', 'eventType_ID');
-  data.eventType_ID = type.ID;
+  if (type.active === false) return req.reject(400, `O tipo "${type.name}" está desativado`, 'eventType_ID');
   data.status = 'DRAFT';
+  await applyTypeDefaults(data, type, s);
+  checkEvent(req, data, type);
+  await checkLinkedGame(req, data.linkedGame_ID);
+  await checkSelection(req, data);
+  checkTimes(req, data, s.timeZone);
+}
 
+/** O vínculo aponta para um jogo (#25). */
+async function checkLinkedGame(req, gameId) {
+  if (!gameId) return;
+  const game = await SELECT.one.from(EVENTS).columns('ID', 'status', 'eventType.category as category').where({ ID: gameId });
+  if (game?.category !== 'MATCH') req.error(400, 'O vínculo precisa ser com um jogo', 'linkedGame_ID');
+  else if (LOCKED.includes(game.status)) req.error(400, 'Esse jogo já foi encerrado ou cancelado', 'linkedGame_ID');
+}
+
+/**
+ * Público "seleção" (#25): o assistente manda junto as presenças dos escolhidos
+ * (só player_ID). Ficam pendentes; o publicar avisa só essas pessoas.
+ */
+async function checkSelection(req, data) {
+  const chosen = data.attendances ?? [];
+  if (!chosen.length) return void delete data.attendances;
+  if (data.audience !== 'SELECTED') return req.error(400, 'Só a seleção manual leva a lista de chamados', 'attendances');
+  const ids = [...new Set(chosen.map((a) => a.player_ID).filter(Boolean))];
+  const active = await SELECT.from('futebol.Players').columns('ID', 'position').where({ ID: { in: ids }, status: 'ACTIVE' });
+  if (active.length !== ids.length || ids.length !== chosen.length) {
+    return req.error(400, 'A seleção só aceita jogadores ativos, cada um uma vez', 'attendances');
+  }
+  data.attendances = active.map((p) => ({ player_ID: p.ID, position: p.position, status: 'PENDING' }));
+}
+
+/**
+ * Completa o evento com os padrões do tipo e da Central de Configurações (só o
+ * que veio vazio). Usada ao criar e pelo assistente Novo evento (eventDefaults),
+ * para mostrar os mesmos valores que o servidor gravaria.
+ */
+export async function applyTypeDefaults(data, type, s) {
+  data.eventType_ID = type.ID;
   data.title ??= type.name;
   data.startTime ??= s.defaultTime;
   data.endTime ??= addMinutes(data.startTime, s.durationMin);
@@ -69,7 +194,8 @@ async function fillDefaults(req) {
     data.maxGuests ??= s.guestsInGames ? s.maxGuestsPerPlayer : 0;
     data.pixKey_ID ??= type.defaultPixKey_ID ?? s.gameFeePix_ID;
   } else {
-    data.slots ??= type.limitSlots ? type.defaultSlots : null;
+    // `in`, e não ??=: vaga nula informada (assistente sem limite) fica nula.
+    if (!('slots' in data)) data.slots = type.limitSlots ? type.defaultSlots : null;
     data.maxGuests ??= type.allowGuests ? (type.defaultMaxGuests ?? s.maxGuestsPerPlayer) : 0;
     data.pixKey_ID ??= type.defaultPixKey_ID ?? s.defaultBarbecuePix_ID;
   }
@@ -80,15 +206,30 @@ async function fillDefaults(req) {
     data.paymentDeadline ??= addDays(data.eventDate, type.paymentDeadlineDays ?? s.paymentDeadlineDays);
   }
 
-  // Faixas de preço do tipo (eventos sociais; o cadastro de tipos é a #25).
-  if (!data.prices?.length) {
+  // Faixas de preço do tipo (#25): copiadas para o evento, editáveis nele.
+  if (!data.prices?.length && data.chargeMode === 'PER_PERSON') {
     const prices = await SELECT.from('futebol.EventTypePrices')
       .columns('description', 'amount', 'forGuest', 'sortOrder')
-      .where({ eventType_ID: type.ID });
+      .where({ eventType_ID: type.ID })
+      .orderBy('sortOrder');
     if (prices.length) data.prices = prices;
   }
+  return data;
+}
 
-  checkTimes(req, data, s.timeZone);
+/** Regras do evento novo (#25): público, rateio, faixas e vínculo com o jogo. */
+function checkEvent(req, data, type) {
+  if (data.audience && !AUDIENCES.includes(data.audience)) req.error(400, 'Público inválido', 'audience');
+  if (data.chargeMode === 'SPLIT' && !(Number(data.totalCost) > 0)) {
+    req.error(400, 'No rateio, informe o custo total', 'totalCost');
+  }
+  for (const p of data.prices ?? []) {
+    if (!String(p.description ?? '').trim()) req.error(400, 'Toda faixa de preço precisa de um nome', 'prices');
+    if (Number(p.amount) < 0) req.error(400, 'Valor da faixa não pode ser negativo', 'prices');
+  }
+  if (data.linkedGame_ID && type.category === 'MATCH') {
+    req.error(400, 'Só evento social se vincula a um jogo', 'linkedGame_ID');
+  }
 }
 
 async function checkUpdate(req) {
@@ -100,6 +241,9 @@ async function checkUpdate(req) {
   if ('eventType_ID' in data && data.eventType_ID !== event.eventType_ID && event.status !== 'DRAFT') {
     req.error(400, 'O tipo só pode mudar enquanto o evento é rascunho', 'eventType_ID');
   }
+  // Presenças só mudam pelas actions (confirmar, recusar, publicar).
+  if ('attendances' in data) return req.reject(400, 'A lista de chamados não muda por aqui');
+  if (data.linkedGame_ID) await checkLinkedGame(req, data.linkedGame_ID);
 
   const merged = { ...event, ...data };
   const tz = await settings.get('timeZone');
@@ -145,22 +289,38 @@ async function publish(req) {
     return req.reject(400, 'Este evento já começou. Ajuste a data ou a hora antes de publicar');
   }
 
+  // Seleção manual (#25): o assistente já criou a presença de cada escolhido;
+  // publicar só avisa essas pessoas, sem chamar mais ninguém.
   const audience = { status: 'ACTIVE' };
   if (event.audience === 'MONTHLY') audience.playerType = 'MONTHLY';
+  if (event.audience === 'SELECTED') {
+    const chosen = await SELECT.from('futebol.Attendances').columns('player_ID').where({ event_ID: event.ID, player_ID: { '!=': null } });
+    if (!chosen.length) return req.reject(400, 'Escolha quem será chamado para este evento antes de publicar');
+    audience.ID = { in: chosen.map((a) => a.player_ID) };
+  }
   const players = await SELECT.from('futebol.Players').columns('ID', 'position').where(audience);
   const already = new Set(
     (await SELECT.from('futebol.Attendances').columns('player_ID').where({ event_ID: event.ID })).map((a) => a.player_ID),
   );
   const fresh = players.filter((p) => !already.has(p.ID));
-
   if (fresh.length) {
     await INSERT.into('futebol.Attendances').entries(
       fresh.map((p) => ({ event_ID: event.ID, player_ID: p.ID, status: 'PENDING', position: p.position })),
     );
+  }
+  // Na seleção manual, as presenças já existiam: completa a posição e avisa todos os escolhidos.
+  const invited = event.audience === 'SELECTED' ? players : fresh;
+  if (event.audience === 'SELECTED') {
+    for (const p of players) {
+      await UPDATE('futebol.Attendances').set({ position: p.position }).where({ event_ID: event.ID, player_ID: p.ID, position: null });
+    }
+  }
+
+  if (invited.length) {
     const when = formatWhen(event, tz);
     const until = event.confirmationDeadline ? formatInstant(event.confirmationDeadline, tz) : '';
     await notify(
-      fresh.map((p) => p.ID),
+      invited.map((p) => p.ID),
       'NEW_EVENT',
       {
         title: `Novo evento: ${event.title}`,
@@ -172,8 +332,8 @@ async function publish(req) {
   }
 
   await UPDATE(EVENTS, event.ID).with({ status: 'OPEN' });
-  await audit('PUBLISH_EVENT', 'Events', event.ID, { invited: fresh.length });
-  return fresh.length;
+  await audit('PUBLISH_EVENT', 'Events', event.ID, { invited: invited.length });
+  return invited.length;
 }
 
 /** Cancela o evento, as cobranças ainda não quitadas e avisa quem foi chamado. */

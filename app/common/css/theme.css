@@ -175,3 +175,8 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
   border-radius: var(--sapElement_BorderCornerRadius);
   padding: 0.5rem;
 }
+
+/* Capa do evento (#25): no cabeçalho do detalhe (admin) e no detalhe do jogador. */
+.ftCover {
+  border-radius: 0.5rem;
+}

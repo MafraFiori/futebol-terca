@@ -3,7 +3,7 @@
      ciclo do evento: Publicar (rascunho), Cancelar evento e Excluir (rascunho).
      Presenças numa SmartTable sobre a navegação "attendances". -->
 <mvc:View controllerName="futebol.admin.controller.EventDetail"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified"
   xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
   xmlns:smartTable="sap.ui.comp.smarttable"
   height="100%">
@@ -23,7 +23,10 @@
           <Title text="{title}" wrapping="true"/>
         </uxap:snappedHeading>
         <uxap:expandedContent>
-          <Text text="{eventTypeName}"/>
+          <HBox alignItems="Center">
+            <core:Icon src="{= ${eventTypeIcon} || 'sap-icon://appointment' }" color="{= ${eventTypeColor} || 'Default' }" class="sapUiTinyMarginEnd"/>
+            <Text text="{eventTypeName}"/>
+          </HBox>
         </uxap:expandedContent>
         <!-- Rolou até as presenças: o status continua à vista no cabeçalho recolhido. -->
         <uxap:snappedContent>
@@ -48,11 +51,22 @@
             press=".onOpenVoting"/>
           <Button id="btnCloseVoting" text="{i18n>event.closeVoting}" icon="sap-icon://locked"
             visible="{= !!${votingOpenUntil} &amp;&amp; !${votingClosedAt} }" press=".onCloseVoting"/>
+          <!-- #25: cópia para outra data e evento social vinculado ao jogo (ex.: churrasco). -->
+          <Button id="btnLinked" text="{i18n>event.createLinked}" icon="sap-icon://meal"
+            visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }"
+            press=".onCreateLinked"/>
+          <Button id="btnDuplicate" text="{i18n>event.duplicate}" icon="sap-icon://copy"
+            visible="{= !${detailView>/editable} }" press=".onDuplicate"/>
         </uxap:actions>
       </uxap:ObjectPageDynamicHeaderTitle>
     </uxap:headerTitle>
     <uxap:headerContent>
       <FlexBox wrap="Wrap" alignItems="Start">
+        <!-- Capa (#25): a imagem vem da rota /events/:id/cover. -->
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${hasCover} }">
+          <Image id="coverImage" src="{parts: ['ID', 'detailView>/coverVersion'], formatter: '.coverUrl'}" width="12rem" height="6.75rem"
+            mode="Background" backgroundSize="cover" alt="{i18n>event.cover}" class="ftCover"/>
+        </VBox>
         <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
           <Label text="{i18n>event.status}"/>
           <ObjectStatus id="statusField" text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
@@ -74,6 +88,21 @@
           <ObjectStatus id="votingField" icon="sap-icon://favorite"
             state="{= ${votingClosedAt} ? 'None' : 'Information' }"
             text="{parts: ['ballotsSubmitted', 'ballotsTotal', 'votingOpenUntil', 'votingClosedAt'], formatter: '.votingText'}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${linkedGame_ID} }">
+          <Label text="{i18n>event.linkedGame}"/>
+          <Link id="linkedGameLink" text="{linkedGameTitle}" press=".onOpenLinkedGame"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom"
+          visible="{= ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }">
+          <Label text="{i18n>event.cover}"/>
+          <HBox>
+            <u:FileUploader id="coverUploader" buttonOnly="true" buttonText="{= ${hasCover} ? ${i18n>event.coverChange} : ${i18n>event.coverAdd} }"
+              icon="sap-icon://picture" sameFilenameAllowed="true" useMultipart="false" fileType="jpg,jpeg,png,webp"
+              mimeType="image/jpeg,image/png,image/webp" typeMissmatch=".onCoverWrongType" change=".onCoverChange"/>
+            <Button id="btnRemoveCover" icon="sap-icon://delete" type="Transparent" tooltip="{i18n>event.coverRemove}"
+              visible="{= !!${hasCover} }" press=".onRemoveCover"/>
+          </HBox>
         </VBox>
         <VBox class="sapUiSmallMarginBottom">
           <Label text="{i18n>event.deadline}"/>
@@ -114,6 +143,25 @@
                 <smartForm:GroupElement><smartField:SmartField value="{notes}"/></smartForm:GroupElement>
               </smartForm:Group>
             </smartForm:SmartForm>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <!-- Faixas de preço (#25): copiadas do tipo no assistente; o valor por pessoa. -->
+      <uxap:ObjectPageSection id="secPrices" title="{i18n>event.section.prices}" titleUppercase="false"
+        visible="{= ${chargeMode} === 'PER_PERSON' &amp;&amp; ${eventCategory} === 'SOCIAL' }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartTable:SmartTable id="stPrices" entitySet="EventPrices" tableBindingPath="prices"
+              tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+              enableAutoBinding="true" header="{i18n>eventTypes.prices}" showRowCount="false" demandPopin="true"
+              useTablePersonalisation="false">
+              <Table>
+                <noData>
+                  <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                    title="{i18n>wizard.pricesEmpty}" enableVerticalResponsiveness="true"/>
+                </noData>
+              </Table>
+            </smartTable:SmartTable>
           </uxap:ObjectPageSubSection>
         </uxap:subSections>
       </uxap:ObjectPageSection>

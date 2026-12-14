@@ -168,6 +168,11 @@
           "target": "events"
         },
         {
+          "name": "newEvent",
+          "pattern": "eventos/novo",
+          "target": "newEvent"
+        },
+        {
           "name": "eventDetail",
           "pattern": "eventos/{eventId}",
           "target": "eventDetail"
@@ -201,6 +206,11 @@
           "name": "pixKeys",
           "pattern": "configuracoes/chaves-pix",
           "target": "pixKeys"
+        },
+        {
+          "name": "eventTypes",
+          "pattern": "configuracoes/tipos-de-evento",
+          "target": "eventTypes"
         },
         {
           "name": "notificationSettings",
@@ -303,6 +313,18 @@
           "name": "PixKeys",
           "id": "pixKeys",
           "level": 1
+        },
+        "eventTypes": {
+          "path": "futebol.admin.view",
+          "name": "EventTypes",
+          "id": "eventTypes",
+          "level": 1
+        },
+        "newEvent": {
+          "path": "futebol.admin.view",
+          "name": "NewEvent",
+          "id": "newEvent",
+          "level": 2
         },
         "notificationSettings": {
           "path": "futebol.admin.view",

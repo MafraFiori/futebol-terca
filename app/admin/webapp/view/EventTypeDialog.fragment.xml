@@ -1,0 +1,64 @@
+<!-- Novo tipo ou edição (issue #25). Os campos do tipo vão por SmartForm; as
+     faixas de preço padrão, numa tabela simples num modelo JSON (eventTypesView>/prices),
+     gravadas no mesmo $batch. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield">
+  <Dialog id="eventTypeDialog" title="{eventTypesView>/dialogTitle}" contentWidth="40rem"
+    stretch="{device>/system/phone}" escapeHandler=".onCancelDialog" afterClose=".onDialogClosed">
+    <smartForm:SmartForm id="eventTypeForm" editable="true" validationMode="Async">
+      <smartForm:layout>
+        <smartForm:ColumnLayout columnsM="2" columnsL="2" columnsXL="2"/>
+      </smartForm:layout>
+      <smartForm:Group label="{i18n>eventTypes.group.main}">
+        <smartForm:GroupElement><smartField:SmartField id="typeName" value="{name}" mandatory="true"/></smartForm:GroupElement>
+        <!-- A categoria decide vagas por posição e votação: escolhida ao criar. -->
+        <smartForm:GroupElement><smartField:SmartField id="typeCategory" value="{category}" mandatory="true"
+          editable="{eventTypesView>/isNew}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typeIcon" value="{icon}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typeColor" value="{color}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typeActive" value="{active}"/></smartForm:GroupElement>
+      </smartForm:Group>
+      <smartForm:Group label="{i18n>eventTypes.group.rules}">
+        <smartForm:GroupElement><smartField:SmartField id="typeChargeMode" value="{defaultChargeMode}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typePix" value="{defaultPixKey_ID}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typeAllowGuests" value="{allowGuests}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typeMaxGuests" value="{defaultMaxGuests}"/></smartForm:GroupElement>
+        <smartForm:GroupElement visible="{= ${category} !== 'MATCH' }"><smartField:SmartField id="typeLimitSlots" value="{limitSlots}"/></smartForm:GroupElement>
+        <smartForm:GroupElement visible="{= ${category} !== 'MATCH' }"><smartField:SmartField id="typeSlots" value="{defaultSlots}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typeConfirmHours" value="{confirmationDeadlineHours}"/></smartForm:GroupElement>
+        <smartForm:GroupElement><smartField:SmartField id="typePayDays" value="{paymentDeadlineDays}"/></smartForm:GroupElement>
+      </smartForm:Group>
+    </smartForm:SmartForm>
+    <Table id="tblTypePrices" items="{eventTypesView>/prices}" class="sapUiSmallMarginTop"
+      noDataText="{i18n>eventTypes.pricesEmpty}">
+      <headerToolbar>
+        <OverflowToolbar>
+          <Title text="{i18n>eventTypes.prices}" level="H3"/>
+          <ToolbarSpacer/>
+          <Button id="btnAddTypePrice" text="{i18n>prices.add}" icon="sap-icon://add" press=".onAddPrice"/>
+        </OverflowToolbar>
+      </headerToolbar>
+      <columns>
+        <Column><Text text="{i18n>prices.description}"/></Column>
+        <Column width="8rem" hAlign="End"><Text text="{i18n>prices.amount}"/></Column>
+        <Column width="7rem" hAlign="Center"><Text text="{i18n>prices.forGuest}"/></Column>
+        <Column width="3rem"/>
+      </columns>
+      <items>
+        <ColumnListItem>
+          <Input value="{eventTypesView>description}" maxLength="40"/>
+          <Input value="{path: 'eventTypesView>amount', type: 'sap.ui.model.type.Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}, constraints: {minimum: 0}}"
+            textAlign="End" description="R$" fieldWidth="70%"/>
+          <CheckBox selected="{eventTypesView>forGuest}"/>
+          <Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>prices.remove}" press=".onRemovePrice"/>
+        </ColumnListItem>
+      </items>
+    </Table>
+    <beginButton>
+      <Button id="btnSaveType" text="{i18n>action.save}" type="Emphasized" press=".onSave"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelDialog"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

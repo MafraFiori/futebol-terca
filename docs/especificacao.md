@@ -956,6 +956,31 @@ Ações extras no detalhe do evento: **Duplicar** (ex.: copiar o fim de ano do a
 
 **Visão do jogador:** a Agenda lista todos os eventos com ícone/cor do tipo e capa. O detalhe mostra descrição, faixas de preço (ou estimativa do rateio), quem vai (`AvatarGroup`) e o botão **Vou / Não vou**. Ao confirmar um evento pago, o app oferece levar convidados (com escolha de faixa) e depois vai direto para o pagamento PIX com o total.
 
+- **Como ficou (#25):**
+  - **Seeds:** Jogo de terça, Churrasco (por pessoa, até 3 convidados, faixas 50 / 60 / 25 / 0) e Confraternização de fim de ano (por pessoa, prazo de 72 h, faixas 80 / 80 / 40 / 0). Só são criados se ainda não houver tipo daquela categoria.
+  - **Cadastro de tipos** (Configurações → Tipos de evento): `SmartTable` com o ícone na cor do tipo. Tocar na linha abre um diálogo com os campos do tipo e as faixas padrão; tudo grava num `$batch` só.
+    - Regras no servidor (`srv/lib/event-types.js`): cor `#RRGGBB`, ícone `sap-icon://`, valores não negativos.
+    - A categoria não muda depois que o tipo tem eventos.
+    - Tipo usado não se apaga: desative.
+    - O último tipo de jogo ativo não se apaga nem se desativa.
+  - **Assistente** (`#/eventos/novo`, que é o que o **Novo evento** da lista abre agora):
+    - Os padrões vêm da function `eventDefaults(tipo, data, hora)`, o mesmo cálculo do servidor ao gravar. Prazos que o admin não mexeu acompanham a data e a hora.
+    - O evento nasce num POST só, com as faixas e, na seleção manual, os chamados. A capa sobe logo depois. Por fim vem o **Publicar**, se for o caso.
+    - **Desvio:** controles `sap.m` simples num modelo JSON em vez de um `SmartForm` por passo. O evento ainda não existe, e as faixas e a seleção não cabem num `SmartForm`.
+    - A capa usa o `FileUploader` (o mesmo do comprovante e do anexo do caixa) em vez do `UploadSet`.
+  - **Público "seleção":** os escolhidos ficam como presenças pendentes no rascunho. **Publicar** avisa só eles e não chama mais ninguém. Sem ninguém escolhido, não publica.
+  - **Faixas:** só no modo por pessoa. O rateio e o gratuito não copiam as faixas do tipo. No detalhe do evento, as faixas aparecem só para leitura.
+  - **Capa:** rotas `PUT`/`DELETE`/`GET /events/:id/cover` (`srv/lib/event-cover.js`).
+    - Só imagem (JPG, PNG ou WebP), até 1 MB, conferida pela assinatura. O app reduz a foto antes de enviar.
+    - Só admins enviam e tiram a capa.
+    - Qualquer usuário logado vê a capa, menos a de rascunho, que só os admins veem.
+    - O campo `hasCover` diz se há capa.
+  - **Duplicar** (`duplicate(data)`): copia como rascunho, com as faixas. Os prazos andam junto e mantêm a mesma antecedência. A data sugerida é uma semana depois.
+  - **Criar evento vinculado** (`createLinkedEvent(tipo)`), só a partir de um jogo: mesmo dia, local e público. O evento começa no fim do jogo e dura 3 h, sem passar da meia-noite. O vínculo também pode ser escolhido no assistente: se houver jogo no mesmo dia, ele vem sugerido.
+  - **"Bora pro churrasco? 🍖":** o `confirm()` do jogo devolve o evento social vinculado e aberto em que o jogador ainda não respondeu, com o valor da faixa de jogador e quantos já vão. Isso respeita o switch "Sugerir churrasco ao confirmar o jogo".
+    - **Bora!** confirma o churrasco. Se a confirmação gerar cobrança, o app vai direto para `financeiro/{chargeId}`.
+    - A cobrança por faixa ao confirmar evento social é a #26; até lá, o app só mostra a confirmação.
+
 ### 7.0.2 Dia do jogo: check-in e sorteio de times
 
 **Fluxo no dia**

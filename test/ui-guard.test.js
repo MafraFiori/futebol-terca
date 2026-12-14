@@ -91,3 +91,8 @@ test("erro dentro do $batch do submitChanges", () => {
   expect(errors.batchMessage({ __batchResponses: [{ __changeResponses: [{ statusCode: "201" }] }] }, "x")).toBeNull();
   expect(errors.batchMessage(undefined, "x")).toBeNull();
 });
+
+test("endereço da capa do evento (#25)", () => {
+  expect(formatter.coverUrl("abc-123")).toBe("/events/abc-123/cover");
+  expect(formatter.coverUrl(null)).toBe("");
+});

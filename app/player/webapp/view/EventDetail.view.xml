@@ -3,7 +3,7 @@
      motivo quando estão desabilitados. Seções: Detalhes (SmartForm só leitura)
      e Quem vai (AvatarGroup de goleiros e linha + SmartTable com a fila). -->
 <mvc:View controllerName="futebol.player.controller.EventDetail"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:uxap="sap.uxap"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core"
   xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
   xmlns:smartTable="sap.ui.comp.smarttable"
   height="100%">
@@ -23,7 +23,10 @@
           <Title text="{title}" wrapping="true"/>
         </uxap:snappedHeading>
         <uxap:expandedContent>
-          <Text text="{eventTypeName}"/>
+          <HBox alignItems="Center">
+            <core:Icon src="{= ${eventTypeIcon} || 'sap-icon://appointment' }" color="{= ${eventTypeColor} || 'Default' }" class="sapUiTinyMarginEnd"/>
+            <Text text="{eventTypeName}"/>
+          </HBox>
         </uxap:expandedContent>
         <uxap:snappedContent>
           <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
@@ -32,6 +35,11 @@
     </uxap:headerTitle>
     <uxap:headerContent>
       <FlexBox wrap="Wrap" alignItems="Start">
+        <!-- Capa do evento (#25). -->
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${hasCover} }">
+          <Image id="coverImage" src="{path: 'eventId', formatter: '.formatter.coverUrl'}" width="14rem" height="7.875rem"
+            mode="Background" backgroundSize="cover" class="ftCover" alt="{title}"/>
+        </VBox>
         <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
           <Label text="{i18n>event.when}"/>
           <Title id="whenTitle" level="H3" wrapping="true"

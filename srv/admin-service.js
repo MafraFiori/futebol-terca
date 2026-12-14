@@ -17,6 +17,7 @@ import { register as registerCashflow } from './lib/cashflow.js';
 import { register as registerVoting } from './lib/voting.js';
 import { register as registerNotificationSettings } from './lib/notification-settings.js';
 import { register as registerDashboard } from './lib/dashboard.js';
+import { register as registerEventTypes } from './lib/event-types.js';
 import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -49,6 +50,7 @@ export default class AdminService extends cds.ApplicationService {
     registerVoting(this);
     registerNotificationSettings(this);
     registerDashboard(this);
+    registerEventTypes(this);
 
     this.on('generateMonthlyFees', async (req) => {
       try {

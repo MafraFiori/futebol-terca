@@ -33,6 +33,7 @@
             selectable="false" expanded="false">
             <tnt:NavigationListItem key="settings" text="{i18n>menu.settingsGeneral}"/>
             <tnt:NavigationListItem key="pixKeys" text="{i18n>route.pixKeys}"/>
+            <tnt:NavigationListItem key="eventTypes" text="{i18n>route.eventTypes}"/>
             <tnt:NavigationListItem key="notificationSettings" text="{i18n>route.notificationSettings}"/>
           </tnt:NavigationListItem>
           <tnt:NavigationListItem key="audit" text="{i18n>route.audit}" icon="sap-icon://history"/>

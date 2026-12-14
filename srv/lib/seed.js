@@ -33,8 +33,9 @@ export async function seedSettings(db = cds.db) {
   LOG.info('configurações completadas com o padrão:', Object.keys(patch).join(', '));
 }
 
-// Tipo de evento padrão (#14): o cadastro de tipos é a #25. Cria "Jogo de terça"
-// só se ainda não houver nenhum tipo de jogo; nunca mexe no que o admin alterou.
+// Tipos de evento padrão (#14 e #25; seção 7.0.1). O jogo de terça só se não
+// houver nenhum tipo de jogo; churrasco e confraternização só se não houver
+// nenhum tipo social. Nunca mexe no que o admin alterou ou criou.
 export const DEFAULT_MATCH_TYPE = {
   name: 'Jogo de terça',
   category: 'MATCH',
@@ -43,11 +44,55 @@ export const DEFAULT_MATCH_TYPE = {
   defaultChargeMode: 'PER_PERSON',
 };
 
+export const DEFAULT_SOCIAL_TYPES = [
+  {
+    name: 'Churrasco',
+    category: 'SOCIAL',
+    icon: 'sap-icon://meal',
+    color: '#C0399F',
+    defaultChargeMode: 'PER_PERSON',
+    allowGuests: true,
+    defaultMaxGuests: 3,
+    defaultPrices: [
+      { description: 'Jogador do grupo', amount: 50, forGuest: false, sortOrder: 1 },
+      { description: 'Convidado', amount: 60, forGuest: true, sortOrder: 2 },
+      { description: 'Criança até 12 anos', amount: 25, forGuest: true, sortOrder: 3 },
+      { description: 'Criança até 5 anos', amount: 0, forGuest: true, sortOrder: 4 },
+    ],
+  },
+  {
+    name: 'Confraternização de fim de ano',
+    category: 'SOCIAL',
+    icon: 'sap-icon://family-care',
+    color: '#E76500',
+    defaultChargeMode: 'PER_PERSON', // pode virar rateio no evento
+    allowGuests: true,
+    defaultMaxGuests: 4,
+    confirmationDeadlineHours: 72,
+    defaultPrices: [
+      { description: 'Jogador do grupo', amount: 80, forGuest: false, sortOrder: 1 },
+      { description: 'Convidado', amount: 80, forGuest: true, sortOrder: 2 },
+      { description: 'Criança até 12 anos', amount: 40, forGuest: true, sortOrder: 3 },
+      { description: 'Criança até 5 anos', amount: 0, forGuest: true, sortOrder: 4 },
+    ],
+  },
+];
+
 export async function seedEventTypes(db = cds.db) {
-  const exists = await db.run(SELECT.one.from('futebol.EventTypes').columns('ID').where({ category: 'MATCH' }));
-  if (exists) return;
-  await db.run(INSERT.into('futebol.EventTypes').entries(DEFAULT_MATCH_TYPE));
-  LOG.info('tipo de evento padrão criado:', DEFAULT_MATCH_TYPE.name);
+  const match = await db.run(SELECT.one.from('futebol.EventTypes').columns('ID').where({ category: 'MATCH' }));
+  if (!match) {
+    await db.run(INSERT.into('futebol.EventTypes').entries(DEFAULT_MATCH_TYPE));
+    LOG.info('tipo de evento padrão criado:', DEFAULT_MATCH_TYPE.name);
+  }
+  const social = await db.run(SELECT.one.from('futebol.EventTypes').columns('ID').where({ category: 'SOCIAL' }));
+  if (!social) {
+    for (const { defaultPrices, ...type } of DEFAULT_SOCIAL_TYPES) {
+      const ID = cds.utils.uuid();
+      await db.run(INSERT.into('futebol.EventTypes').entries({ ID, ...type }));
+      await db.run(INSERT.into('futebol.EventTypePrices').entries(defaultPrices.map((p) => ({ ...p, eventType_ID: ID }))));
+    }
+    LOG.info('tipos de evento sociais criados:', DEFAULT_SOCIAL_TYPES.map((t) => t.name).join(', '));
+  }
 }
 
 // Regras de aviso e modelos de e-mail (#23): uma linha por tipo. Só cria as que

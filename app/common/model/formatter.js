@@ -20,6 +20,11 @@ sap.ui.define([], function () {
      */
     criticalityState: function (iCriticality) {
       return { 1: "Error", 2: "Warning", 3: "Success" }[Number(iCriticality)] || "None";
+    },
+
+    /** Endereço da capa do evento (#25; rota /events/:id/cover). */
+    coverUrl: function (sEventId) {
+      return sEventId ? "/events/" + encodeURIComponent(sEventId) + "/cover" : "";
     }
   };
 });

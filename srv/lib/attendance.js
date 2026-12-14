@@ -165,12 +165,37 @@ export async function confirm(req, attendanceId) {
   await UPDATE(ATTENDANCES, attendanceId).set(data);
   // Avulso com vaga garantida: diária no nome dele (o app oferece pagar na hora).
   const charge = data.status === 'CONFIRMED' ? await chargeDropIn(event, current.player_ID, s) : null;
+  const linked = isMatch(event) && s.suggestBarbecue ? await linkedOffer(event.ID, current.player_ID) : null;
   return {
     status: data.status,
     waitlistPosition: data.waitlistPosition,
     chargeId: charge?.ID ?? null,
     chargeAmount: charge?.amount ?? null,
+    linkedAttendanceId: linked?.attendanceId ?? null,
+    linkedTitle: linked?.title ?? null,
+    linkedAmount: linked?.amount ?? null,
+    linkedConfirmed: linked?.confirmed ?? null,
   };
+}
+
+/**
+ * Evento social aberto vinculado ao jogo (o churrasco do dia, #25) em que o
+ * jogador ainda não respondeu: o app oferece "Bora pro churrasco?". O valor é
+ * o da faixa de jogador (a primeira que não é de convidado), se for por pessoa.
+ */
+async function linkedOffer(gameId, playerId) {
+  const offer = await SELECT.one
+    .from(ATTENDANCES)
+    .columns('ID', 'event_ID', 'event.title as title', 'event.chargeMode as chargeMode')
+    .where({ player_ID: playerId, status: 'PENDING', 'event.linkedGame_ID': gameId, 'event.status': 'OPEN' })
+    .orderBy('event.startTime');
+  if (!offer) return null;
+  const price =
+    offer.chargeMode === 'PER_PERSON'
+      ? await SELECT.one.from('futebol.EventPrices').columns('amount').where({ event_ID: offer.event_ID, forGuest: false }).orderBy('sortOrder')
+      : null;
+  const counts = (await confirmedCounts([offer.event_ID]))[offer.event_ID];
+  return { attendanceId: offer.ID, title: offer.title, amount: price?.amount ?? null, confirmed: counts?.ALL ?? 0 };
 }
 
 /** Recusa (ou desiste). Se liberou uma vaga, promove o 1º da fila e avisa. */

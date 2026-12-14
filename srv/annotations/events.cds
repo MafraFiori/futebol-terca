@@ -158,3 +158,99 @@ annotate AdminService.Attendances with @(
     statusCriticality @UI.Hidden;
 };
 
+
+// ---------- Tipos de evento (#25; seção 7.0.1) ----------
+
+annotate futebol.EventTypes with {
+    name                      @title: 'Tipo';
+    category                  @title: 'Categoria';
+    icon                      @title: 'Ícone';
+    color                     @title: 'Cor';
+    defaultChargeMode         @title: 'Cobrança padrão';
+    defaultPixKey             @title: 'Chave PIX padrão';
+    allowGuests               @title: 'Aceita convidados';
+    defaultMaxGuests          @title: 'Convidados por jogador';
+    limitSlots                @title: 'Limitar vagas';
+    defaultSlots              @title: 'Vagas';
+    confirmationDeadlineHours @title: 'Prazo para confirmar (horas antes)';
+    paymentDeadlineDays       @title: 'Prazo para pagar (dias depois)';
+    active                    @title: 'Ativo';
+};
+
+annotate AdminService.EventTypes with @(
+    UI.HeaderInfo: { TypeName: 'Tipo de evento', TypeNamePlural: 'Tipos de evento', Title: { Value: name } },
+    UI.LineItem  : [
+        { Value: name },
+        { Value: category },
+        { Value: defaultChargeMode },
+        { Value: icon },
+        { Value: color },
+        { Value: active },
+    ],
+    UI.PresentationVariant: { SortOrder: [ { Property: category }, { Property: name } ] },
+) {
+    category               @Common: {
+        Text           : category_text,
+        TextArrangement: #TextOnly,
+        ValueListWithFixedValues,
+        ValueList      : { CollectionPath: 'FixedValues', Parameters: [
+            { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'EventCategories' },
+            { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: category, ValueListProperty: 'code' },
+            { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' },
+        ]},
+    };
+    category_text          @title: 'Categoria (texto)'  @UI.Hidden;
+    defaultChargeMode      @Common: {
+        Text           : defaultChargeMode_text,
+        TextArrangement: #TextOnly,
+        ValueListWithFixedValues,
+        ValueList      : { CollectionPath: 'FixedValues', Parameters: [
+            { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'ChargeModes' },
+            { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: defaultChargeMode, ValueListProperty: 'code' },
+            { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' },
+        ]},
+    };
+    defaultChargeMode_text @title: 'Cobrança (texto)'  @UI.Hidden;
+    defaultPixKey          @Common: {
+        ValueListWithFixedValues,
+        ValueList: { CollectionPath: 'PixKeys', Parameters: [
+            { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: defaultPixKey_ID, ValueListProperty: 'ID' },
+            { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'description' },
+        ]},
+    };
+    createdAt  @UI.Hidden;
+    createdBy  @UI.Hidden;
+    modifiedAt @UI.Hidden;
+    modifiedBy @UI.Hidden;
+};
+
+annotate futebol.EventTypePrices with {
+    ID          @UI.Hidden;
+    eventType   @UI.Hidden;
+    description @title: 'Faixa';
+    amount      @title: 'Valor'  @Measures.ISOCurrency: 'BRL';
+    forGuest    @title: 'De convidado';
+    sortOrder   @title: 'Ordem';
+};
+
+annotate futebol.EventPrices with {
+    ID          @UI.Hidden;
+    event       @UI.Hidden;
+    description @title: 'Faixa';
+    amount      @title: 'Valor'  @Measures.ISOCurrency: 'BRL';
+    forGuest    @title: 'De convidado';
+    sortOrder   @title: 'Ordem';
+};
+
+annotate AdminService.EventPrices with @(
+    UI.LineItem: [ { Value: description }, { Value: amount }, { Value: forGuest } ],
+    UI.PresentationVariant: { SortOrder: [ { Property: sortOrder } ] },
+);
+
+annotate AdminService.Events with {
+    eventTypeIcon     @UI.Hidden;
+    eventTypeColor    @UI.Hidden;
+    hasCover          @UI.Hidden;
+    linkedGameTitle   @title: 'Jogo vinculado'  @UI.HiddenFilter;
+    linkedGame        @Common: { Text: linkedGameTitle, TextArrangement: #TextOnly };
+};

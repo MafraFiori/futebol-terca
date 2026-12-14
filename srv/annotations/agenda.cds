@@ -30,6 +30,10 @@ annotate PlayerService.MyEvents with @(
     title                 @title: 'Evento';
     eventTypeName         @title: 'Tipo';
     eventCategory         @UI.Hidden;
+    eventTypeIcon         @UI.Hidden; // #25: ícone, cor e capa do tipo na agenda
+    eventTypeColor        @UI.Hidden;
+    hasCover              @UI.Hidden;
+    linkedGameId          @UI.Hidden;
     eventDate             @title: 'Data';
     startTime             @title: 'Início';
     endTime               @title: 'Fim';

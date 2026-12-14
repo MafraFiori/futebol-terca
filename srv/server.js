@@ -12,6 +12,7 @@ import { hashPassword } from './lib/password.js';
 import { qrCodeHandler } from './lib/pix.js';
 import { uploadReceipt, downloadReceipt, rawBody } from './lib/receipts.js';
 import { uploadAttachment, downloadAttachment } from './lib/cashflow.js';
+import { uploadCover, deleteCover, downloadCover } from './lib/event-cover.js';
 import { seedSettings, seedEventTypes, seedNotifications } from './lib/seed.js';
 import { flushOutbox } from './lib/notify.js';
 import { watch } from './lib/settings.js';
@@ -127,6 +128,10 @@ cds.prependListener('bootstrap', (app) => {
   // Nota ou recibo da despesa do caixa (#21): só admins (checado no handler).
   app.put('/expenses/:expenseId/attachment', auth, rawBody(), (req, res, next) => uploadAttachment(req, res).catch(next));
   app.get('/expenses/:expenseId/attachment', auth, (req, res, next) => downloadAttachment(req, res).catch(next));
+  // Capa do evento (#25): admins enviam e tiram; quem está logado vê.
+  app.put('/events/:eventId/cover', auth, rawBody(), (req, res, next) => uploadCover(req, res).catch(next));
+  app.delete('/events/:eventId/cover', auth, (req, res, next) => deleteCover(req, res).catch(next));
+  app.get('/events/:eventId/cover', auth, (req, res, next) => downloadCover(req, res).catch(next));
   serveApps(app);
 });
 

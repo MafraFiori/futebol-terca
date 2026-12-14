@@ -1,5 +1,6 @@
 // Detalhe do evento (issue #14): ObjectPage ligado a /Events(guid'...'),
-// edição no grupo adiado "changes" e as actions publicar/cancelar; votação (#22).
+// edição no grupo adiado "changes" e as actions publicar/cancelar; votação (#22);
+// Duplicar, Criar evento vinculado e capa (#25).
 sap.ui.define(
   [
     "futebol/common/controller/BaseController",
@@ -10,16 +11,17 @@ sap.ui.define(
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
     "sap/ui/core/format/DateFormat",
-    "futebol/common/model/errors"
+    "futebol/common/model/errors",
+    "futebol/common/model/fileUpload"
   ],
-  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, DateFormat, errors) {
+  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, DateFormat, errors, fileUpload) {
     "use strict";
 
     var WHEN = DateFormat.getDateTimeInstance({ pattern: "dd/MM HH:mm" });
 
     return BaseController.extend("futebol.admin.controller.EventDetail", {
       onInit: function () {
-        this._oViewModel = new JSONModel({ editable: false });
+        this._oViewModel = new JSONModel({ editable: false, duplicateDate: "", coverVersion: 0 });
         this.setModel(this._oViewModel, "detailView");
         this.setModel(new JSONModel({ reason: "" }), "cancelDialog");
         this.setModel(Messaging.getMessageModel(), "message");
@@ -199,7 +201,7 @@ sap.ui.define(
       /** Recarrega o evento (status, botões, contagens) e a lista de presenças. */
       _refresh: function () {
         this.getView().getElementBinding().refresh(true);
-        ["stAttendances", "stRatings"].forEach(
+        ["stAttendances", "stRatings", "stPrices"].forEach(
           function (sId) {
             var oTable = this.byId(sId);
             if (oTable.isInitialised && oTable.isInitialised()) {
@@ -269,6 +271,128 @@ sap.ui.define(
         oEvent
           .getParameter("bindingParams")
           .filters.push(new Filter("event_ID", FilterOperator.EQ, oContext ? oContext.getProperty("ID") : "00000000-0000-0000-0000-000000000000"));
+      },
+
+      // ---------- Duplicar e evento vinculado (#25) ----------
+
+      onDuplicate: function () {
+        // Padrão: uma semana depois do evento (o jogo de terça da semana seguinte).
+        var oDate = this.getView().getBindingContext().getProperty("eventDate");
+        var oNext = new Date(oDate.getTime() + 7 * 24 * 60 * 60 * 1000);
+        this._oViewModel.setProperty("/duplicateDate", oNext.toISOString().slice(0, 10));
+        if (!this._pDuplicateDialog) {
+          this._pDuplicateDialog = this.loadFragment({ name: "futebol.admin.view.DuplicateEventDialog" });
+        }
+        this._pDuplicateDialog.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      onConfirmDuplicate: function () {
+        var sDay = this._oViewModel.getProperty("/duplicateDate");
+        this.byId("duplicateDialog").close();
+        this.callAction("Events_duplicate", { ID: this._id(), eventDate: new Date(sDay + "T00:00:00Z") }).then(
+          function (sNewId) {
+            MessageToast.show(this.getText("event.duplicated"));
+            this.navTo("eventDetail", { eventId: sNewId });
+          }.bind(this),
+          function () {}
+        );
+      },
+
+      onCloseDuplicate: function () {
+        this.byId("duplicateDialog").close();
+      },
+
+      onCreateLinked: function () {
+        if (!this._pLinkedDialog) {
+          this._pLinkedDialog = this.loadFragment({ name: "futebol.admin.view.LinkedEventDialog" });
+        }
+        this._pLinkedDialog.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      onConfirmLinked: function (oEvent) {
+        var oItem = oEvent.getParameter("selectedItem");
+        if (!oItem) {
+          return;
+        }
+        this.callAction("Events_createLinkedEvent", { ID: this._id(), eventTypeId: oItem.getBindingContext().getProperty("ID") }).then(
+          function (sNewId) {
+            MessageToast.show(this.getText("event.linkedCreated"));
+            this.navTo("eventDetail", { eventId: sNewId });
+          }.bind(this),
+          function () {}
+        );
+      },
+
+      onOpenLinkedGame: function () {
+        this.navTo("eventDetail", { eventId: this.getView().getBindingContext().getProperty("linkedGame_ID") });
+      },
+
+      // ---------- Capa (#25) ----------
+
+      /** O número muda a cada envio: o navegador não reaproveita a imagem antiga. */
+      coverUrl: function (sId, iVersion) {
+        return sId ? "/events/" + encodeURIComponent(sId) + "/cover?v=" + (iVersion || 0) : "";
+      },
+
+      onCoverChange: function (oEvent) {
+        var oFile = oEvent.getParameter("files") && oEvent.getParameter("files")[0];
+        oEvent.getSource().clear();
+        if (!oFile) {
+          return;
+        }
+        var sUrl = "/events/" + encodeURIComponent(this._id()) + "/cover";
+        this._setBusy(true);
+        fileUpload
+          .prepare(oFile)
+          .then(function (oBlob) {
+            return fileUpload.put(sUrl, oBlob);
+          })
+          .then(
+            function () {
+              MessageToast.show(this.getText("event.coverSaved"));
+              this._coverChanged();
+            }.bind(this)
+          )
+          .catch(
+            function (oError) {
+              MessageBox.error(oError.i18nKey ? this.getText(oError.i18nKey) : oError.message);
+            }.bind(this)
+          )
+          .finally(this._setBusy.bind(this, false));
+      },
+
+      onCoverWrongType: function () {
+        MessageBox.error(this.getText("wizard.coverWrongType"));
+      },
+
+      onRemoveCover: function () {
+        var sUrl = "/events/" + encodeURIComponent(this._id()) + "/cover";
+        this._setBusy(true);
+        fetch(sUrl, { method: "DELETE", credentials: "same-origin" })
+          .then(
+            function (oResponse) {
+              if (!oResponse.ok) {
+                throw new Error(this.getText("error.generic"));
+              }
+              MessageToast.show(this.getText("event.coverRemoved"));
+              this._coverChanged();
+            }.bind(this)
+          )
+          .catch(
+            function (oError) {
+              MessageBox.error(oError.message);
+            }.bind(this)
+          )
+          .finally(this._setBusy.bind(this, false));
+      },
+
+      _coverChanged: function () {
+        this._oViewModel.setProperty("/coverVersion", this._oViewModel.getProperty("/coverVersion") + 1);
+        this.getView().getElementBinding().refresh(true);
       },
 
       _id: function () {
