@@ -80,12 +80,26 @@ service AdminService {
         action createLinkedEvent(eventTypeId : UUID)  returns String;
         // #26: ninguém mais confirma; no rateio, calcula o valor e gera as cobranças.
         action closeList()                            returns CloseResult;
+        // #27: convidado ou avulso sem login; hostId = responsável pela
+        // cobrança (vazio = sem cobrança). Entra se há vaga, senão na fila.
+        action addParticipant(name : String(120), phone : String(20), position : String(10),
+                              hostId : UUID, priceTierId : UUID) returns GuestResult;
     };
 
     type CloseResult {
         payers      : Integer; // confirmados que pagam o rateio
         splitAmount : Decimal(9, 2);
         charges     : Integer; // cobranças geradas
+        promoted    : Integer; // da fila para as vagas que sobraram (#27)
+    }
+
+    type GuestResult {
+        attendanceId     : UUID;
+        guestId          : UUID;
+        status           : String(10);
+        waitlistPosition : Integer;
+        chargeId         : UUID;
+        chargeAmount     : Decimal(9, 2);
     }
 
     type VotingResult {
@@ -107,15 +121,28 @@ service AdminService {
     entity PlayerRatings as projection on futebol.PlayerRatings;
 
     // Presenças do evento: o admin acompanha aqui; quem confirma é o jogador (#15).
+    // Convidados (#27): o nome e quem trouxe (responsável pela cobrança).
     @readonly
     entity Attendances as projection on futebol.Attendances {
         *,
-        player.fullName as playerName,
-        player.nickname as playerNickname,
+        player.fullName            as playerName,
+        player.nickname            as playerNickname,
+        guest.name                 as guestName,
+        guest.invitedBy.fullName   as hostName,
+        priceTier.description      as priceTierName,
+        virtual null as participantName   : String(160), // jogador, ou "convidado (de Fulano)"
+        virtual null as isGuest           : Boolean,
         virtual null as status_text       : String(60),
         virtual null as position_text     : String(60),
         virtual null as statusCriticality : Integer,
+    } actions {
+        // Tira o convidado do evento: a vaga vai para a fila.
+        action removeGuest() returns GuestRemoval;
     };
+
+    type GuestRemoval {
+        status : String(10);
+    }
 
     // Tipos de evento (#25; seção 7.0.1): cadastro em Configurações → Tipos de
     // evento, com as faixas de preço padrão. Tipo já usado não se apaga: desativa

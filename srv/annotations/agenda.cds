@@ -80,11 +80,34 @@ annotate PlayerService.MyEvents with @(
     confirmHint           @UI.Hidden  @UI.HiddenFilter;
     canDecline            @UI.Hidden  @UI.HiddenFilter;
     declineHint           @UI.Hidden  @UI.HiddenFilter;
+    // #27: convidados
+    guestsLeft            @UI.Hidden  @UI.HiddenFilter;
+    guestHint             @UI.Hidden  @UI.HiddenFilter;
+    guestRules            @UI.Hidden  @UI.HiddenFilter;
+    myGuests              @UI.Hidden  @UI.HiddenFilter;
+};
+
+// Meus convidados (#27): a seção do detalhe do evento.
+annotate PlayerService.MyGuests with {
+    ID                @UI.Hidden;
+    host_ID           @UI.Hidden;
+    guestId           @UI.Hidden;
+    eventId           @UI.Hidden;
+    name              @title: 'Convidado';
+    phone             @title: 'Telefone';
+    position          @title: 'Posição'  @Common: { Text: position_text, TextArrangement: #TextOnly };
+    status            @title: 'Situação'  @Common: { Text: status_text, TextArrangement: #TextOnly };
+    waitlistPosition  @title: 'Posição na espera';
+    priceTierName     @title: 'Faixa';
+    status_text       @UI.Hidden;
+    position_text     @UI.Hidden;
+    statusCriticality @UI.Hidden;
 };
 
 annotate PlayerService.EventAttendees with @(
     UI.LineItem: [
         { Value: playerName },
+        { Value: invitedBy },
         { Value: position },
         { Value: status, Criticality: statusCriticality },
         { Value: waitlistPosition },
@@ -100,6 +123,7 @@ annotate PlayerService.EventAttendees with @(
     eventId           @UI.Hidden;
     playerName        @title: 'Jogador';
     playerNickname    @title: 'Apelido';
+    invitedBy         @title: 'Convidado de';
     position          @title: 'Posição'  @Common: { Text: position_text, TextArrangement: #TextOnly };
     status            @title: 'Situação'  @Common: { Text: status_text, TextArrangement: #TextOnly };
     waitlistPosition  @title: 'Posição na espera';

@@ -13,7 +13,7 @@
 //
 // syncCharges() é a única que mexe nas cobranças por pessoa: recalcula o que o
 // jogador deve agora e acerta as cobranças em aberto. Confirmar, desistir, sair
-// da fila e (na #27) levar ou tirar convidado chamam a mesma função.
+// da fila e levar ou tirar convidado (#27, srv/lib/guests.js) chamam a mesma função.
 import cds from '@sap/cds';
 import { createCharge, notifyNewCharge, money } from './charges.js';
 import { addDays } from './time.js';
@@ -59,12 +59,33 @@ export async function playerTier(eventId, priceTierId) {
   return tiers.find((t) => !t.forGuest) ?? tiers[0] ?? null;
 }
 
-/** Quem confirmou e conta na conta do jogador: ele e os convidados dele. */
-function participantsOf(eventId, hostId) {
+/**
+ * Faixa do convidado (#27): a escolhida (deste evento e de convidado) ou a
+ * primeira de convidado; sem faixa de convidado, a primeira do evento.
+ * @returns a faixa, null se o evento não tem faixas, ou { error }
+ */
+export async function guestTier(eventId, priceTierId) {
+  const tiers = await SELECT.from('futebol.EventPrices')
+    .columns('ID', 'description', 'amount', 'forGuest')
+    .where({ event_ID: eventId })
+    .orderBy('sortOrder');
+  const forGuest = tiers.filter((t) => t.forGuest);
+  if (priceTierId) {
+    const tier = (forGuest.length ? forGuest : tiers).find((t) => t.ID === priceTierId);
+    return tier ?? { error: 'Escolha uma faixa de convidado deste evento' };
+  }
+  return forGuest[0] ?? tiers[0] ?? null;
+}
+
+/**
+ * Quem confirmou e conta na conta do jogador: ele e os convidados dele. Com
+ * "cobrar o anfitrião" desligado (#27), só ele.
+ */
+function participantsOf(eventId, hostId, s) {
   return SELECT.from(ATTENDANCES)
     .columns('ID', 'player_ID', 'guest.name as guestName', 'priceTier.description as tier', 'priceTier.amount as amount')
     .where({ event_ID: eventId, status: 'CONFIRMED' })
-    .and({ player_ID: hostId, or: { 'guest.invitedBy_ID': hostId } });
+    .and(s.chargeHost ? { player_ID: hostId, or: { 'guest.invitedBy_ID': hostId } } : { player_ID: hostId });
 }
 
 /** Cobrança nova do evento no nome do jogador, com aviso. */
@@ -99,7 +120,7 @@ const cancelCharges = (ids) => ids.length && UPDATE(CHARGES).set({ status: 'CANC
  */
 export async function syncCharges(event, hostId, s) {
   if (!chargesPerPerson(event) || !hostId) return null;
-  const people = await participantsOf(event.ID, hostId);
+  const people = await participantsOf(event.ID, hostId, s);
   const charges = await SELECT.from(CHARGES)
     .columns('ID', 'amount', 'status', 'attendance_ID', 'description', 'dueDate')
     .where({ player_ID: hostId, event_ID: event.ID, chargeType: 'EVENT', status: { '!=': 'CANCELLED' } });
@@ -150,9 +171,12 @@ export async function closeList(req, event, s) {
 
   const result = { payers: 0, splitAmount: null, charges: 0 };
   if (event.category === 'SOCIAL' && event.chargeMode === 'SPLIT') {
-    const people = await SELECT.from(ATTENDANCES)
+    // Pagantes: os jogadores e os convidados com responsável (com "cobrar o
+    // anfitrião" ligado). Quem o admin incluiu "sem cobrança" não divide o custo.
+    const confirmed = await SELECT.from(ATTENDANCES)
       .columns('ID', 'player_ID', 'guest.invitedBy_ID as hostId', 'guest.name as guestName')
       .where({ event_ID: event.ID, status: 'CONFIRMED' });
+    const people = confirmed.filter((p) => p.player_ID || (p.hostId && s.chargeHost));
     const share = splitShare(event.totalCost, people.length);
     result.payers = people.length;
     result.splitAmount = share;
@@ -162,7 +186,6 @@ export async function closeList(req, event, s) {
       const byHost = new Map();
       for (const p of people) {
         const host = p.player_ID ?? p.hostId;
-        if (!host) continue;
         if (!byHost.has(host)) byHost.set(host, []);
         byHost.get(host).push(p);
       }

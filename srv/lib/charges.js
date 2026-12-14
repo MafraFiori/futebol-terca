@@ -111,7 +111,7 @@ export async function chargeDropIn(event, playerId, s) {
 
   const open = await SELECT.one
     .from(CHARGES)
-    .where({ player_ID: playerId, event_ID: event.ID, chargeType: 'PER_GAME', status: { '!=': 'CANCELLED' } });
+    .where({ player_ID: playerId, event_ID: event.ID, chargeType: 'PER_GAME', attendance_ID: null, status: { '!=': 'CANCELLED' } });
   if (open) return open;
 
   const charge = await createCharge({
@@ -139,9 +139,58 @@ export async function chargeDropIn(event, playerId, s) {
 export async function cancelDropIn(event, playerId, now = Date.now()) {
   const deadline = event.confirmationDeadline ? new Date(event.confirmationDeadline).getTime() : null;
   if (deadline !== null && now > deadline) return 0;
+  // attendance_ID vazio: a diária dele, não a dos convidados que ele trouxe (#27).
   return UPDATE(CHARGES)
     .set({ status: 'CANCELLED' })
-    .where({ player_ID: playerId, event_ID: event.ID, chargeType: 'PER_GAME', status: { in: UNPAID } });
+    .where({ player_ID: playerId, event_ID: event.ID, chargeType: 'PER_GAME', attendance_ID: null, status: { in: UNPAID } });
+}
+
+// ---------------------------------------------------------------- diária do convidado
+
+/**
+ * Convidado com vaga garantida num jogo (#27; seção 5.2): a diária do convidado
+ * (vazia na configuração = a do avulso) sai no nome de quem convidou, ligada à
+ * presença do convidado (Charges.attendance). Não cobra se o jogo é gratuito,
+ * se "cobrar o anfitrião" está desligado, se não há responsável (incluído pelo
+ * admin "sem cobrança") ou se o valor não foi definido.
+ * @param guest { attendanceId, hostId, name }
+ * @returns a cobrança (nova ou a que já existia) ou null
+ */
+export async function chargeGuestGame(event, guest, s) {
+  if (event.category !== 'MATCH' || event.chargeMode === 'FREE' || !guest.hostId || !s.chargeHost) return null;
+  const amount = s.guestGameFee ?? s.dropInGameFee;
+  if (!(Number(amount) > 0)) return null;
+
+  const open = await SELECT.one
+    .from(CHARGES)
+    .where({ attendance_ID: guest.attendanceId, chargeType: 'PER_GAME', status: { '!=': 'CANCELLED' } });
+  if (open) return open;
+
+  const charge = await createCharge({
+    player_ID: guest.hostId,
+    chargeType: 'PER_GAME',
+    event_ID: event.ID,
+    attendance_ID: guest.attendanceId,
+    description: `Diária do convidado ${guest.name}: ${event.title} ${brDate(event.eventDate).slice(0, 5)}`.slice(0, 120),
+    amount,
+    dueDate: event.paymentDeadline ?? addDays(event.eventDate, s.paymentDeadlineDays),
+    pixKey_ID: event.pixKey_ID ?? s.gameFeePix_ID ?? null,
+  });
+  await notifyNewCharge(
+    guest.hostId,
+    charge,
+    `Diária do seu convidado ${guest.name} no jogo de ${formatWhen(event, s.timeZone)}: ${money(charge.amount)}, vence em ${brDate(charge.dueDate)}. Pague com PIX no app.`,
+  );
+  return charge;
+}
+
+/** O convidado saiu do jogo: mesma regra da diária do avulso (cancela até o prazo). */
+export async function cancelGuestGame(event, attendanceId, now = Date.now()) {
+  const deadline = event.confirmationDeadline ? new Date(event.confirmationDeadline).getTime() : null;
+  if (deadline !== null && now > deadline) return 0;
+  return UPDATE(CHARGES)
+    .set({ status: 'CANCELLED' })
+    .where({ attendance_ID: attendanceId, chargeType: 'PER_GAME', status: { in: UNPAID } });
 }
 
 // ---------------------------------------------------------------- pagamento informado

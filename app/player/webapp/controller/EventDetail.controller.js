@@ -8,9 +8,10 @@ sap.ui.define(
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
     "sap/f/AvatarGroupItem",
-    "./presence"
+    "./presence",
+    "./guests"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, AvatarGroupItem, presence) {
+  function (BaseController, JSONModel, Filter, FilterOperator, AvatarGroupItem, presence, guests) {
     "use strict";
 
     return BaseController.extend("futebol.player.controller.EventDetail", {
@@ -40,6 +41,7 @@ sap.ui.define(
                 this.getView().bindElement({ path: oModel.createKey("/MyEvents", { ID: oRow.ID }) });
                 this.getView().getElementBinding().refresh(true);
                 this._loadPeople();
+                this._bindGuests();
               }.bind(this),
               error: function (oError) {
                 this._setBusy(false);
@@ -84,6 +86,77 @@ sap.ui.define(
       _afterAnswer: function () {
         this.getView().getElementBinding().refresh(true);
         this._loadPeople();
+        this._bindGuests();
+      },
+
+      // ---------------------------------------------------------------- convidados (#27)
+
+      /** Meus convidados deste evento (a lista nasce suspensa, sem o filtro). */
+      _bindGuests: function () {
+        var oBinding = this.byId("guestList").getBinding("items");
+        oBinding.filter([new Filter("eventId", FilterOperator.EQ, this._sEventId)]);
+        if (oBinding.isSuspended()) {
+          oBinding.resume();
+        } else {
+          oBinding.refresh(true);
+        }
+      },
+
+      onAddGuest: function () {
+        var oRow = this._row();
+        guests.open(this, oRow).then(
+          function (oModel) {
+            this.setModel(oModel, "guest");
+            if (!this._pGuestDialog) {
+              this._pGuestDialog = this.loadFragment({ name: "futebol.player.view.GuestDialog" });
+            }
+            this._pGuestDialog.then(function (oDialog) {
+              oDialog.open();
+            });
+          }.bind(this),
+          function () {}
+        );
+      },
+
+      onGuestWhereChange: function () {
+        guests.refreshChoice(this.getModel("guest"));
+      },
+
+      onGuestNameChange: function () {
+        this.getModel("guest").setProperty("/nameState", "None");
+      },
+
+      onGuestSave: function () {
+        var oModel = this.getModel("guest");
+        var oData = oModel.getData();
+        if (!oData.name || !oData.name.trim()) {
+          oModel.setProperty("/nameState", "Error");
+          this.byId("guestName").focus();
+          return;
+        }
+        guests.save(this, oData).then(
+          function (aDone) {
+            if (!aDone.length) {
+              return; // o erro já apareceu; o diálogo fica aberto para corrigir
+            }
+            this.byId("guestDialog").close();
+            this._afterAnswer();
+            guests.report(this, oData.name.trim(), aDone);
+          }.bind(this)
+        );
+      },
+
+      onGuestCancel: function () {
+        this.byId("guestDialog").close();
+      },
+
+      onGuestDialogClosed: function () {
+        this.getModel("guest").setData({});
+      },
+
+      onRemoveGuest: function (oEvent) {
+        var oGuest = oEvent.getParameter("listItem").getBindingContext().getObject();
+        guests.remove(this, oGuest).then(this._afterAnswer.bind(this));
       },
 
       /** Avatares dos confirmados (goleiros e linha separados) e a lista com a fila. */

@@ -564,7 +564,9 @@ entity EventPrices : cuid { // faixas de preço do evento (copiadas do tipo, edi
 entity Guests : cuid, managed {
     name      : String(120) not null;
     phone     : String(20);
-    invitedBy : Association to Players not null; // responsável pela cobrança
+    // Responsável pela cobrança. Vazio só quando o admin inclui alguém "sem
+    // cobrança" (adicionar participante, #27).
+    invitedBy : Association to Players;
     position  : Positions;
 }
 

@@ -1,7 +1,9 @@
 <!-- Detalhe do evento para o jogador (issue #15; seção 6.4). No cabeçalho: data
      em destaque, minha resposta, barra de vagas e os botões Vou / Não vou com o
      motivo quando estão desabilitados. Seções: Detalhes (SmartForm só leitura)
-     e Quem vai (AvatarGroup de goleiros e linha + SmartTable com a fila). -->
+     e Quem vai (AvatarGroup de goleiros e linha + SmartTable com a fila).
+     Meus convidados (#27): a lista dos que o jogador trouxe, com tirar, e o
+     botão "+ Levar convidado" (GuestDialog.fragment.xml). -->
 <mvc:View controllerName="futebol.player.controller.EventDetail"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core"
   xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
@@ -131,6 +133,35 @@
                   </noData>
                 </Table>
               </smartTable:SmartTable>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <uxap:ObjectPageSection id="guestsSection" title="{i18n>guests.section}" titleUppercase="false" visible="{= !!${guestRules} }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <MessageStrip id="guestRulesStrip" text="{guestRules}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
+              <List id="guestList" mode="Delete" delete=".onRemoveGuest" noDataText="{i18n>guests.none}"
+                items="{path: '/MyGuests', suspended: true, sorter: {path: 'name'}, templateShareable: false}">
+                <CustomListItem>
+                  <HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+                    <Avatar initials="{path: 'name', formatter: '.formatter.initials'}" displaySize="S" class="sapUiSmallMarginEnd"/>
+                    <VBox class="sapUiSmallMarginEnd">
+                      <Text text="{name}"/>
+                      <Text text="{= ${priceTierName} || ${position_text} }" class="ftHint"/>
+                    </VBox>
+                    <VBox>
+                      <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+                      <Text text="{i18n>event.queuePosition} {waitlistPosition}"
+                        visible="{= ${status} === 'WAITLIST' }" class="ftHint"/>
+                    </VBox>
+                  </HBox>
+                </CustomListItem>
+              </List>
+              <Button id="btnAddGuest" text="{i18n>guests.add}" icon="sap-icon://add-employee" type="Emphasized"
+                enabled="{= ${guestsLeft} > 0 }" press=".onAddGuest" class="sapUiSmallMarginTop"/>
+              <Text id="guestHint" text="{guestHint}" visible="{= !!${guestHint} }" wrapping="true" class="ftHint sapUiTinyMarginTop"/>
             </VBox>
           </uxap:ObjectPageSubSection>
         </uxap:subSections>

@@ -142,15 +142,24 @@ annotate AdminService.EventTypes with {
 
 annotate AdminService.Attendances with @(
     UI.LineItem: [
-        { Value: playerName },
+        { Value: participantName },
         { Value: position },
         { Value: status, Criticality: statusCriticality },
         { Value: waitlistPosition },
+        { Value: priceTierName },
         { Value: respondedAt },
     ],
+    // Nome calculado no servidor: não ordena nem filtra no banco.
+    Capabilities.SortRestrictions  : { NonSortableProperties: [ participantName, isGuest ] },
+    Capabilities.FilterRestrictions: { NonFilterableProperties: [ participantName, isGuest ] },
 ) {
+    participantName   @title: 'Participante';
+    isGuest           @UI.Hidden;
     playerName        @title: 'Jogador';
     playerNickname    @title: 'Apelido';
+    guestName         @title: 'Convidado';
+    hostName          @title: 'Convidado de';
+    priceTierName     @title: 'Faixa';
     status            @Common: { Text: status_text, TextArrangement: #TextOnly };
     position          @Common: { Text: position_text, TextArrangement: #TextOnly };
     status_text       @title: 'Resposta (texto)'  @UI.Hidden;

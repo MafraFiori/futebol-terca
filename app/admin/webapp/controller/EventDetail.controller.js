@@ -1,6 +1,7 @@
 // Detalhe do evento (issue #14): ObjectPage ligado a /Events(guid'...'),
 // edição no grupo adiado "changes" e as actions publicar/cancelar; votação (#22);
-// Duplicar, Criar evento vinculado e capa (#25).
+// Duplicar, Criar evento vinculado e capa (#25); fechar lista e faixas (#26);
+// adicionar participante e tirar convidado (#27).
 sap.ui.define(
   [
     "futebol/common/controller/BaseController",
@@ -10,12 +11,13 @@ sap.ui.define(
     "sap/m/MessageBox",
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
+    "sap/ui/model/Sorter",
     "sap/ui/core/format/DateFormat",
     "sap/ui/core/format/NumberFormat",
     "futebol/common/model/errors",
     "futebol/common/model/fileUpload"
   ],
-  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, DateFormat, NumberFormat, errors, fileUpload) {
+  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, errors, fileUpload) {
     "use strict";
 
     var WHEN = DateFormat.getDateTimeInstance({ pattern: "dd/MM HH:mm" });
@@ -27,6 +29,7 @@ sap.ui.define(
         this.setModel(this._oViewModel, "detailView");
         this.setModel(new JSONModel({ reason: "" }), "cancelDialog");
         this.setModel(new JSONModel({ prices: [] }), "pricesDialog");
+        this.setModel(new JSONModel({}), "participant");
         // Faixas do evento (#26): grupo adiado próprio, separado da edição do formulário.
         var oModel = this.getOwnerComponent().getModel();
         oModel.setDeferredGroups(oModel.getDeferredGroups().concat(["prices"]));
@@ -207,6 +210,11 @@ sap.ui.define(
       /** Recarrega o evento (status, botões, contagens) e a lista de presenças. */
       _refresh: function () {
         this.getView().getElementBinding().refresh(true);
+        this._oViewModel.setProperty("/guestSelected", false);
+        var oAttendances = this.byId("tblAttendances");
+        if (oAttendances) {
+          oAttendances.removeSelections(true);
+        }
         ["stAttendances", "stRatings", "stPrices"].forEach(
           function (sId) {
             var oTable = this.byId(sId);
@@ -355,11 +363,156 @@ sap.ui.define(
               function (oResult) {
                 this._refresh();
                 var sText = !bSplit
-                  ? this.getText("event.listClosed")
+                  ? oResult.promoted
+                    ? this.getText("event.listClosedPromoted", [oResult.promoted])
+                    : this.getText("event.listClosed")
                   : oResult.splitAmount
                     ? this.getText("event.listClosedSplit", [MONEY.format(Number(oResult.splitAmount)), oResult.charges])
                     : this.getText("event.listClosedNobody");
                 MessageToast.show(sText);
+              }.bind(this),
+              function () {}
+            );
+          }.bind(this)
+        });
+      },
+
+      // ---------- Participantes e convidados (#27) ----------
+
+      onAttendanceSelect: function (oEvent) {
+        var oItem = oEvent.getParameter("listItem");
+        var oRow = oItem && oItem.getSelected() ? oItem.getBindingContext().getObject() : null;
+        var bGuest = !!oRow && !!oRow.isGuest && (oRow.status === "CONFIRMED" || oRow.status === "WAITLIST");
+        this._oViewModel.setProperty("/guestSelected", bGuest);
+      },
+
+      onAddParticipant: function () {
+        var oContext = this.getView().getBindingContext();
+        var oModel = this.getModel();
+        var bMatch = oContext.getProperty("eventCategory") === "MATCH";
+        var bPerPerson = !bMatch && oContext.getProperty("chargeMode") === "PER_PERSON";
+        var read = function (sPath, mParams) {
+          return new Promise(function (resolve, reject) {
+            oModel.read(sPath, Object.assign({ success: resolve, error: reject }, mParams));
+          });
+        };
+        this._setBusy(true);
+        Promise.all([
+          read("/Players", {
+            filters: [new Filter("status", FilterOperator.EQ, "ACTIVE")],
+            sorters: [new Sorter("fullName")],
+            urlParameters: { $select: "ID,fullName,nickname" }
+          }),
+          bPerPerson
+            ? read("/EventPrices", {
+                filters: [new Filter("event_ID", FilterOperator.EQ, this._id())],
+                sorters: [new Sorter("sortOrder")],
+                urlParameters: { $select: "ID,description,amount,forGuest" }
+              })
+            : Promise.resolve({ results: [] })
+        ]).then(
+          function (aData) {
+            this._setBusy(false);
+            var aHosts = [{ ID: "", label: this.getText("participant.noCharge") }].concat(
+              aData[0].results.map(function (p) {
+                return { ID: p.ID, label: p.nickname ? p.fullName + " (" + p.nickname + ")" : p.fullName };
+              })
+            );
+            var aAll = aData[1].results;
+            var aForGuest = aAll.filter(function (t) {
+              return t.forGuest;
+            });
+            var aTiers = (aForGuest.length ? aForGuest : aAll).map(function (t) {
+              return { ID: t.ID, label: t.description + " · R$ " + MONEY.format(Number(t.amount) || 0) };
+            });
+            this.getModel("participant").setData({
+              name: "",
+              nameState: "None",
+              phone: "",
+              position: "OUTFIELD",
+              isMatch: bMatch,
+              hosts: aHosts,
+              hostId: "",
+              tiers: aTiers,
+              tierId: aTiers.length ? aTiers[0].ID : null,
+              showTiers: aTiers.length > 1
+            });
+            if (!this._pParticipantDialog) {
+              this._pParticipantDialog = this.loadFragment({ name: "futebol.admin.view.ParticipantDialog" });
+            }
+            this._pParticipantDialog.then(function (oDialog) {
+              oDialog.open();
+            });
+          }.bind(this),
+          function (oError) {
+            this._setBusy(false);
+            this.showError(oError);
+          }.bind(this)
+        );
+      },
+
+      onParticipantNameChange: function () {
+        this.getModel("participant").setProperty("/nameState", "None");
+      },
+
+      onSaveParticipant: function () {
+        var oModel = this.getModel("participant");
+        var oData = oModel.getData();
+        var sName = (oData.name || "").trim();
+        if (!sName) {
+          oModel.setProperty("/nameState", "Error");
+          this.byId("participantName").focus();
+          return;
+        }
+        var oParams = { ID: this._id(), name: sName, position: oData.isMatch ? oData.position : "OUTFIELD" };
+        if (oData.phone && oData.phone.trim()) {
+          oParams.phone = oData.phone.trim();
+        }
+        if (oData.hostId) {
+          oParams.hostId = oData.hostId;
+        }
+        if (oData.tierId && oData.tiers.length) {
+          oParams.priceTierId = oData.tierId;
+        }
+        this.callAction("Events_addParticipant", oParams).then(
+          function (oResult) {
+            this.byId("participantDialog").close();
+            this._refresh();
+            MessageToast.show(
+              oResult.status === "WAITLIST"
+                ? this.getText("participant.waitlisted", [sName, oResult.waitlistPosition])
+                : oResult.chargeId
+                  ? this.getText("participant.charged", [sName, MONEY.format(Number(oResult.chargeAmount) || 0)])
+                  : this.getText("participant.added", [sName])
+            );
+          }.bind(this),
+          function () {}
+        );
+      },
+
+      onCloseParticipant: function () {
+        this.byId("participantDialog").close();
+      },
+
+      onRemoveGuest: function () {
+        var oItem = this.byId("tblAttendances").getSelectedItem();
+        if (!oItem) {
+          return;
+        }
+        var oRow = oItem.getBindingContext().getObject();
+        var sAction = this.getText("participant.removeGuest");
+        MessageBox.confirm(this.getText("participant.confirmRemove", [oRow.guestName]), {
+          title: sAction,
+          actions: [sAction, MessageBox.Action.CANCEL],
+          emphasizedAction: sAction,
+          onClose: function (sChosen) {
+            if (sChosen !== sAction) {
+              return;
+            }
+            this.callAction("Attendances_removeGuest", { ID: oRow.ID }).then(
+              function () {
+                this._refresh();
+                MessageToast.show(this.getText("participant.removed", [oRow.guestName]));
               }.bind(this),
               function () {}
             );

@@ -180,11 +180,24 @@
       <uxap:ObjectPageSection title="{i18n>event.section.attendances}" titleUppercase="false">
         <uxap:subSections>
           <uxap:ObjectPageSubSection>
+            <!-- Convidados (#27): o admin inclui participante (com responsável ou
+                 "sem cobrança") e tira o convidado selecionado. -->
             <smartTable:SmartTable id="stAttendances" entitySet="Attendances" tableBindingPath="attendances"
               tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="true"
               enableAutoBinding="true" header="{i18n>event.attendances}" showRowCount="true" demandPopin="true"
-              requestAtLeastFields="playerNickname">
-              <Table growing="true" growingThreshold="40">
+              requestAtLeastFields="playerNickname,isGuest,guestName,status">
+              <smartTable:customToolbar>
+                <OverflowToolbar design="Transparent">
+                  <ToolbarSpacer/>
+                  <Button id="btnRemoveGuest" text="{i18n>participant.removeGuest}" icon="sap-icon://delete"
+                    enabled="{detailView>/guestSelected}" press=".onRemoveGuest"
+                    visible="{= ${status} === 'OPEN' || ${status} === 'CLOSED' }"/>
+                  <Button id="btnAddParticipant" text="{i18n>participant.add}" icon="sap-icon://add-employee"
+                    press=".onAddParticipant" visible="{= ${status} === 'OPEN' || ${status} === 'CLOSED' }"/>
+                </OverflowToolbar>
+              </smartTable:customToolbar>
+              <Table id="tblAttendances" growing="true" growingThreshold="40" mode="SingleSelectLeft"
+                selectionChange=".onAttendanceSelect">
                 <noData>
                   <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
                     title="{i18n>event.attendancesEmpty}" description="{i18n>event.attendancesEmptyHint}"

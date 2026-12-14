@@ -5,7 +5,8 @@ import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
-import { loadEvent } from './attendance.js';
+import { loadEvent, fillSpots } from './attendance.js';
+import { addParticipant, removeGuest } from './guests.js';
 import { closeList } from './event-charges.js';
 import { addDays, addMinutes, startInstant, formatWhen, formatInstant } from './time.js';
 
@@ -40,9 +41,28 @@ export function register(srv) {
     }
   });
   srv.after('READ', Events, addEventFigures);
-  srv.after('READ', Attendances, (result) => {
-    for (const row of [result].flat()) {
-      if (row && 'status' in row) row.statusCriticality = ATTENDANCE_CRITICALITY[row.status] ?? 0;
+  srv.after('READ', Attendances, async (result, req) => {
+    const rows = [result].flat().filter(Boolean);
+    for (const row of rows) {
+      if ('status' in row) row.statusCriticality = ATTENDANCE_CRITICALITY[row.status] ?? 0;
+    }
+    // Nome de quem participa: o jogador, ou o convidado com quem trouxe (#27).
+    // Só se a tela pediu (com $select o campo virtual não vem na linha).
+    const columns = req.query.SELECT.columns;
+    const wanted = !columns || columns.some((c) => c === '*' || ['participantName', 'isGuest'].includes(c.ref?.at(-1)));
+    const named = wanted ? rows.filter((r) => r.ID) : [];
+    if (!named.length) return;
+    const people = await SELECT.from('futebol.Attendances')
+      .columns('ID', 'player.fullName as player', 'player.nickname as nickname', 'guest.name as guest', 'guest.invitedBy.fullName as host')
+      .where({ ID: { in: named.map((r) => r.ID) } });
+    const byId = new Map(people.map((p) => [p.ID, p]));
+    for (const row of named) {
+      const p = byId.get(row.ID);
+      if (!p) continue;
+      row.isGuest = !!p.guest;
+      row.participantName = p.guest
+        ? `${p.guest} (convidado ${p.host ? `de ${p.host}` : 'sem cobrança'})`
+        : p.nickname ? `${p.player} (${p.nickname})` : p.player;
     }
   });
 
@@ -56,7 +76,23 @@ export function register(srv) {
     const event = await loadEvent(key?.ID ?? key);
     if (!event) return req.reject(404, 'Evento não encontrado');
     await SELECT.one.from(EVENTS).columns('ID').where({ ID: event.ID }).forUpdate();
-    return closeList(req, event, await settings.getAll());
+    const s = await settings.getAll();
+    // O prazo acabou para todos: a fila ocupa as vagas que sobraram (grupo
+    // primeiro, depois os convidados, #27) antes de fechar e ratear.
+    const promoted = event.status === 'OPEN' ? await fillSpots(event, s) : 0;
+    const result = await closeList(req, event, s);
+    return result && { ...result, promoted };
+  });
+
+  // Convidados (#27): o admin inclui participante (com responsável ou "sem
+  // cobrança") e tira convidado da lista de presença.
+  srv.on('addParticipant', Events, (req) => {
+    const key = req.params.at(-1);
+    return addParticipant(req, key?.ID ?? key);
+  });
+  srv.on('removeGuest', Attendances, (req) => {
+    const key = req.params.at(-1);
+    return removeGuest(req, key?.ID ?? key);
   });
 
   // Faixas do evento (#26): editáveis enquanto o evento não acabou. Faixa já

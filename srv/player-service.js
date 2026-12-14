@@ -9,6 +9,7 @@ import { CHARGE_CRITICALITY, informPayment } from './lib/charges.js';
 import { chargePix } from './lib/pix.js';
 import { priceInfo } from './lib/event-charges.js';
 import { isOpen, updateBallotItem, submitVotes } from './lib/voting.js';
+import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
   confirmedCounts,
@@ -24,11 +25,12 @@ const { SELECT, UPDATE } = cds.ql;
 const FIGURES = [
   'statusCriticality', 'confirmedCount', 'outfieldConfirmed', 'goalkeeperConfirmed', 'totalSlots', 'spotsLeft', 'slotsPercent',
   'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint', 'priceInfo',
+  'guestsLeft', 'guestHint', 'guestRules', 'myGuests',
 ];
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications } = this.entities;
+    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications } = this.entities;
 
     registerFixedValues(this);
 
@@ -37,6 +39,15 @@ export default class PlayerService extends cds.ApplicationService {
     this.after('READ', MyEvents, addAgendaFigures);
     this.on('confirm', MyEvents, (req) => confirm(req, keyOf(req)));
     this.on('decline', MyEvents, (req) => decline(req, keyOf(req)));
+
+    // Convidados (#27): regras em srv/lib/guests.js.
+    this.on('addGuest', addGuest);
+    this.on('removeGuest', MyGuests, (req) => removeGuest(req, keyOf(req), req.user.id));
+    this.after('READ', MyGuests, (result) => {
+      for (const row of [result].flat()) {
+        if (row && 'status' in row) row.statusCriticality = ATTENDANCE_CRITICALITY[row.status] ?? 0;
+      }
+    });
 
     this.after('READ', MyCharges, addChargeFigures);
     this.on('informPayment', MyCharges, (req) => informPayment(req, keyOf(req)));
@@ -148,9 +159,21 @@ async function addAgendaFigures(result, req) {
       'event.confirmationDeadline as confirmationDeadline', 'event.outfieldSlots as outfieldSlots',
       'event.goalkeeperSlots as goalkeeperSlots', 'event.slots as slots',
       'event.eventType.category as category', 'event.chargeMode as chargeMode', 'event.totalCost as totalCost',
-      'event.splitAmount as splitAmount',
+      'event.splitAmount as splitAmount', 'event.maxGuests as maxGuests', 'player_ID',
     )
     .where({ ID: { in: rows.map((r) => r.ID) } });
+  // Convidados do jogador em cada evento (#27), para o "+ Levar convidado".
+  const guests = attendances.length
+    ? await SELECT.from('futebol.Attendances')
+        .columns('event_ID', 'count(*) as n')
+        .where({
+          event_ID: { in: attendances.map((a) => a.eventId) },
+          status: { in: ['CONFIRMED', 'WAITLIST'] },
+          'guest.invitedBy_ID': req.user.id,
+        })
+        .groupBy('event_ID')
+    : [];
+  const guestCount = new Map(guests.map((g) => [g.event_ID, Number(g.n)]));
   // Faixas dos eventos sociais por pessoa (#26), para o resumo do valor.
   const perPerson = attendances.filter((a) => a.category === 'SOCIAL' && a.chargeMode === 'PER_PERSON').map((a) => a.eventId);
   const tiers = perPerson.length
@@ -183,5 +206,11 @@ async function addAgendaFigures(result, req) {
     row.canDecline = rule.canDecline;
     row.declineHint = rule.declineHint;
     row.priceInfo = priceInfo(event, c.ALL, tiers.filter((t) => t.event_ID === a.eventId));
+    const used = guestCount.get(a.eventId) ?? 0;
+    const guest = guestRule(event, a, used, s, now);
+    row.myGuests = used;
+    row.guestsLeft = guest.left;
+    row.guestHint = guest.hint;
+    row.guestRules = guest.max ? guestRulesText(event, s) : null;
   }
 }

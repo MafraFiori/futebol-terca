@@ -8,9 +8,11 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { startInstant, formatInstant, formatWhen } from './time.js';
-import { chargeDropIn, cancelDropIn } from './charges.js';
+import { chargeDropIn, cancelDropIn, chargeGuestGame } from './charges.js';
 import { chargesPerPerson, playerTier, syncCharges } from './event-charges.js';
 import { notify } from './notify.js';
+// guests.js também importa daqui: só funções, chamadas depois de carregar.
+import { dropGuests } from './guests.js';
 
 const { SELECT, UPDATE } = cds.ql;
 const ATTENDANCES = 'futebol.Attendances';
@@ -22,12 +24,12 @@ export const ATTENDANCE_CRITICALITY = { PENDING: 0, CONFIRMED: 3, DECLINED: 1, W
  * Em jogo, vagas e fila são por posição (linha/goleiro). Nos outros eventos há
  * uma fila só, e a posição não conta.
  */
-const isMatch = (event) => event.category === 'MATCH';
+export const isMatch = (event) => event.category === 'MATCH';
 export const positionOf = (attendance) => attendance.position ?? 'OUTFIELD';
-const scopeOf = (event, attendance) => (isMatch(event) ? positionOf(attendance) : 'ALL');
+export const scopeOf = (event, attendance) => (isMatch(event) ? positionOf(attendance) : 'ALL');
 
 /** Vagas do escopo; null = sem limite. */
-function capacity(event, scope) {
+export function capacity(event, scope) {
   if (scope === 'GOALKEEPER') return event.goalkeeperSlots ?? 0;
   if (scope === 'OUTFIELD') return event.outfieldSlots ?? 0;
   return event.slots ?? null;
@@ -115,7 +117,7 @@ export function evaluate(attendance, event, counts, s, now = Date.now()) {
 }
 
 /** Evento cancelado, realizado ou já começado: nada mais muda pela agenda. */
-function blockedEvent(event, s, now) {
+export function blockedEvent(event, s, now) {
   if (event.status === 'CANCELLED') return 'Evento cancelado';
   if (event.status === 'COMPLETED') return 'O evento já aconteceu';
   if (event.status === 'DRAFT') return 'O evento ainda não foi publicado';
@@ -130,7 +132,7 @@ export function loadEvent(eventId) {
     .columns(
       'ID', 'title', 'status', 'eventDate', 'startTime', 'location', 'confirmationDeadline',
       'outfieldSlots', 'goalkeeperSlots', 'slots', 'eventType.category as category',
-      'chargeMode', 'pixKey_ID', 'paymentDeadline', 'totalCost',
+      'chargeMode', 'pixKey_ID', 'paymentDeadline', 'totalCost', 'maxGuests', 'linkedGame_ID',
     )
     .where({ ID: eventId });
 }
@@ -139,7 +141,7 @@ export function loadEvent(eventId) {
  * Trava a linha do evento até o fim da transação. Consulta separada e sem
  * junção: no Postgres, FOR UPDATE não aceita o LEFT JOIN do tipo do evento.
  */
-function lockEvent(eventId) {
+export function lockEvent(eventId) {
   return SELECT.one.from(EVENTS).columns('ID').where({ ID: eventId }).forUpdate();
 }
 
@@ -233,6 +235,8 @@ export async function decline(req, attendanceId) {
     // Social por pessoa: a cobrança em aberto cai junto (a já paga fica com o admin).
     await syncCharges(event, current.player_ID, s);
   }
+  // Os convidados dele saem junto (#27), antes de a vaga dele ir para a fila.
+  await dropGuests(event, current.player_ID, s);
 
   let promoted = null;
   if (current.status === 'WAITLIST') {
@@ -243,23 +247,44 @@ export async function decline(req, attendanceId) {
   return { status: 'DECLINED', waitlistPosition: null, promoted: !!promoted, chargeId: null, chargeAmount: null };
 }
 
-/** Promove o 1º da fila do mesmo escopo (posição, no jogo), se houver vaga. */
-async function promoteFirst(event, freed, s) {
+/**
+ * Convidado ainda não pode pegar vaga (#27): com "convidado só garante vaga
+ * após o prazo" ligado, até o prazo de confirmação as vagas são do grupo.
+ */
+export function guestsWait(event, s, now = Date.now()) {
+  if (!s.guestsOnlyAfterDeadline || !event.confirmationDeadline) return false;
+  return now <= new Date(event.confirmationDeadline).getTime();
+}
+
+/**
+ * O próximo da fila do escopo: jogador do grupo antes de convidado (#27; a
+ * ordem da fila vale dentro de cada grupo). Com `guestsNow`, o convidado não
+ * espera o prazo (fechar a lista).
+ */
+async function nextInQueue(event, scopeLike, s, guestsNow) {
+  const where = { event_ID: event.ID, status: 'WAITLIST', ...scopeFilter(event, scopeLike) };
+  const player = await SELECT.one.from(ATTENDANCES).where(where).and('player_ID is not null').orderBy('waitlistPosition', 'createdAt');
+  if (player || (!guestsNow && guestsWait(event, s))) return player;
+  return SELECT.one.from(ATTENDANCES).where(where).and('guest_ID is not null').orderBy('waitlistPosition', 'createdAt');
+}
+
+/**
+ * Promove o 1º da fila do mesmo escopo (posição, no jogo), se houver vaga.
+ * @param guestsNow convidados não esperam o prazo (fechar a lista, fillSpots)
+ */
+export async function promoteFirst(event, freed, s, guestsNow = false) {
   const scope = scopeOf(event, freed);
   const counts = (await confirmedCounts([event.ID]))[event.ID];
   const max = capacity(event, scope);
   if (max !== null && counts[scope] >= max) return null; // o admin reduziu as vagas
 
-  const first = await SELECT.one
-    .from(ATTENDANCES)
-    .where({ event_ID: event.ID, status: 'WAITLIST', ...scopeFilter(event, freed) })
-    .orderBy('waitlistPosition', 'createdAt');
+  const first = await nextInQueue(event, freed, s, guestsNow);
   if (!first) return null;
 
   await UPDATE(ATTENDANCES, first.ID).set({ status: 'CONFIRMED', waitlistPosition: null });
   await closeGap(event, first, first.waitlistPosition);
+  const when = formatWhen(event, s.timeZone);
   if (first.player_ID) {
-    const when = formatWhen(event, s.timeZone);
     await notify(first.player_ID, 'PROMOTED_FROM_WAITLIST', {
       title: `Abriu vaga: ${event.title}`,
       text: `Você saiu da lista de espera e está confirmado para ${when}${event.location ? ` (${event.location})` : ''}. Se não puder ir, avise no app.`,
@@ -268,17 +293,52 @@ async function promoteFirst(event, freed, s) {
     });
     if (chargesPerPerson(event)) await syncCharges(event, first.player_ID, s);
     else await chargeDropIn(event, first.player_ID, s);
+  } else {
+    // Convidado: quem o trouxe é avisado e recebe a cobrança (#27).
+    const guest = await SELECT.one.from('futebol.Guests').columns('name', 'invitedBy_ID').where({ ID: first.guest_ID });
+    if (guest?.invitedBy_ID) {
+      await notify(guest.invitedBy_ID, 'PROMOTED_FROM_WAITLIST', {
+        title: `Abriu vaga para ${guest.name}: ${event.title}`,
+        text: `Seu convidado ${guest.name} saiu da lista de espera e está confirmado para ${when}${event.location ? ` (${event.location})` : ''}.`,
+        link: `#/agenda/${event.ID}`,
+        vars: { titulo: event.title, data: when, local: event.location },
+      });
+      await chargeGuest(event, { attendanceId: first.ID, hostId: guest.invitedBy_ID, name: guest.name }, s);
+    }
   }
   return first;
 }
 
+/**
+ * Cobrança do convidado com vaga garantida, no nome de quem convidou: a diária
+ * do convidado no jogo ou a conta do anfitrião no evento social por pessoa.
+ */
+export function chargeGuest(event, guest, s) {
+  if (chargesPerPerson(event)) return syncCharges(event, guest.hostId, s);
+  return chargeGuestGame(event, guest, s);
+}
+
+/**
+ * Preenche as vagas livres com a fila (jogadores do grupo primeiro, depois os
+ * convidados). Usada ao fechar a lista e, na #36, pelo job do prazo
+ * (fecharConfirmacoes). @returns quantos foram promovidos
+ */
+export async function fillSpots(event, s) {
+  let promoted = 0;
+  const scopes = isMatch(event) ? [{ position: 'OUTFIELD' }, { position: 'GOALKEEPER' }] : [{}];
+  for (const scopeLike of scopes) {
+    while (await promoteFirst(event, scopeLike, s, true)) promoted++;
+  }
+  return promoted;
+}
+
 // Quem entra na fila ou confirma tem a posição gravada (confirm), então a fila
 // do jogo filtra direto pela posição.
-function scopeFilter(event, attendance) {
+export function scopeFilter(event, attendance) {
   return isMatch(event) ? { position: positionOf(attendance) } : {};
 }
 
-async function lastInQueue(event, attendance) {
+export async function lastInQueue(event, attendance) {
   const row = await SELECT.one
     .from(ATTENDANCES)
     .columns('max(waitlistPosition) as last')
@@ -287,7 +347,7 @@ async function lastInQueue(event, attendance) {
 }
 
 /** Quem estava atrás de quem saiu da fila sobe uma posição. */
-async function closeGap(event, attendance, position) {
+export async function closeGap(event, attendance, position) {
   if (!position) return;
   await UPDATE(ATTENDANCES)
     .set({ waitlistPosition: { '-=': 1 } })

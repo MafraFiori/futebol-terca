@@ -1,0 +1,46 @@
+<!-- "+ Levar convidado" (issue #27; seção 6.4): nome, telefone, posição (no
+     jogo), Jogo / Churrasco / Ambos (quando o jogo tem evento vinculado) e a
+     faixa do convidado no evento social por pessoa. Os campos vêm de um modelo
+     JSON ("guest"): o convidado não é uma entidade editável do serviço, e a
+     gravação é a action addGuest (por isso não é SmartForm). -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+  <Dialog id="guestDialog" title="{i18n>guests.dialogTitle}" contentWidth="26rem" afterClose=".onGuestDialogClosed">
+    <form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12"
+      singleContainerFullSize="false">
+      <Label text="{i18n>guests.name}" required="true" labelFor="guestName"/>
+      <Input id="guestName" value="{guest>/name}" maxLength="120" valueState="{guest>/nameState}"
+        valueStateText="{i18n>guests.nameRequired}" liveChange=".onGuestNameChange"/>
+      <Label text="{i18n>guests.phone}" labelFor="guestPhone"/>
+      <Input id="guestPhone" value="{guest>/phone}" type="Tel" maxLength="20" placeholder="{i18n>guests.phoneHint}"/>
+      <Label text="{i18n>guests.where}" visible="{guest>/hasLinked}"/>
+      <SegmentedButton id="guestWhere" selectedKey="{guest>/where}" visible="{guest>/hasLinked}" selectionChange=".onGuestWhereChange">
+        <items>
+          <SegmentedButtonItem key="GAME" text="{i18n>guests.game}" enabled="{guest>/gameOpen}"/>
+          <SegmentedButtonItem key="SOCIAL" text="{guest>/socialName}" enabled="{guest>/socialOpen}"/>
+          <SegmentedButtonItem key="BOTH" text="{i18n>guests.both}" enabled="{= ${guest>/gameOpen} &amp;&amp; ${guest>/socialOpen} }"/>
+        </items>
+      </SegmentedButton>
+      <Label text="{i18n>guests.position}" visible="{guest>/showPosition}"/>
+      <SegmentedButton id="guestPosition" selectedKey="{guest>/position}" visible="{guest>/showPosition}">
+        <items>
+          <SegmentedButtonItem key="OUTFIELD" text="{i18n>guests.outfield}"/>
+          <SegmentedButtonItem key="GOALKEEPER" text="{i18n>guests.goalkeeper}"/>
+        </items>
+      </SegmentedButton>
+      <Label text="{i18n>guests.tier}" visible="{guest>/showTiers}" labelFor="guestTier"/>
+      <Select id="guestTier" items="{guest>/tiers}" selectedKey="{guest>/tierId}" visible="{guest>/showTiers}" forceSelection="true">
+        <core:Item key="{guest>ID}" text="{guest>label}"/>
+      </Select>
+    </form:SimpleForm>
+    <VBox class="sapUiSmallMarginBeginEnd sapUiSmallMarginBottom">
+      <Text text="{guest>/linkedHint}" visible="{= !!${guest>/linkedHint} }" wrapping="true" class="ftHint sapUiTinyMarginBottom"/>
+      <Text id="guestRules" text="{guest>/rules}" wrapping="true" class="ftHint"/>
+    </VBox>
+    <beginButton>
+      <Button id="btnGuestSave" text="{i18n>guests.save}" type="Emphasized" press=".onGuestSave"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onGuestCancel"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

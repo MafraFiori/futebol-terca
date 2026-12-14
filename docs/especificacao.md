@@ -642,6 +642,23 @@ entity AuditLog : cuid, managed {
 - Prazo, vagas, lista de espera, convidados, só-churrasco e desistência seguem os switches do grupo **Presença/Convidados**.
 - O app mostra antes do clique o motivo de um botão estar desabilitado (ex.: "Confirmação encerrada às 16h"), usando `PublicSettings` e campos calculados do evento.
 
+- **Como ficou (#27): convidados**
+  - **Levar convidado** (`PlayerService.addGuest`, regras em `srv/lib/guests.js`):
+    - Só quem confirmou presença no evento leva convidado: a cobrança sai no nome dele.
+    - Limite: o `maxGuests` do evento (copiado da configuração ou do tipo ao criar; 0 = não aceita), contando os convidados confirmados ou na fila. Os switches `guestsInGames` / `guestsInBarbecue` valem na hora.
+    - Vaga: as mesmas regras do **Vou** (prazo, vagas por posição, fila). Com `guestsOnlyAfterDeadline` ligado e o evento com vagas limitadas, o convidado entra na fila até o prazo, mesmo com vaga livre.
+    - O mesmo convidado (`Guests`) vale para mais de um evento: no **Ambos** o app chama `addGuest` no jogo e, com o `guestId` devolvido, no evento social vinculado.
+  - **Fila:** quando abre vaga, sobe primeiro o jogador do grupo e depois o convidado. Antes do prazo (com a regra ligada), o convidado não sobe. **Fechar lista** preenche as vagas que sobraram com a fila (grupo primeiro, depois convidados) antes de ratear; o job `fecharConfirmacoes` da #36 vai chamar a mesma função (`fillSpots`).
+  - **Cobrança no nome de quem convidou**, só quando a vaga é garantida:
+    - Jogo: diária do convidado (`guestGameFee`; vazia = a do avulso), uma cobrança `PER_GAME` por convidado, ligada à presença dele (`Charges.attendance`). Tirar o convidado até o prazo cancela; depois do prazo, fica (como a diária do avulso).
+    - Evento social por pessoa: a faixa de convidado escolhida entra na conta do anfitrião (`syncCharges`, #26). Sem escolha, vale a primeira faixa de convidado.
+    - Rateio: o convidado divide o custo ao fechar a lista.
+    - `chargeHost` desligado: o convidado não é cobrado e, no rateio, não entra na divisão.
+  - **Tirar convidado** (`MyGuests.removeGuest`): segue a regra de desistência do evento. A vaga vai para a fila. Quando o anfitrião desiste, os convidados dele saem junto.
+  - **Admin:** **Adicionar participante** (`Events.addParticipant`) com responsável pela cobrança ou **Sem cobrança** (`Guests.invitedBy` vazio). Não conta no limite por jogador nem espera o prazo: entra se há vaga, senão vai para a fila. Quem entra sem cobrança não divide o rateio. **Tirar convidado** fica na lista de presenças, que mostra "Fulano (convidado de Beltrano)". As duas ações vão para a auditoria.
+  - **Quem vai** mostra o convidado com a coluna **Convidado de**. A votação continua só com jogadores cadastrados.
+  - **Diálogo:** o "+ Levar convidado" usa `SimpleForm` com modelo JSON em vez de `SmartForm`, porque o convidado não é uma entidade editável do serviço: a gravação é a action. O `SegmentedButton` **Jogo / Churrasco / Ambos** só aparece quando o evento tem par vinculado, e a opção fica desabilitada (com o motivo) se o jogador não confirmou o outro evento.
+
 **Regras de votação**
 - Só vota e só é votado jogador cadastrado com `Attendance.status = CONFIRMADO` no jogo. Convidados não votam nem são votados.
 - Janela: de `abrirVotacao` até `votacaoAbertaAte` (`janelaVotacaoHoras`, padrão 48h). Anonimato, craque, mínimo de jogos e método de cálculo vêm da configuração.
@@ -996,7 +1013,7 @@ Ações extras no detalhe do evento: **Duplicar** (ex.: copiar o fim de ano do a
   - **Desistir** cancela a cobrança pendente ou rejeitada (desistir só é possível antes do evento).
   - **Rateio:** confirmar só registra. A agenda mostra a estimativa ("~R$ 50,00 por pessoa com 2 confirmado(s)").
     - **Fechar lista** (`closeList()`, qualquer evento aberto) passa o evento para `CLOSED`.
-    - No rateio, calcula `splitAmount` = custo ÷ confirmados (convidados contam), em centavos inteiros arredondados para cima (R$ 100 ÷ 3 = R$ 33,34), e gera as cobranças, agrupadas por jogador ou uma por pessoa.
+    - No rateio, calcula `splitAmount` = custo ÷ confirmados pagantes (convidados contam; quem o admin incluiu "sem cobrança" não, #27), em centavos inteiros arredondados para cima (R$ 100 ÷ 3 = R$ 33,34), e gera as cobranças, agrupadas por jogador ou uma por pessoa.
     - Depois de fechada, a desistência não cancela a cobrança do rateio.
   - **Gratuito:** nunca cobra, nem ao fechar a lista.
   - **Faixas no evento:** o admin edita no detalhe (**Editar faixas**).

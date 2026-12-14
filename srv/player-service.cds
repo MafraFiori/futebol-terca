@@ -108,11 +108,55 @@ service PlayerService {
             virtual null as confirmHint          : String(200),
             virtual null as canDecline           : Boolean,
             virtual null as declineHint          : String(200),
+            // Convidados (#27): quantos ainda cabem, o motivo de não poder e as regras.
+            virtual null as guestsLeft           : Integer,
+            virtual null as guestHint            : String(200),
+            virtual null as guestRules           : String(300),
+            virtual null as myGuests             : Integer, // os dele neste evento (confirmados ou na fila)
     } actions {
         // priceTierId (#26): faixa do evento social por pessoa; vazio = a de jogador.
         action confirm(priceTierId : UUID) returns AttendanceResult;
         action decline() returns AttendanceResult;
     };
+
+    // Meus convidados (#27): os que o jogador levou, um por evento. Quem saiu
+    // (DECLINED) não aparece. A cobrança deles sai no nome dele.
+    @restrict: [{ grant: ['READ', 'removeGuest'], where: 'host_ID = $user' }]
+    entity MyGuests as projection on futebol.Attendances {
+        key ID,
+            guest.invitedBy.ID    as host_ID,
+            guest.ID              as guestId,
+            guest.name            as name,
+            guest.phone           as phone,
+            event.ID              as eventId,
+            position,
+            status,
+            waitlistPosition,
+            priceTier.description as priceTierName,
+            virtual null as status_text       : String(60),
+            virtual null as position_text     : String(60),
+            virtual null as statusCriticality : Integer,
+    } where guest.ID is not null and status in ('CONFIRMED', 'WAITLIST') actions {
+        action removeGuest() returns GuestRemoval;
+    };
+
+    // "+ Levar convidado". guestId: o mesmo convidado de outro evento (o app
+    // usa no "Jogo e churrasco"); sem ele, nome e posição criam um novo.
+    action addGuest(eventId : UUID, name : String(120), phone : String(20), position : String(10),
+                    priceTierId : UUID, guestId : UUID) returns GuestResult;
+
+    type GuestResult {
+        attendanceId     : UUID;
+        guestId          : UUID;
+        status           : String(10);
+        waitlistPosition : Integer;
+        chargeId         : UUID; // cobrança já gerada, para ir ao pagamento
+        chargeAmount     : Decimal(9, 2);
+    }
+
+    type GuestRemoval {
+        status : String(10);
+    }
 
     // Faixas de preço dos eventos (#26), para o jogador escolher ao confirmar.
     @readonly
@@ -180,8 +224,10 @@ service PlayerService {
     entity EventAttendees as projection on futebol.Attendances {
         key ID,
             event.ID        as eventId,
-            player.fullName as playerName,
+            // Convidado (#27): o nome dele no lugar do jogador, e quem trouxe.
+            coalesce(player.fullName, guest.name) as playerName : String(120),
             player.nickname as playerNickname,
+            coalesce(guest.invitedBy.nickname, guest.invitedBy.fullName) as invitedBy : String(120),
             position,
             status,
             waitlistPosition,
@@ -189,7 +235,7 @@ service PlayerService {
             virtual null as status_text       : String(60),
             virtual null as position_text     : String(60),
             virtual null as statusCriticality : Integer,
-    } where status in ('CONFIRMED', 'WAITLIST') and player.ID is not null;
+    } where status in ('CONFIRMED', 'WAITLIST');
 
     // Votação (#22; seções 5.2 e 6.5). As cédulas do jogador, uma por jogo em
     // que confirmou: aberta, enviada ou encerrada. isOpen diz se ainda aceita voto.
