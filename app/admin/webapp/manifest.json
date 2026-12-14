@@ -179,7 +179,7 @@
         },
         {
           "name": "payments",
-          "pattern": "pagamentos",
+          "pattern": "pagamentos:?query:",
           "target": "payments"
         },
         {
@@ -239,8 +239,8 @@
           "level": 1
         },
         "dashboard": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Dashboard",
           "id": "dashboard",
           "level": 1
         },

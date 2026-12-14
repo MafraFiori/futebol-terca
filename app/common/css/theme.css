@@ -156,3 +156,22 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
 .ftVotingHint {
   color: var(--sapContent_LabelColor);
 }
+
+/* Painel do admin (#24) */
+.ftDashWhen {
+  font-size: var(--sapFontLargeSize);
+  font-weight: bold;
+}
+.ftDashRank {
+  min-width: 1.75rem;
+  font-weight: bold;
+  color: var(--sapContent_LabelColor);
+}
+.ftDashName {
+  font-weight: bold;
+}
+.ftDashChart {
+  background: var(--sapGroup_ContentBackground);
+  border-radius: var(--sapElement_BorderCornerRadius);
+  padding: 0.5rem;
+}

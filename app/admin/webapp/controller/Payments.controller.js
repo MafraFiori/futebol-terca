@@ -50,13 +50,25 @@ sap.ui.define(
       }
     };
 
+    // Aba pedida na URL (#24: o painel abre "#/pagamentos?aba=aguardando").
+    var TAB_OF_QUERY = { aguardando: "review", abertas: "open", vencidas: "overdue", pagas: "paid" };
+
     return BaseController.extend("futebol.admin.controller.Payments", {
       onInit: function () {
         this._oViewModel = new JSONModel({ tab: "review", selected: 0, counts: {} });
         this.setModel(this._oViewModel, "paymentsView");
         paymentActions.init(this);
         // Voltou do detalhe (aprovou, rejeitou): lista e contadores mudam.
-        this.getRouter().getRoute("payments").attachPatternMatched(this._reload, this);
+        this.getRouter().getRoute("payments").attachPatternMatched(this._onMatched, this);
+      },
+
+      _onMatched: function (oEvent) {
+        var oQuery = oEvent.getParameter("arguments")["?query"];
+        var sTab = oQuery && TAB_OF_QUERY[oQuery.aba];
+        if (sTab) {
+          this._oViewModel.setProperty("/tab", sTab);
+        }
+        this._reload();
       },
 
       onTabSelect: function () {

@@ -804,6 +804,18 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 
 - **Como ficou (#21):** o mês de cada entrada e saída é gravado como texto (`cashMonth`, AAAA-MM): na cobrança, o mês da aprovação no fuso do grupo; na despesa, o da data dela. As views `CashflowEntries` (cobranças aprovadas + despesas, uma linha cada, com mês e evento) e `Balance` (arrecadado − despesas) somam sem funções de data, que mudam entre SQLite e Postgres. `CashflowEntries` é agregável: o `SmartChart` e o resumo do filtro pedem só os totais e o banco soma (o adapter V2 traduz para `$apply`). O mesmo filtro (evento, mês) vale para o gráfico e para a tabela de despesas, e com filtro aparece o total só daquele evento (prestação de contas, #28). Chave PIX: o formato é conferido conforme o tipo (CPF e CNPJ com dígitos verificadores, telefone com DDD, e-mail, aleatória como UUID) e gravado como o DICT usa; chave usada em cobrança, evento ou tipo de evento não se apaga, só se desativa, e a padrão das configurações nem se desativa. O anexo da despesa usa as mesmas regras do comprovante (`PUT/GET /expenses/:id/attachment`, só admins). Menu: Configurações → Geral · Chaves PIX.
 
+- **Como ficou (#24):**
+  - **Números do topo:** `DashboardKpis` (uma linha, ID = 1) e o top 5 (`TopPlayers`) são calculados no servidor (`srv/lib/dashboard.js`), não numa view do banco. Dependem do "hoje" no fuso do grupo (vencidas) e do mínimo de jogos da Central de Configurações (quem está "em avaliação" fica fora do top 5).
+  - **Próximo jogo:** o jogo aberto ou com a lista fechada mais perto que ainda não começou.
+  - **Inadimplência:** cobrança pendente ou rejeitada com vencimento antes de hoje (R$, jogadores e cobranças).
+  - **Gráficos:** os `SmartChart`s usam as views agregáveis `AttendanceFacts` (um confirmado por linha, em jogo publicado) e `OpenChargeFacts` (cobranças em aberto com o mês do vencimento em texto, tirado da data com `substring`/`cast`, que valem no SQLite e no Postgres), mais o `CashflowEntries` da #21. O app manda o recorte de datas: jogos de 3 meses para trás a 2 semanas à frente, vencidas antes de hoje, caixa dos últimos 12 meses.
+  - **Cards que abrem a tela filtrada:**
+    - Aguardando aprovação → `#/pagamentos?aba=aguardando`
+    - Inadimplência → `#/pagamentos?aba=vencidas`
+    - Saldo → Caixa
+    - Próximo jogo → detalhe do evento
+    - Linha do top 5 → detalhe do jogador
+
 **Convite de jogador:** admin cadastra nome, e-mail, CPF, nascimento, tipo e posição → **Convidar** → e-mail com link `.../player/#/convite/{token}` (validade 7 dias) → jogador define a senha → status `ATIVO`.
 
 **Redefinir senha pelo admin:** gera uma senha temporária exibida uma única vez num `Dialog` (ou enviada por e-mail) e marca `mustChangePassword = true`. O admin **nunca** vê a senha atual.

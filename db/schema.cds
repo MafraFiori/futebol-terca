@@ -708,6 +708,38 @@ view Balance as
             coalesce(sum(net), 0)      as balance : Decimal(11, 2)
     };
 
+// ---------- Painel (#24; seção 7.1) ----------
+// Fatos dos gráficos do painel: uma linha por item, o SmartChart pede a soma
+// por $apply (como o CashflowEntries). O "hoje" das cobranças vencidas vem do
+// filtro do app (fuso do grupo), não do banco.
+
+// Presença por jogo: cada confirmado num jogo publicado (aberto, fechado ou realizado).
+view AttendanceFacts as
+    select from Attendances {
+        key ID,
+            event.ID        as event_ID,
+            event.eventDate as eventDate,
+            event.title     as eventTitle,
+            1               as confirmed : Integer
+    }
+    where
+            status                   = 'CONFIRMED'
+        and event.eventType.category = 'MATCH'
+        and event.status in ('OPEN', 'CLOSED', 'COMPLETED');
+
+// Cobranças em aberto (pendentes ou rejeitadas), com o mês do vencimento em
+// texto (AAAA-MM): o gráfico de inadimplência agrupa por ele.
+view OpenChargeFacts as
+    select from Charges {
+        key ID,
+            player.ID                                    as player_ID,
+            status,
+            dueDate,
+            substring(cast(dueDate as String(10)), 0, 7) as dueMonth : String(7),
+            amount
+    }
+    where status in ('PENDING', 'REJECTED');
+
 // ---------- Votação (#22; seções 5.2 e 5.4) ----------
 // Cédula: uma por jogador cadastrado que confirmou a partida, criada ao abrir
 // a votação. Diz quem já votou (submittedAt); as notas não ficam aqui.

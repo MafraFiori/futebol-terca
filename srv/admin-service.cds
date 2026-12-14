@@ -5,6 +5,7 @@ using from './annotations/payments';
 using from './annotations/cashflow';
 using from './annotations/voting';
 using from './annotations/notification-settings';
+using from './annotations/dashboard';
 
 @requires: 'Admin'
 service AdminService {
@@ -176,6 +177,58 @@ service AdminService {
         DeleteRestrictions.Deletable : false,
     }
     entity Settings as projection on futebol.Settings;
+
+    // Painel (#24; seção 7.1). Os números do topo e o top 5 são calculados no
+    // servidor (srv/lib/dashboard.js): dependem do "hoje" e do mínimo de jogos,
+    // que vêm da Central de Configurações. Uma linha só, ID = 1.
+    @readonly
+    @cds.persistence.skip
+    entity DashboardKpis {
+        key ID                 : Integer;
+            // Próximo jogo
+            nextEventId        : UUID;
+            nextEventTitle     : String(100);
+            nextEventDate      : Date;
+            nextEventStartTime : Time;
+            nextEventLocation  : String(120);
+            confirmedCount     : Integer;
+            waitlistCount      : Integer;
+            totalSlots         : Integer;
+            slotsPercent       : Integer;
+            // Pagamentos aguardando aprovação (informados)
+            awaitingCount      : Integer;
+            awaitingAmount     : Decimal(11, 2);
+            // Inadimplência: em aberto com vencimento antes de hoje
+            overdueAmount      : Decimal(11, 2);
+            overdueCharges     : Integer;
+            overduePlayers     : Integer;
+            // Caixa e elenco
+            balance            : Decimal(11, 2);
+            activePlayers      : Integer;
+    }
+
+    // Top 5 do rating, só de quem já tem o mínimo de jogos avaliados.
+    @readonly
+    @cds.persistence.skip
+    entity TopPlayers {
+        key ID         : UUID;
+            position   : Integer; // 1 a 5
+            fullName   : String(120);
+            nickname   : String(40);
+            rating     : Decimal(4, 2);
+            totalGames : Integer;
+    }
+
+    // Fatos dos gráficos (agregáveis): presença por jogo e inadimplência por mês.
+    // redirection.target false: as associações para Attendances e Charges continuam
+    // indo para as entidades de verdade, não para estes recortes.
+    @readonly
+    @cds.redirection.target: false
+    entity AttendanceFacts as projection on futebol.AttendanceFacts;
+
+    @readonly
+    @cds.redirection.target: false
+    entity OpenChargeFacts as projection on futebol.OpenChargeFacts;
 
     // Notificações (#23; seções 3.4 e 7.0): uma regra por tipo de aviso (no app,
     // por e-mail) e um modelo de e-mail por tipo. As linhas vêm do seed: o admin

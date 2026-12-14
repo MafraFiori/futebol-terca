@@ -1,0 +1,119 @@
+<!-- Painel do admin (issue #24; seção 7.1). GridContainer com o card do próximo
+     jogo, tiles (aguardando aprovação, inadimplência, saldo) e o top 5 do
+     rating; embaixo, três SmartCharts (presença por jogo, inadimplência por mês,
+     entradas x saídas). Cada card abre a tela já filtrada. Os números vêm de
+     DashboardKpis (calculados no servidor); os gráficos são carregados depois
+     (sap.viz e sap.chart são pesadas). -->
+<mvc:View controllerName="futebol.admin.controller.Dashboard"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:card="sap.f.cards" xmlns:layout="sap.ui.layout"
+  height="100%">
+  <f:DynamicPage id="page" busy="{dash>/busy}" busyIndicatorDelay="300">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.dashboard}" level="H2"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnRefreshDashboard" icon="sap-icon://refresh" tooltip="{i18n>dashboard.refresh}" press=".onRefresh"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <VBox>
+        <f:GridContainer id="dashGrid" snapToRow="true">
+          <f:layout>
+            <f:GridContainerSettings rowSize="5rem" columnSize="5rem" gap="1rem"/>
+          </f:layout>
+          <f:layoutS>
+            <f:GridContainerSettings rowSize="5rem" columnSize="5rem" gap="0.5rem"/>
+          </f:layoutS>
+          <f:items>
+            <!-- Próximo jogo -->
+            <f:Card id="cardNextGame">
+              <f:layoutData><f:GridContainerItemLayoutData columns="4" minRows="3"/></f:layoutData>
+              <f:header>
+                <card:Header title="{i18n>dashboard.nextGame}" subtitle="{dash>/nextEventTitle}"
+                  iconSrc="sap-icon://soccer" press=".onOpenNextGame"/>
+              </f:header>
+              <f:content>
+                <VBox class="sapUiSmallMarginBeginEnd sapUiSmallMarginBottom" width="100%">
+                  <VBox visible="{= !!${dash>/nextEventId} }">
+                    <Text id="nextGameWhen" text="{dash>/when}" class="ftDashWhen"/>
+                    <ProgressIndicator id="nextGameSlots" percentValue="{dash>/slotsPercent}" showValue="true"
+                      displayValue="{dash>/slotsText}" state="{= ${dash>/slotsPercent} >= 100 ? 'Success' : 'Information' }"
+                      class="sapUiTinyMarginTop"/>
+                    <Text text="{dash>/waitlistText}" visible="{= ${dash>/waitlistCount} > 0 }"/>
+                    <f:AvatarGroup id="nextGameAvatars" groupType="Individual" avatarDisplaySize="XS"
+                      press=".onOpenNextGame" class="sapUiSmallMarginTop"/>
+                  </VBox>
+                  <IllustratedMessage visible="{= !${dash>/nextEventId} }" illustrationType="sapIllus-NoEntries"
+                    illustrationSize="Dot" title="{i18n>dashboard.noGame}" description="{i18n>dashboard.noGameHint}"/>
+                </VBox>
+              </f:content>
+            </f:Card>
+
+            <!-- Pagamentos aguardando aprovação -->
+            <GenericTile id="tileAwaiting" header="{i18n>dashboard.awaiting}" press=".onOpenAwaiting"
+              subheader="{path: 'dash>/awaitingAmount', formatter: '.moneyText'}">
+              <layoutData><f:GridContainerItemLayoutData columns="2" rows="2"/></layoutData>
+              <TileContent footer="{i18n>dashboard.awaitingFooter}">
+                <NumericContent value="{dash>/awaitingCount}" withMargin="false" icon="sap-icon://inspection"
+                  valueColor="{= ${dash>/awaitingCount} > 0 ? 'Critical' : 'Good' }"/>
+              </TileContent>
+            </GenericTile>
+
+            <!-- Inadimplência -->
+            <GenericTile id="tileOverdue" header="{i18n>dashboard.overdue}" press=".onOpenOverdue"
+              subheader="{dash>/overdueText}">
+              <layoutData><f:GridContainerItemLayoutData columns="2" rows="2"/></layoutData>
+              <TileContent footer="{dash>/overdueFooter}">
+                <NumericContent value="{path: 'dash>/overdueAmount', formatter: '.money'}" withMargin="false" truncateValueTo="10"
+                  icon="sap-icon://lateness" valueColor="{= Number(${dash>/overdueAmount}) > 0 ? 'Error' : 'Good' }"/>
+              </TileContent>
+            </GenericTile>
+
+            <!-- Saldo do caixa -->
+            <GenericTile id="tileBalance" header="{i18n>dashboard.balance}" press=".onOpenCashflow"
+              subheader="{i18n>dashboard.balanceHint}">
+              <layoutData><f:GridContainerItemLayoutData columns="2" rows="2"/></layoutData>
+              <TileContent footer="{dash>/playersText}">
+                <NumericContent value="{path: 'dash>/balance', formatter: '.money'}" withMargin="false" truncateValueTo="10"
+                  icon="sap-icon://wallet" valueColor="{= Number(${dash>/balance}) &lt; 0 ? 'Error' : 'Good' }"/>
+              </TileContent>
+            </GenericTile>
+
+            <!-- Top 5 do rating -->
+            <f:Card id="cardTop">
+              <f:layoutData><f:GridContainerItemLayoutData columns="4" minRows="4"/></f:layoutData>
+              <f:header>
+                <card:Header title="{i18n>dashboard.top}" subtitle="{i18n>dashboard.topHint}" iconSrc="sap-icon://competitor"/>
+              </f:header>
+              <f:content>
+                <List id="topList" items="{path: '/TopPlayers', sorter: {path: 'position'}}" showSeparators="Inner"
+                  noDataText="{i18n>dashboard.topEmpty}" itemPress=".onOpenPlayer" width="100%">
+                  <CustomListItem type="Navigation">
+                    <HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+                      <Text text="{position}º" class="ftDashRank"/>
+                      <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XS"
+                        class="sapUiSmallMarginBeginEnd"/>
+                      <VBox>
+                        <Text text="{= ${nickname} || ${fullName} }" class="ftDashName"/>
+                        <RatingIndicator value="{= Number(${rating}) }" maxValue="5" iconSize="1rem" editable="false"
+                          tooltip="{= Number(${rating}).toFixed(2) }"/>
+                      </VBox>
+                    </HBox>
+                  </CustomListItem>
+                </List>
+              </f:content>
+            </f:Card>
+          </f:items>
+        </f:GridContainer>
+
+        <!-- Os SmartCharts entram aqui depois de carregar sap.viz e sap.chart. -->
+        <layout:Grid id="chartGrid" defaultSpan="XL4 L6 M12 S12" vSpacing="1" hSpacing="1"
+          busy="{= !${dash>/chartsReady} }" busyIndicatorDelay="0" class="sapUiSmallMarginTop"/>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>
