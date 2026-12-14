@@ -9,8 +9,9 @@ import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { startInstant, formatInstant, formatWhen } from './time.js';
 import { chargeDropIn, cancelDropIn } from './charges.js';
+import { notify } from './notify.js';
 
-const { SELECT, UPDATE, INSERT } = cds.ql;
+const { SELECT, UPDATE } = cds.ql;
 const ATTENDANCES = 'futebol.Attendances';
 const EVENTS = 'futebol.Events';
 
@@ -216,11 +217,12 @@ async function promoteFirst(event, freed, s) {
   await UPDATE(ATTENDANCES, first.ID).set({ status: 'CONFIRMED', waitlistPosition: null });
   await closeGap(event, first, first.waitlistPosition);
   if (first.player_ID) {
-    await INSERT.into('futebol.Notifications').entries({
-      player_ID: first.player_ID,
-      title: `Abriu vaga: ${event.title}`.slice(0, 80),
-      text: `Você saiu da lista de espera e está confirmado para ${formatWhen(event, s.timeZone)}${event.location ? ` (${event.location})` : ''}. Se não puder ir, avise no app.`.slice(0, 300),
+    const when = formatWhen(event, s.timeZone);
+    await notify(first.player_ID, 'PROMOTED_FROM_WAITLIST', {
+      title: `Abriu vaga: ${event.title}`,
+      text: `Você saiu da lista de espera e está confirmado para ${when}${event.location ? ` (${event.location})` : ''}. Se não puder ir, avise no app.`,
       link: `#/agenda/${event.ID}`,
+      vars: { titulo: event.title, data: when, local: event.location },
     });
     await chargeDropIn(event, first.player_ID, s);
   }

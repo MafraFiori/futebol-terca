@@ -1,8 +1,144 @@
-// Modelos fixos de e-mail (issue #7): convite e redefinição de senha.
-// Os modelos editáveis pela Central de Configurações (EmailTemplates) entram na #23.
-// Cada função devolve { subject, html }, pronto para mailer.send({ to, ...modelo }).
+// Modelos de e-mail (issue #7; modelos editáveis na #23, seção 3.3).
+//
+// Cada tipo de aviso tem um modelo em EmailTemplates (assunto, corpo e texto do
+// botão) que o admin pode mudar. O corpo é texto simples com variáveis
+// {{nome}}, {{data}}...: o admin não mexe em HTML, e o layout (cores, botão,
+// estilos inline) fica aqui. Os padrões abaixo viram o seed e são a reserva se
+// a linha do banco sumir.
+import cds from '@sap/cds';
+
+const { SELECT } = cds.ql;
 
 const DEFAULT_GROUP = 'Futebol de Terça';
+export const TEMPLATES = 'futebol.EmailTemplates';
+
+/** Variáveis aceitas nos modelos, com o que cada uma traz (ajuda na tela do admin). */
+export const VARIABLES = {
+  nome: 'apelido (ou nome) de quem recebe',
+  grupo: 'nome do grupo',
+  titulo: 'evento ou cobrança',
+  data: 'data e hora do evento, ou o vencimento',
+  local: 'local do evento',
+  prazo: 'prazo para responder ou votar',
+  valor: 'valor em R$',
+  motivo: 'motivo do cancelamento ou da rejeição',
+  quem: 'quem informou o pagamento',
+  validade: 'validade do link (convite e senha)',
+  link: 'endereço do botão',
+};
+
+const P = (...paragraphs) => paragraphs.join('\n\n');
+
+/** Modelos padrão: seed do EmailTemplates e reserva do envio. */
+export const DEFAULT_TEMPLATES = {
+  INVITATION: {
+    subject: 'Convite para o {{grupo}}',
+    buttonText: 'Criar minha senha',
+    body: P(
+      'Olá, {{nome}}!',
+      'Você foi convidado para o app do {{grupo}}. Por ele você confirma presença nos jogos e churrascos, paga com PIX e avalia os colegas depois do jogo.',
+      'Para entrar, crie sua senha no botão abaixo. O convite vale por {{validade}}.',
+      'Se não reconhece este convite, ignore este e-mail.',
+    ),
+  },
+  PASSWORD_RESET: {
+    subject: 'Redefinição de senha — {{grupo}}',
+    buttonText: 'Redefinir senha',
+    body: P(
+      'Olá, {{nome}}!',
+      'Recebemos um pedido para redefinir a sua senha. Para escolher uma nova, use o botão abaixo.',
+      'O link vale por {{validade}} e só pode ser usado uma vez. Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.',
+    ),
+  },
+  NEW_EVENT: {
+    subject: 'Novo evento: {{titulo}}',
+    buttonText: 'Responder no app',
+    body: P('Olá, {{nome}}!', '{{titulo}} foi marcado para {{data}}.', 'Local: {{local}}', 'Responda até {{prazo}} se você vai ou não.'),
+  },
+  CONFIRMATION_REMINDER: {
+    subject: 'Falta você responder: {{titulo}}',
+    buttonText: 'Responder agora',
+    body: P('Olá, {{nome}}!', 'Você ainda não disse se vai em {{titulo}} ({{data}}).', 'O prazo para responder termina em {{prazo}}.'),
+  },
+  PROMOTED_FROM_WAITLIST: {
+    subject: 'Abriu vaga: {{titulo}}',
+    buttonText: 'Ver o evento',
+    body: P(
+      'Olá, {{nome}}!',
+      'Você saiu da lista de espera e está confirmado em {{titulo}}, {{data}}.',
+      'Local: {{local}}',
+      'Se não puder ir, avise no app para liberar a vaga.',
+    ),
+  },
+  EVENT_CANCELLED: {
+    subject: 'Cancelado: {{titulo}}',
+    buttonText: 'Ver no app',
+    body: P('Olá, {{nome}}!', 'O evento {{titulo}} de {{data}} foi cancelado.', 'Motivo: {{motivo}}'),
+  },
+  CHARGE: {
+    subject: 'Nova cobrança: {{titulo}}',
+    buttonText: 'Pagar com PIX',
+    body: P(
+      'Olá, {{nome}}!',
+      'Saiu uma cobrança para você: {{titulo}}, de {{valor}}, com vencimento em {{data}}.',
+      'Pague com PIX pelo app: o código copia e cola e o QR Code já estão lá.',
+    ),
+  },
+  PAYMENT_REPORTED: {
+    subject: 'Pagamento para conferir: {{quem}}',
+    buttonText: 'Conferir',
+    body: P('Olá, {{nome}}!', '{{quem}} informou o pagamento de {{titulo}} ({{valor}}).', 'Confira o comprovante e aprove ou rejeite.'),
+  },
+  PAYMENT_APPROVED: {
+    subject: 'Pagamento aprovado: {{titulo}}',
+    buttonText: 'Ver no app',
+    body: P('Olá, {{nome}}!', 'Seu pagamento de {{titulo}} ({{valor}}) foi aprovado. Obrigado!'),
+  },
+  PAYMENT_REJECTED: {
+    subject: 'Pagamento rejeitado: {{titulo}}',
+    buttonText: 'Ver a cobrança',
+    body: P(
+      'Olá, {{nome}}!',
+      'O pagamento de {{titulo}} ({{valor}}) foi rejeitado.',
+      'Motivo: {{motivo}}',
+      'Confira os dados e envie o comprovante de novo.',
+    ),
+  },
+  CHARGE_CANCELLED: {
+    subject: 'Cobrança cancelada: {{titulo}}',
+    buttonText: 'Ver no app',
+    body: P('Olá, {{nome}}!', 'A cobrança {{titulo}} ({{valor}}) foi cancelada: não precisa pagar.', 'Motivo: {{motivo}}'),
+  },
+  VOTING_OPEN: {
+    subject: 'Votação aberta: {{titulo}}',
+    buttonText: 'Votar agora',
+    body: P(
+      'Olá, {{nome}}!',
+      'Já dá para avaliar quem jogou com você em {{titulo}} ({{data}}).',
+      'A votação vale até {{prazo}}. É rápido: estrelas para cada um e o craque do jogo.',
+    ),
+  },
+};
+
+// Dados de exemplo para o e-mail de teste do admin.
+export const SAMPLE_VARS = {
+  nome: 'Rafa',
+  titulo: 'Jogo de terça',
+  data: 'ter 15/12 às 20:00',
+  local: 'Arena Society',
+  prazo: '15/12 12:00',
+  valor: 'R$ 80,00',
+  motivo: 'exemplo de motivo',
+  quem: 'Bia',
+  validade: '7 dias',
+};
+
+const VARIABLE = /\{\{\s*([a-zA-Z_]+)\s*\}\}/g;
+
+/** Variáveis usadas no texto que não existem (para recusar ao salvar o modelo). */
+export function unknownVariables(text = '') {
+  return [...new Set([...String(text).matchAll(VARIABLE)].map((m) => m[1]))].filter((name) => !(name in VARIABLES));
+}
 
 /** Escapa texto que vai dentro do HTML (nome digitado pelo admin, por exemplo). */
 export function escapeHtml(text = '') {
@@ -12,49 +148,65 @@ export function escapeHtml(text = '') {
   );
 }
 
+const fill = (text, vars, transform = (v) => v) =>
+  String(text).replace(VARIABLE, (_m, name) => transform(vars[name] == null ? '' : String(vars[name])));
+
 // Layout comum: estilos inline, porque muitos clientes de e-mail ignoram <style>.
 function layout({ groupName, title, paragraphs, button, footer }) {
   const p = (text) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#1d2d3e">${text}</p>`;
+  const action = button
+    ? `<p style="margin:24px 0;text-align:center"><a href="${escapeHtml(button.href)}" style="display:inline-block;background:#1B8A3A;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold">${escapeHtml(button.text)}</a></p>
+<p style="margin:0 0 8px;font-size:13px;color:#556b82">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all">${escapeHtml(button.href)}</span></p>`
+    : '';
   return `<!DOCTYPE html>
 <html lang="pt-BR"><body style="margin:0;padding:24px;background:#f5f6f7;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px">
 <tr><td style="background:#1B8A3A;color:#ffffff;padding:20px 24px;border-radius:12px 12px 0 0;font-size:18px;font-weight:bold">⚽ ${escapeHtml(groupName)}</td></tr>
 <tr><td style="padding:24px">
-<h1 style="margin:0 0 16px;font-size:20px;color:#1d2d3e">${title}</h1>
+<h1 style="margin:0 0 16px;font-size:20px;color:#1d2d3e">${escapeHtml(title)}</h1>
 ${paragraphs.map(p).join('\n')}
-<p style="margin:24px 0;text-align:center"><a href="${escapeHtml(button.href)}" style="display:inline-block;background:#1B8A3A;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold">${button.text}</a></p>
-<p style="margin:0 0 8px;font-size:13px;color:#556b82">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all">${escapeHtml(button.href)}</span></p>
-<p style="margin:16px 0 0;font-size:13px;color:#556b82">${footer}</p>
+${action}
+${footer ? `<p style="margin:16px 0 0;font-size:13px;color:#556b82">${escapeHtml(footer)}</p>` : ''}
 </td></tr></table></body></html>`;
 }
 
+/**
+ * Monta o e-mail de um modelo. Parágrafo que só tinha variáveis vazias some
+ * (ex.: "Motivo: {{motivo}}" sem motivo), para não sobrar "Motivo: ".
+ * @param template { subject, body, buttonText }
+ * @param vars valores das variáveis; link = endereço do botão (sem link, sem botão)
+ * @returns {{ subject: string, html: string }}
+ */
+export function render(template, vars = {}, { footer } = {}) {
+  const values = { grupo: DEFAULT_GROUP, ...vars };
+  const subject = fill(template.subject, values).replace(/\s+/g, ' ').trim().slice(0, 150);
+  const paragraphs = String(template.body ?? '')
+    .split(/\r?\n\s*\r?\n/)
+    .map((block) => block.trim())
+    .filter((block) => {
+      if (!block) return false;
+      const used = [...block.matchAll(VARIABLE)].map((m) => m[1]);
+      return !used.length || used.some((name) => values[name] != null && String(values[name]).trim() !== '');
+    })
+    .map((block) => fill(escapeHtml(block), values, escapeHtml).replace(/\r?\n/g, '<br>'));
+  const button = values.link && template.buttonText ? { href: values.link, text: fill(template.buttonText, values) } : null;
+  return { subject, html: layout({ groupName: values.grupo, title: subject, paragraphs, button, footer }) };
+}
+
+/** Modelo do banco (o que o admin editou) ou o padrão, se a linha não existir. */
+export async function loadTemplate(type) {
+  if (!cds.db) return DEFAULT_TEMPLATES[type]; // sem banco (testes do mailer, scripts)
+  const row = await SELECT.one.from(TEMPLATES).columns('subject', 'body', 'buttonText').where({ templateType: type });
+  return row ?? DEFAULT_TEMPLATES[type];
+}
+
 /** Convite para um jogador novo definir a senha (#6, #13). */
-export function invitation({ name, link, days, groupName = DEFAULT_GROUP }) {
-  return {
-    subject: `Convite para o ${groupName}`,
-    html: layout({
-      groupName,
-      title: `Olá, ${escapeHtml(name)}!`,
-      paragraphs: [
-        `Você foi convidado para o app do <b>${escapeHtml(groupName)}</b>. Por ele você confirma presença nos jogos e churrascos, paga com PIX e avalia os colegas depois do jogo.`,
-        'Para entrar, crie sua senha no botão abaixo.',
-      ],
-      button: { href: link, text: 'Criar minha senha' },
-      footer: `O convite vale por ${days} ${days === 1 ? 'dia' : 'dias'}. Se não reconhece este convite, ignore este e-mail.`,
-    }),
-  };
+export async function invitation({ name, link, days, groupName = DEFAULT_GROUP }) {
+  const validade = `${days} ${days === 1 ? 'dia' : 'dias'}`;
+  return render(await loadTemplate('INVITATION'), { nome: name, link, validade, grupo: groupName });
 }
 
 /** Link de redefinição de senha pedido em "Esqueci a senha" (#6). */
-export function passwordReset({ name, link, minutes, groupName = DEFAULT_GROUP }) {
-  return {
-    subject: `Redefinição de senha — ${groupName}`,
-    html: layout({
-      groupName,
-      title: `Olá, ${escapeHtml(name)}!`,
-      paragraphs: ['Recebemos um pedido para redefinir a sua senha. Para escolher uma nova, use o botão abaixo.'],
-      button: { href: link, text: 'Redefinir senha' },
-      footer: `O link vale por ${minutes} minutos e só pode ser usado uma vez. Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.`,
-    }),
-  };
+export async function passwordReset({ name, link, minutes, groupName = DEFAULT_GROUP }) {
+  return render(await loadTemplate('PASSWORD_RESET'), { nome: name, link, validade: `${minutes} minutos`, grupo: groupName });
 }

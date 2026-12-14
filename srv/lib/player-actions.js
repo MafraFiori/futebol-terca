@@ -115,7 +115,7 @@ async function sendInvitation(req, action) {
   await INSERT.into('futebol.Invitations').entries({ player_ID: player.ID, tokenHash, expiresAt });
 
   const link = invitationLink(token);
-  const mail = invitation({
+  const mail = await invitation({
     name: player.nickname || player.fullName,
     link,
     days,

@@ -227,6 +227,6 @@ async function createPasswordReset({ email, cpf, birthDate }) {
 
 function sendLater({ to, name, token, minutes, groupName }) {
   Promise.resolve()
-    .then(() => send({ to, ...passwordReset({ name, link: resetLink(token), minutes, groupName }) }))
+    .then(async () => send({ to, ...(await passwordReset({ name, link: resetLink(token), minutes, groupName })) }))
     .catch((err) => LOG.error('Falha ao enviar o e-mail de redefinição de senha:', err.message));
 }

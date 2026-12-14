@@ -156,8 +156,8 @@ describe("MIME", () => {
 });
 
 describe("modelos", () => {
-  test("convite traz o link, a validade e escapa o nome", () => {
-    const { subject, html } = invitation({ name: "<b>Zé</b>", link: "https://app/player/#/convite/abc", days: 7 });
+  test("convite traz o link, a validade e escapa o nome", async () => {
+    const { subject, html } = await invitation({ name: "<b>Zé</b>", link: "https://app/player/#/convite/abc", days: 7 });
     expect(subject).toBe("Convite para o Futebol de Terça");
     expect(html).toContain('href="https://app/player/#/convite/abc"');
     expect(html).toContain("7 dias");
@@ -165,8 +165,8 @@ describe("modelos", () => {
     expect(html).not.toContain("<b>Zé</b>");
   });
 
-  test("redefinição traz o link e os minutos", () => {
-    const { subject, html } = passwordReset({ name: "Ana", link: "https://app/player/#/redefinir/xyz", minutes: 30 });
+  test("redefinição traz o link e os minutos", async () => {
+    const { subject, html } = await passwordReset({ name: "Ana", link: "https://app/player/#/redefinir/xyz", minutes: 30 });
     expect(subject).toContain("Redefinição de senha");
     expect(html).toContain("https://app/player/#/redefinir/xyz");
     expect(html).toContain("30 minutos");

@@ -203,6 +203,11 @@
           "target": "pixKeys"
         },
         {
+          "name": "notificationSettings",
+          "pattern": "configuracoes/notificacoes",
+          "target": "notificationSettings"
+        },
+        {
           "name": "audit",
           "pattern": "auditoria",
           "target": "audit"
@@ -297,6 +302,12 @@
           "path": "futebol.admin.view",
           "name": "PixKeys",
           "id": "pixKeys",
+          "level": 1
+        },
+        "notificationSettings": {
+          "path": "futebol.admin.view",
+          "name": "NotificationSettings",
+          "id": "notificationSettings",
           "level": 1
         },
         "audit": {

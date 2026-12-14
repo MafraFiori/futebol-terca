@@ -104,6 +104,22 @@ type PixKeyTypes : String(10) enum {
 }
 
 @assert.range
+type NotificationTypes : String(30) enum {
+    @title: 'Convite' INVITATION;
+    @title: 'Redefinição de senha' PASSWORD_RESET;
+    @title: 'Novo evento' NEW_EVENT;
+    @title: 'Lembrete de confirmação' CONFIRMATION_REMINDER;
+    @title: 'Saiu da lista de espera' PROMOTED_FROM_WAITLIST;
+    @title: 'Evento cancelado' EVENT_CANCELLED;
+    @title: 'Cobrança gerada' CHARGE;
+    @title: 'Pagamento para conferir' PAYMENT_REPORTED;
+    @title: 'Pagamento aprovado' PAYMENT_APPROVED;
+    @title: 'Pagamento rejeitado' PAYMENT_REJECTED;
+    @title: 'Cobrança cancelada' CHARGE_CANCELLED;
+    @title: 'Votação aberta' VOTING_OPEN;
+}
+
+@assert.range
 type ExpenseCategories : String(30) enum {
     @title: 'Quadra' COURT;
     @title: 'Bola' BALL;
@@ -417,16 +433,36 @@ entity Settings : managed {
         dbCreatedAt                 : Date;
 }
 
-entity NotificationRules : cuid { // matriz tipo de aviso x canal
-    notificationType : String(30); // NEW_EVENT, CONFIRMATION_REMINDER, CHARGE, PAYMENT_APPROVED, VOTING_OPEN, PROMOTED_FROM_WAITLIST...
-    inApp            : Boolean default true;
-    email            : Boolean default false;
+// Matriz tipo de aviso x canal (#23; seção 3.4). Uma linha por tipo, criada
+// pelo seed (srv/lib/seed.js); o admin só liga e desliga os canais.
+entity NotificationRules : managed {
+    key notificationType : NotificationTypes;
+        inApp            : Boolean default true;
+        email            : Boolean default false;
 }
 
-entity EmailTemplates : cuid, managed {
-    templateType : String(30);
-    subject      : String(150);
-    body         : LargeString; // HTML com variáveis {{name}}, {{date}}, {{amount}}, {{link}}
+// Modelo de e-mail por tipo de aviso (#23). O corpo é texto simples: parágrafos
+// separados por linha em branco, com variáveis {{nome}}, {{data}}, {{valor}},
+// {{link}}... (srv/lib/mail-templates.js). O layout (cores, botão) é do app.
+entity EmailTemplates : managed {
+    key templateType : NotificationTypes;
+        subject      : String(150) not null;
+        body         : LargeString not null;
+        buttonText   : String(40);
+}
+
+// Fila de e-mails dos avisos (#23): o envio sai da transação (não atrasa nem
+// desfaz a ação), respeita o horário silencioso (sendAfter) e tenta de novo
+// se o provedor falhar. Convite e senha não passam por aqui: o link tem token.
+entity EmailOutbox : cuid, managed {
+    notificationType : NotificationTypes;
+    recipient        : String(120) not null;
+    subject          : String(150) not null;
+    html             : LargeString not null;
+    sendAfter        : Timestamp not null; // falhou? volta para a fila mais tarde
+    sentAt           : Timestamp;
+    attempts         : Integer default 0;
+    lastError        : String(300);
 }
 
 // ---------- Eventos ----------
@@ -769,6 +805,7 @@ view LastMatch as
 // ---------- Notificações / auditoria ----------
 entity Notifications : cuid, managed {
     player : Association to Players;
+    type   : NotificationTypes;
     title  : String(80);
     text   : String(300);
     link   : String(200); // rota interna do app (hash do router)

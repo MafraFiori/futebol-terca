@@ -4,6 +4,7 @@ using from './annotations/events';
 using from './annotations/payments';
 using from './annotations/cashflow';
 using from './annotations/voting';
+using from './annotations/notification-settings';
 
 @requires: 'Admin'
 service AdminService {
@@ -175,4 +176,30 @@ service AdminService {
         DeleteRestrictions.Deletable : false,
     }
     entity Settings as projection on futebol.Settings;
+
+    // Notificações (#23; seções 3.4 e 7.0): uma regra por tipo de aviso (no app,
+    // por e-mail) e um modelo de e-mail por tipo. As linhas vêm do seed: o admin
+    // só edita (srv/lib/notification-settings.js).
+    @Capabilities: {
+        InsertRestrictions.Insertable: false,
+        DeleteRestrictions.Deletable : false,
+    }
+    entity NotificationRules as projection on futebol.NotificationRules {
+        *,
+        virtual null as notificationType_text : String(60),
+    };
+
+    @Capabilities: {
+        InsertRestrictions.Insertable: false,
+        DeleteRestrictions.Deletable : false,
+    }
+    entity EmailTemplates as projection on futebol.EmailTemplates {
+        *,
+        virtual null as templateType_text : String(60),
+    } actions {
+        // Manda o modelo (com dados de exemplo) para o e-mail do próprio admin.
+        action sendTest()       returns String;
+        // Volta assunto, texto e botão ao padrão do app.
+        action restoreDefault() returns String;
+    };
 }

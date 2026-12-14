@@ -12,7 +12,8 @@ import { hashPassword } from './lib/password.js';
 import { qrCodeHandler } from './lib/pix.js';
 import { uploadReceipt, downloadReceipt, rawBody } from './lib/receipts.js';
 import { uploadAttachment, downloadAttachment } from './lib/cashflow.js';
-import { seedSettings, seedEventTypes } from './lib/seed.js';
+import { seedSettings, seedEventTypes, seedNotifications } from './lib/seed.js';
+import { flushOutbox } from './lib/notify.js';
 import { watch } from './lib/settings.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -184,6 +185,18 @@ cds.on('served', async () => {
   watch(cds.db);
   await seedSettings(cds.db);
   await seedEventTypes(cds.db);
+  await seedNotifications(cds.db);
+});
+
+// Fila de e-mails dos avisos (#23): além do envio ao fim de cada ação, uma
+// passada a cada 5 min pega o que esperou o horário silencioso ou falhou.
+// unref(): o timer não segura o processo (testes, desligamento). Nos testes
+// não roda: eles chamam flushOutbox() quando precisam.
+cds.on('served', () => {
+  if (cds.env.profiles.includes('test')) return;
+  const tick = () => flushOutbox().catch((err) => cds.log('notify').error('Falha na fila de e-mails:', err.message));
+  setInterval(tick, 5 * 60_000).unref();
+  tick();
 });
 
 // Admin de desenvolvimento com senha conhecida (issue #5). Só local: precisa de

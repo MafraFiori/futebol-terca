@@ -276,8 +276,8 @@
           "level": 2
         },
         "notifications": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Notifications",
           "id": "notifications",
           "level": 1
         },

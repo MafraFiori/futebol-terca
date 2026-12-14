@@ -6,6 +6,8 @@
 // não deixa gravar vazio em campo com padrão, isso nunca desfaz uma escolha do admin.
 import cds from '@sap/cds';
 import { ENTITY, defaults } from './settings.js';
+import { RULE_TYPES, defaultRule } from './notify.js';
+import { DEFAULT_TEMPLATES } from './mail-templates.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
 const LOG = cds.log('seed');
@@ -46,4 +48,20 @@ export async function seedEventTypes(db = cds.db) {
   if (exists) return;
   await db.run(INSERT.into('futebol.EventTypes').entries(DEFAULT_MATCH_TYPE));
   LOG.info('tipo de evento padrão criado:', DEFAULT_MATCH_TYPE.name);
+}
+
+// Regras de aviso e modelos de e-mail (#23): uma linha por tipo. Só cria as que
+// faltam: o que o admin mudou fica como está.
+export async function seedNotifications(db = cds.db) {
+  const haveRules = new Set((await db.run(SELECT.from('futebol.NotificationRules').columns('notificationType'))).map((r) => r.notificationType));
+  const rules = RULE_TYPES.filter((t) => !haveRules.has(t)).map(defaultRule);
+  if (rules.length) await db.run(INSERT.into('futebol.NotificationRules').entries(rules));
+
+  const haveTemplates = new Set((await db.run(SELECT.from('futebol.EmailTemplates').columns('templateType'))).map((r) => r.templateType));
+  const templates = Object.entries(DEFAULT_TEMPLATES)
+    .filter(([type]) => !haveTemplates.has(type))
+    .map(([templateType, t]) => ({ templateType, ...t }));
+  if (templates.length) await db.run(INSERT.into('futebol.EmailTemplates').entries(templates));
+
+  if (rules.length || templates.length) LOG.info(`avisos: ${rules.length} regras e ${templates.length} modelos de e-mail criados`);
 }

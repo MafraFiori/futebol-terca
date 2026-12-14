@@ -8,6 +8,7 @@ import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { chargePix } from './pix.js';
 import { addDays, formatWhen } from './time.js';
+import { notify } from './notify.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
 const CHARGES = 'futebol.Charges';
@@ -172,30 +173,31 @@ export async function informPayment(req, chargeId) {
   if (!changed) return req.reject(409, 'Você já informou este pagamento. Aguarde a conferência');
 
   const admins = await SELECT.from('futebol.Players').columns('ID').where({ isAdmin: true, status: 'ACTIVE' });
-  if (admins.length) {
-    const who = charge.playerNickname || charge.playerName;
-    await INSERT.into('futebol.Notifications').entries(
-      admins.map((a) => ({
-        player_ID: a.ID,
-        title: `Pagamento para conferir: ${who}`.slice(0, 80),
-        text: `${who} informou o pagamento de ${charge.description ?? 'uma cobrança'} (${money(charge.amount)}). Confira o comprovante e aprove ou rejeite.`.slice(0, 300),
-        // Tela do app admin (#20), fora do app do jogador: por isso o caminho inteiro.
-        link: `/admin/#/pagamentos/${charge.ID}`,
-      })),
-    );
-  }
+  const who = charge.playerNickname || charge.playerName;
+  const what = charge.description ?? 'uma cobrança';
+  await notify(
+    admins.map((a) => a.ID),
+    'PAYMENT_REPORTED',
+    {
+      title: `Pagamento para conferir: ${who}`,
+      text: `${who} informou o pagamento de ${what} (${money(charge.amount)}). Confira o comprovante e aprove ou rejeite.`,
+      // Tela do app admin (#20), fora do app do jogador: por isso o caminho inteiro.
+      link: `/admin/#/pagamentos/${charge.ID}`,
+      vars: { quem: who, titulo: what, valor: money(charge.amount) },
+    },
+  );
   return { status: 'REPORTED', reportedAt };
 }
 
 // ---------------------------------------------------------------- apoio
 
-/** Aviso de cobrança nova no app, com link para pagar. */
+/** Aviso de cobrança nova (app e/ou e-mail, conforme a regra), com link para pagar. */
 export function notifyNewCharge(playerId, charge, text) {
-  return INSERT.into('futebol.Notifications').entries({
-    player_ID: playerId,
-    title: `Nova cobrança: ${charge.description}`.slice(0, 80),
-    text: text.slice(0, 300),
+  return notify(playerId, 'CHARGE', {
+    title: `Nova cobrança: ${charge.description}`,
+    text,
     link: `#/financeiro/${charge.ID}`,
+    vars: { titulo: charge.description, valor: money(charge.amount), data: brDate(charge.dueDate) },
   });
 }
 

@@ -10,7 +10,8 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { audit } from './audit.js';
-import { formatInstant, startInstant } from './time.js';
+import { formatInstant, formatWhen, startInstant } from './time.js';
+import { notify } from './notify.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const EVENTS = 'futebol.Events';
@@ -75,14 +76,12 @@ export async function openVoting(eventId, now = new Date()) {
     );
   }
   const until = formatInstant(openUntil, s.timeZone);
-  await INSERT.into('futebol.Notifications').entries(
-    players.map((player) => ({
-      player_ID: player,
-      title: `Votação aberta: ${event.title ?? 'jogo'}`.slice(0, 80),
-      text: `Dê nota para quem jogou com você${s.mvpEnabled !== false ? ' e escolha o craque' : ''}. Vale até ${until}.`,
-      link: '#/votacao',
-    })),
-  );
+  await notify(players, 'VOTING_OPEN', {
+    title: `Votação aberta: ${event.title ?? 'jogo'}`,
+    text: `Dê nota para quem jogou com você${s.mvpEnabled !== false ? ' e escolha o craque' : ''}. Vale até ${until}.`,
+    link: '#/votacao',
+    vars: { titulo: event.title ?? 'jogo', data: formatWhen(event, s.timeZone), prazo: until },
+  });
   await audit('OPEN_VOTING', 'Events', eventId, { voters: players.length, openUntil });
   return { voters: players.length, openUntil };
 }

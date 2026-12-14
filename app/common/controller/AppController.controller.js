@@ -1,8 +1,8 @@
 // Controller do App.view.xml dos dois apps (issue #8): ToolPage, menu lateral
 // e menu do avatar. O menu e o cabeçalho somem nas rotas públicas (login...).
 sap.ui.define(
-  ["./BaseController", "sap/ui/Device", "sap/ui/model/json/JSONModel"],
-  function (BaseController, Device, JSONModel) {
+  ["./BaseController", "sap/ui/Device", "sap/ui/model/json/JSONModel", "sap/ui/model/Filter", "sap/ui/model/FilterOperator"],
+  function (BaseController, Device, JSONModel, Filter, FilterOperator) {
     "use strict";
 
     return BaseController.extend("futebol.common.controller.AppController", {
@@ -13,17 +13,53 @@ sap.ui.define(
         this._oAppView = new JSONModel({
           chrome: false, // cabeçalho e menu visíveis (falso nas rotas públicas)
           sideExpanded: !Device.system.phone, // no celular o menu começa recolhido
-          selectedKey: ""
+          selectedKey: "",
+          unread: 0, // notificações não lidas (sino do app do jogador, #23)
+          unreadText: ""
         });
         this.setModel(this._oAppView, "appView");
 
         this.getRouter().attachRouteMatched(this._onRouteMatched, this);
         this.getRouter().attachBypassed(this._onBypassed, this);
+
+        // Sino (#23): só o app do jogador tem. Atualiza ao trocar de tela, a cada
+        // minuto e quando a tela de notificações marca alguma como lida.
+        if (this.byId("bellButton")) {
+          oComponent.getEventBus().subscribe("futebol", "notificationsChanged", this._refreshUnread, this);
+          this._iUnreadTimer = setInterval(this._refreshUnread.bind(this), 60000);
+        }
+      },
+
+      onExit: function () {
+        clearInterval(this._iUnreadTimer);
+      },
+
+      _refreshUnread: function () {
+        if (!this.byId("bellButton") || !this._oAppView.getProperty("/chrome")) {
+          return;
+        }
+        this.getModel().read("/MyNotifications/$count", {
+          filters: [new Filter("isRead", FilterOperator.EQ, false)],
+          groupId: "unread", // fora do lote "changes" e das ações
+          success: function (vCount) {
+            var iUnread = Number(vCount) || 0;
+            this._oAppView.setProperty("/unread", iUnread);
+            this._oAppView.setProperty("/unreadText", iUnread ? this.getText("notifications.bellUnread", [iUnread]) : "");
+          }.bind(this),
+          error: function () {
+            // Sem rede ou sessão expirada: o sino fica como estava; o guard cuida do login.
+          }
+        });
+      },
+
+      onOpenNotifications: function () {
+        this.navTo("notifications");
       },
 
       _onRouteMatched: function (oEvent) {
         var sRoute = oEvent.getParameter("name");
         this._oAppView.setProperty("/chrome", !this.getOwnerComponent().isPublicRoute(sRoute));
+        this._refreshUnread();
         // Rotas de detalhe (agenda/{id}) não estão no menu: fica marcado o item anterior.
         if (this._menuHasItem(sRoute)) {
           this._oAppView.setProperty("/selectedKey", sRoute);

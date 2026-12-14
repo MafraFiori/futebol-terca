@@ -2,6 +2,7 @@ using { futebol } from '../db/schema';
 using from './annotations/agenda';
 using from './annotations/home';
 using from './annotations/charges';
+using from './annotations/notifications';
 
 // Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
 // As próximas issues completam (#23 notificações, #32 gols...).
@@ -216,6 +217,26 @@ service PlayerService {
         votes       : Integer;
         resultsAt   : Timestamp; // quando a votação fecha e o rating sai
     }
+
+    // Notificações (#23; seção 6.7): os avisos do próprio jogador, gravados por
+    // srv/lib/notify.js. O sino conta as não lidas ($count com isRead eq false).
+    @restrict: [{ grant: ['READ', 'markAsRead'], where: 'player_ID = $user' }]
+    entity MyNotifications as projection on futebol.Notifications {
+        key ID,
+            player.ID as player_ID,
+            type,
+            title,
+            text,
+            link,
+            isRead,
+            createdAt,
+            virtual null as type_text : String(60),
+    } actions {
+        action markAsRead();
+    };
+
+    // Marca todas as não lidas do jogador; devolve quantas eram.
+    action markAllAsRead() returns Integer;
 
     // Seção 4.1: o último jogo realizado (Início e votação).
     @readonly

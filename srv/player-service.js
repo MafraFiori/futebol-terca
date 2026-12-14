@@ -17,7 +17,7 @@ import {
   decline,
 } from './lib/attendance.js';
 
-const { SELECT } = cds.ql;
+const { SELECT, UPDATE } = cds.ql;
 
 // Campos calculados da agenda: só são montados se a tela pediu algum deles.
 const FIGURES = [
@@ -27,7 +27,7 @@ const FIGURES = [
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, MyCharges, EventAttendees, MyBallots, BallotItems } = this.entities;
+    const { Me, MyEvents, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications } = this.entities;
 
     registerFixedValues(this);
 
@@ -75,6 +75,14 @@ export default class PlayerService extends cds.ApplicationService {
       return this.run(SELECT.one.from(BallotItems, keyOf(req)));
     }));
     this.on('submitVotes', guarded((req) => submitVotes(req.data.ballotId, req.user.id)));
+
+    // Notificações (#23): o @restrict já limita ao dono; o where repete por segurança.
+    this.on('markAsRead', MyNotifications, async (req) => {
+      await UPDATE('futebol.Notifications').set({ isRead: true }).where({ ID: keyOf(req), player_ID: req.user.id });
+    });
+    this.on('markAllAsRead', (req) =>
+      UPDATE('futebol.Notifications').set({ isRead: true }).where({ player_ID: req.user.id, isRead: false }),
+    );
 
     return super.init();
   }

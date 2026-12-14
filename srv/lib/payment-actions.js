@@ -8,8 +8,9 @@ import { audit } from './audit.js';
 import { chargePix } from './pix.js';
 import { CHARGE_CRITICALITY, isMonth, notifyNewCharge, money } from './charges.js';
 import { addDays, localDate } from './time.js';
+import { notify } from './notify.js';
 
-const { SELECT, INSERT, UPDATE } = cds.ql;
+const { SELECT, UPDATE } = cds.ql;
 const CHARGES = 'futebol.Charges';
 
 // De onde cada ação pode partir. Aprovar vale também para pendente/rejeitada:
@@ -111,11 +112,12 @@ async function act(req, action) {
     reject: ['Pagamento rejeitado', `O pagamento de ${what} foi rejeitado: ${reason}. Confira e envie de novo.`],
     cancel: ['Cobrança cancelada', `A cobrança ${what} foi cancelada.${reason ? ` Motivo: ${reason}` : ''}`],
   }[action];
-  await INSERT.into('futebol.Notifications').entries({
-    player_ID: charge.player_ID,
+  const type = { approve: 'PAYMENT_APPROVED', reject: 'PAYMENT_REJECTED', cancel: 'CHARGE_CANCELLED' }[action];
+  await notify(charge.player_ID, type, {
     title: note[0],
-    text: note[1].slice(0, 300),
+    text: note[1],
     link: `#/financeiro/${charge.ID}`,
+    vars: { titulo: charge.description ?? 'Cobrança', valor: money(charge.amount), motivo: reason },
   });
   const code = { approve: 'APPROVE_PAYMENT', reject: 'REJECT_PAYMENT', cancel: 'CANCEL_CHARGE' }[action];
   await audit(code, 'Charges', charge.ID, { from: charge.status, to: set.status, amount: charge.amount, reason: reason || undefined });

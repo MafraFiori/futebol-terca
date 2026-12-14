@@ -143,6 +143,18 @@ Sem SAP Launchpad, não existe o Notification Center do Fiori. Proposta em camad
 3. **(Fase 2) Web Push** com os apps instaláveis como PWA (service worker + VAPID, lib `web-push`).
 4. Botão "Compartilhar no WhatsApp" com texto pronto (deep link `wa.me`), sem integração paga.
 
+- **Como ficou (#23):**
+  - **`notify()`:** todo aviso passa por `notify(jogadores, tipo, { title, text, link, vars })` em `srv/lib/notify.js`. A regra do tipo (`NotificationRules`, uma linha por tipo, chave = tipo) decide entre o sino do app (`Notifications`, agora com `type`), o e-mail, ou os dois.
+  - **Fila de e-mails:** o e-mail entra na fila `EmailOutbox` dentro da transação da ação e só sai depois que ela grava: a ação não espera o provedor, e se ela falhar ninguém recebe aviso falso. A fila é esvaziada ao fim da ação, por um timer de 5 min e, depois, pelo job da #36.
+  - **Horário silencioso:** dentro dele (`quietHoursStart`/`quietHoursEnd`, no fuso do grupo, podendo virar a meia-noite), o e-mail espera o fim; o aviso no app sai na hora.
+  - **Falha no envio:** tenta de novo (até 5 vezes, com intervalo crescente). Os enviados ficam 30 dias na fila e saem.
+  - **Quem recebe e-mail:** só jogador ativo.
+  - **Convite e redefinição de senha:** não passam pela fila nem pela matriz. Saem na hora, porque o link tem token e prazo, mas usam os modelos editáveis.
+  - **Modelos (`EmailTemplates`, chave = tipo):** o corpo é texto simples, com parágrafos separados por linha em branco e as variáveis `{{nome}}`, `{{grupo}}`, `{{titulo}}`, `{{data}}`, `{{local}}`, `{{prazo}}`, `{{valor}}`, `{{motivo}}`, `{{quem}}`, `{{validade}}` e `{{link}}`, e não HTML. O layout (cores, botão) é do app. Variável desconhecida é recusada ao salvar. Parágrafo cujas variáveis vieram vazias some (ex.: "Motivo: {{motivo}}" sem motivo).
+  - **Padrões:** o seed cria 10 regras e 12 modelos, sem sobrescrever o que o admin mudou. Tudo vai para o app; e-mail para novo jogo, cobrança, pagamento aprovado e rejeitado (a rejeição pede ação do jogador). O tipo `CONFIRMATION_REMINDER` já tem regra e modelo; quem o dispara é o job da #36.
+  - **Admin:** Configurações → **Notificações** tem a matriz editável na tabela e os modelos, com **Enviar teste para mim** e **Restaurar padrão**. Toda mudança vai para a auditoria.
+  - **Jogador:** o sino no cabeçalho mostra as não lidas (`$count`), atualizado a cada troca de tela e a cada minuto. A tela Notificações tem **Marcar como lida**, **Marcar todas**, e tocar na linha marca como lida e abre o link.
+
 ### 3.5 PIX
 - O admin cadastra chaves PIX (`PixKeys`) e escolhe qual chave usar para **mensalidade** (configuração geral) e para **cada churrasco** (no evento).
 - Para cada cobrança, o backend gera o **BR Code estático "copia e cola"** (padrão EMV do Banco Central: chave, valor, nome do recebedor, cidade, txid e CRC16) em `srv/lib/pix.js`, e uma imagem de **QR Code** (lib `qrcode`) exposta por endpoint `GET /pix/qrcode/:chargeId.png`.

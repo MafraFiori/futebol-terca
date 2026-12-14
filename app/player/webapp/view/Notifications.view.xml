@@ -1,0 +1,51 @@
+<!-- Notificações do jogador (issue #23; seção 6.7). SmartFilterBar (tipo, lida)
+     + SmartTable de MyNotifications, das mais novas para as mais antigas. As não
+     lidas ficam marcadas na borda (highlight). Tocar na linha marca como lida e
+     abre o link; os botões marcam as selecionadas ou todas. -->
+<mvc:View controllerName="futebol.player.controller.Notifications"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.notifications}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbNotifications" entitySet="MyNotifications"
+          persistencyKey="futebol.player.notifications.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <smartTable:SmartTable id="stNotifications" entitySet="MyNotifications" smartFilterId="sfbNotifications"
+        tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+        enableAutoBinding="true" showRowCount="false" demandPopin="true" header=" "
+        requestAtLeastFields="ID,isRead,link" dataReceived=".onDataReceived"
+        class="sapUiResponsiveContentPadding">
+        <smartTable:customToolbar>
+          <OverflowToolbar design="Transparent">
+            <ToolbarSpacer/>
+            <Button id="btnMarkRead" text="{i18n>notifications.markRead}" icon="sap-icon://accept"
+              enabled="{notificationsView>/hasSelection}" press=".onMarkRead"/>
+            <Button id="btnMarkAll" text="{i18n>notifications.markAll}" icon="sap-icon://complete"
+              enabled="{= ${appView>/unread} > 0 }" press=".onMarkAll"/>
+          </OverflowToolbar>
+        </smartTable:customToolbar>
+        <Table id="tblNotifications" mode="MultiSelect" growing="true" growingThreshold="30" sticky="ColumnHeaders"
+          itemPress=".onItemPress" selectionChange=".onSelectionChange" updateFinished=".onUpdateFinished">
+          <noData>
+            <IllustratedMessage id="emptyNotifications" illustrationType="sapIllus-NoNotifications"
+              title="{i18n>notifications.empty}" description="{i18n>notifications.emptyHint}"
+              enableVerticalResponsiveness="true"/>
+          </noData>
+        </Table>
+      </smartTable:SmartTable>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

@@ -4,6 +4,7 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { audit } from './audit.js';
+import { notify } from './notify.js';
 import { addDays, addMinutes, startInstant, formatWhen, formatInstant } from './time.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
@@ -157,14 +158,16 @@ async function publish(req) {
       fresh.map((p) => ({ event_ID: event.ID, player_ID: p.ID, status: 'PENDING', position: p.position })),
     );
     const when = formatWhen(event, tz);
-    const deadline = event.confirmationDeadline ? ` Confirme até ${formatInstant(event.confirmationDeadline, tz)}.` : '';
-    await INSERT.into('futebol.Notifications').entries(
-      fresh.map((p) => ({
-        player_ID: p.ID,
-        title: `Novo evento: ${event.title}`.slice(0, 80),
-        text: `${when}${event.location ? `, ${event.location}` : ''}.${deadline}`.slice(0, 300),
+    const until = event.confirmationDeadline ? formatInstant(event.confirmationDeadline, tz) : '';
+    await notify(
+      fresh.map((p) => p.ID),
+      'NEW_EVENT',
+      {
+        title: `Novo evento: ${event.title}`,
+        text: `${when}${event.location ? `, ${event.location}` : ''}.${until ? ` Confirme até ${until}.` : ''}`,
         link: `#/agenda/${event.ID}`,
-      })),
+        vars: { titulo: event.title, data: when, local: event.location, prazo: until },
+      },
     );
   }
 
@@ -192,16 +195,17 @@ async function cancel(req) {
     const attendees = await SELECT.from('futebol.Attendances')
       .columns('player_ID')
       .where({ event_ID: event.ID, status: { '!=': 'DECLINED' }, player_ID: { '!=': null } });
-    if (attendees.length) {
-      await INSERT.into('futebol.Notifications').entries(
-        attendees.map((a) => ({
-          player_ID: a.player_ID,
-          title: `Cancelado: ${event.title}`.slice(0, 80),
-          text: `O evento de ${formatWhen(event, tz)} foi cancelado.${reason ? ` Motivo: ${reason}` : ''}`.slice(0, 300),
-          link: `#/agenda/${event.ID}`,
-        })),
-      );
-    }
+    const when = formatWhen(event, tz);
+    await notify(
+      attendees.map((a) => a.player_ID),
+      'EVENT_CANCELLED',
+      {
+        title: `Cancelado: ${event.title}`,
+        text: `O evento de ${when} foi cancelado.${reason ? ` Motivo: ${reason}` : ''}`,
+        link: `#/agenda/${event.ID}`,
+        vars: { titulo: event.title, data: when, motivo: reason },
+      },
+    );
     notified = attendees.length;
   }
 

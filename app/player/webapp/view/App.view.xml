@@ -2,7 +2,7 @@
      menu lateral e a área das páginas (NavContainer "pages", alvo do router).
      Cabeçalho e menu somem nas rotas públicas (appView>/chrome). -->
 <mvc:View controllerName="futebol.common.controller.AppController"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:tnt="sap.tnt"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:tnt="sap.tnt" xmlns:core="sap.ui.core"
   xmlns:custom="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"
   displayBlock="true" height="100%">
   <tnt:ToolPage id="toolPage" sideExpanded="{appView>/sideExpanded}">
@@ -13,6 +13,17 @@
         </Button>
         <Title text="{i18n>appTitle}" level="H1" wrapping="false" class="ftAppTitle"/>
         <ToolbarSpacer/>
+        <!-- Sino (#23): conta as notificações não lidas (AppController._refreshUnread). -->
+        <Button id="bellButton" icon="sap-icon://bell" type="Transparent" press=".onOpenNotifications"
+          tooltip="{= ${appView>/unread} > 0 ? ${i18n>notifications.bellUnread} : ${i18n>route.notifications} }"
+          ariaDescribedBy="bellCount" class="ftBell">
+          <customData>
+            <BadgeCustomData key="badge" value="{= ${appView>/unread} > 99 ? '99+' : String(${appView>/unread}) }"
+              visible="{= ${appView>/unread} > 0 }" animation="Update"/>
+          </customData>
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Button>
+        <core:InvisibleText id="bellCount" text="{appView>/unreadText}"/>
         <Avatar initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
           displaySize="XS" press=".onOpenUserMenu" tooltip="{i18n>menu.user}">
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
