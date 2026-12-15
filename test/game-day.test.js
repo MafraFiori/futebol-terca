@@ -289,7 +289,7 @@ describe("sorteio e atrasado", () => {
     const { att, teams } = await published(true);
     expect((await late("bia", att.caio)).data.teamId).toBe(teams[1]); // o de espera não conta
     const team = await cds.db.run(SELECT.one.from("futebol.Teams", teams[1]));
-    expect([Number(team.totalStrength), Number(team.avgStrength)]).toEqual([19.5, 9.75]);
+    expect([Number(team.totalStrength), Number(team.avgStrength)]).toEqual([7.5, 3.75]); // Bia 3 + Caio 4,5
     await cds.db.run(UPDATE("futebol.Players", ids.caio).set({ rating: null }));
   });
 

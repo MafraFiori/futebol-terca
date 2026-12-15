@@ -1100,6 +1100,18 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 - **Atrasado:** com os times publicados, **Pôr num time** leva ao time de espera (criado se não existir) ou ao de menor força total, conforme `latecomerGoesTo`. Os outros times não mudam.
 - **Tela:** `GameDay` no app do jogador, aberta pelo botão **Dia do jogo** (Início, detalhe do evento e detalhe do evento no admin), relida a cada 30 s. Quem não organiza vê só confirmados e fila. Times, troca, publicação e item de menu ficam para a #31.
 
+**Como ficou (#30): algoritmo do sorteio**
+- **Três arquivos:** `srv/lib/draw.js` é a função pura (semente → times), `srv/lib/strength.js` calcula a força e `srv/lib/team-draw.js` lê os dados e grava. A ação é `PlayerService.drawTeams(eventId)`, para quem tem `canDraw`; o botão entra na #31.
+- **Força:** média dos últimos N jogos avaliados. Sem jogo avaliado, vale o rating, depois a nota inicial, depois a nota do novato (convidado usa sempre esta). Com `statsWeight`, soma peso × gols + assistências por jogo, de 0 a 1 em relação ao melhor entre os presentes.
+- **Times:** no automático, linha ÷ jogadores por time, com **no mínimo 2 times** (10 de linha viram 5 × 5). Se há menos gente que o formato pede, os times ficam menores.
+- **Quem espera:** os **últimos a chegar**. Goleiro a mais também espera; com *Distribuir*, joga na linha.
+- **Faltou goleiro, com rodízio:** o time recebe um de linha a mais, se houver sobra, e quem chegou por último nele começa no gol (`Attendances.rotatingGoalkeeper`).
+- **Custo:** desvio-padrão da força total em % da média (peso 1), posições com diferença maior que 1 (0,5 cada), proporção de duplas repetidas (2) e restrição quebrada (1000). Nos testes, com 12 a 35 pessoas, a diferença entre os times fica abaixo de 5%.
+- **Variedade:** a tolerância é aplicada sobre o custo da melhor solução, com piso de 30. Sem o piso, um melhor custo perto de zero repetiria sempre os mesmos times.
+- **Semente:** gerada no servidor, nunca enviada pelo app. `DrawLogs.parameters` guarda a entrada completa, então qualquer sorteio pode ser refeito e conferido.
+- **Rascunho:** até publicar, pode sortear de novo (cada sorteio vira um `DrawLogs`) e o app não mostra o time de ninguém. Quem é marcado como falta ou desiste sai do time, e a força dele é recalculada.
+- **Outros modos:** Aleatório e Ordem de chegada respeitam um goleiro por time e ignoram restrições e duplas. Capitães ficou para depois: a ação avisa para escolher outro modo.
+
 ### 7.0.3 Artilharia e assistências (preenchidas pelos jogadores)
 
 **Lançamento ("súmula colaborativa")**

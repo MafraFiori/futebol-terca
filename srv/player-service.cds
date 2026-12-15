@@ -280,8 +280,9 @@ service PlayerService {
             present,
             arrivalOrder,
             checkedInAt,
-            team.ID         as team_ID,
-            team.name       as teamName,
+            // Antes de publicar (#31), o sorteio é rascunho e não aparece aqui.
+            case when event.teamsPublished = true then team.ID end   as team_ID  : UUID,
+            case when event.teamsPublished = true then team.name end as teamName : String(30),
             virtual null as status_text   : String(60),
             virtual null as position_text : String(60),
     } where event.eventType.category = 'MATCH';
@@ -303,6 +304,18 @@ service PlayerService {
                            hostId : UUID) returns CheckInResult;
     // Times já publicados: põe o atrasado num time, sem refazer o sorteio.
     action addLatecomer(attendanceId : UUID) returns CheckInResult;
+
+    // Sortear times (#30; srv/lib/team-draw.js): grava DrawLogs e Teams, ainda sem
+    // publicar. Pode repetir até publicar; cada sorteio fica registrado.
+    action drawTeams(eventId : UUID) returns DrawResult;
+
+    type DrawResult {
+        drawNumber        : Integer;       // 1º, 2º... sorteio deste jogo
+        teamCount         : Integer;       // sem o time de espera
+        waitingCount      : Integer;       // pessoas no time de espera
+        balancePct        : Decimal(5, 2); // (maior - menor) / média da força total
+        brokenConstraints : Integer;       // restrições que não deu para cumprir
+    }
 
     type CheckInResult {
         attendanceId : UUID;

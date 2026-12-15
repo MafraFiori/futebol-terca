@@ -12,6 +12,7 @@ import { isOpen, updateBallotItem, submitVotes } from './lib/voting.js';
 import {
   gameDayAccess, visibleGames, isGameDay, selfCheckInRule, selfCheckIn, checkIn, addArrivedPlayer, addArrivedGuest, addLatecomer,
 } from './lib/game-day.js';
+import { drawTeams } from './lib/team-draw.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -58,6 +59,7 @@ export default class PlayerService extends cds.ApplicationService {
     this.on('addArrivedPlayer', (req) => addArrivedPlayer(req, req.data.eventId, req.data.playerId));
     this.on('addArrivedGuest', (req) => addArrivedGuest(req, req.data.eventId));
     this.on('addLatecomer', (req) => addLatecomer(req, req.data.attendanceId));
+    this.on('drawTeams', (req) => drawTeams(req, req.data.eventId)); // #30
     this.before('READ', GameDays, async (req) => {
       const { seen } = await visibleGames(req.user, await settings.getAll());
       if (seen) req.query.where({ ID: { in: seen } });

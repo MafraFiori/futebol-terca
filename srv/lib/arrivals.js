@@ -2,6 +2,8 @@
 // evento, sem buracos. Quem chama já travou a linha do evento (lockEvent), então
 // dois check-ins ao mesmo tempo são numerados um depois do outro.
 import cds from '@sap/cds';
+import * as settings from './settings.js';
+import { refreshTeam } from './strength.js';
 
 const { SELECT, UPDATE } = cds.ql;
 const ATTENDANCES = 'futebol.Attendances';
@@ -16,13 +18,14 @@ export async function recordArrival(attendance, now = new Date()) {
 }
 
 /**
- * Desfaz a chegada e fecha o buraco na ordem.
+ * Desfaz a chegada, fecha o buraco na ordem e tira a pessoa do time sorteado.
  * @param present false = marcado como Faltou; null = volta a "ainda não chegou"
  */
 export async function clearArrival(attendanceId, present = null) {
-  const current = await SELECT.one.from(ATTENDANCES).columns('event_ID', 'arrivalOrder').where({ ID: attendanceId });
+  const current = await SELECT.one.from(ATTENDANCES).columns('event_ID', 'arrivalOrder', 'team_ID').where({ ID: attendanceId });
   if (!current) return;
-  await UPDATE(ATTENDANCES, attendanceId).set({ present, arrivalOrder: null, checkedInAt: null });
+  await UPDATE(ATTENDANCES, attendanceId).set({ present, arrivalOrder: null, checkedInAt: null, team_ID: null, rotatingGoalkeeper: false });
+  if (current.team_ID) await refreshTeam(current.team_ID, await settings.getAll());
   if (!current.arrivalOrder) return;
   await UPDATE(ATTENDANCES)
     .set({ arrivalOrder: { '-=': 1 } })

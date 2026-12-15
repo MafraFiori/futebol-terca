@@ -19,6 +19,8 @@ import { chargeDropIn } from './charges.js';
 import { recordArrival, clearArrival } from './arrivals.js';
 import { isMatch, loadEvent, lockEvent, closeGap, chargeGuest, positionOf } from './attendance.js';
 import { addParticipant } from './guests.js';
+import { bibColor } from './draw.js';
+import { refreshTeam } from './strength.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
 const ATTENDANCES = 'futebol.Attendances';
@@ -75,13 +77,18 @@ function closedReason(event, s, now) {
   return null;
 }
 
-/** Trava o jogo e confere permissão e estado para as ações do organizador. */
-async function openForManager(req, eventId) {
+/**
+ * Trava o jogo e confere permissão e estado para as ações do organizador.
+ * @param need 'canCheckIn' (marcar chegada) ou 'canDraw' (sortear, #30)
+ */
+export async function openForManager(req, eventId, need = 'canCheckIn') {
   const s = await settings.getAll();
   await lockEvent(eventId);
   const event = await loadEvent(eventId);
   if (!event) return req.reject(404, 'Jogo não encontrado');
-  if (!(await gameDayAccess(event, req.user, s)).canCheckIn) return req.reject(403, 'Só o organizador do dia ou um admin pode fazer isso');
+  if (!(await gameDayAccess(event, req.user, s))[need]) {
+    return req.reject(403, need === 'canDraw' ? 'Você não tem permissão para sortear os times deste jogo' : 'Só o organizador do dia ou um admin pode fazer isso');
+  }
   const closed = closedReason(event, s, Date.now());
   if (closed) return req.reject(409, closed);
   return { event, s };
@@ -160,7 +167,7 @@ export async function checkIn(req, attendanceId, arrived) {
     arrivalOrder = await arrive(event, attendance, s);
   } else {
     if (attendance.status !== 'CONFIRMED') return req.reject(409, 'Só quem confirmou pode ser marcado como falta');
-    if (attendance.team_ID) return req.reject(409, 'Esta pessoa já está num time publicado');
+    if (event.teamsPublished && attendance.team_ID) return req.reject(409, 'Esta pessoa já está num time publicado');
     await clearArrival(attendanceId, false);
   }
   await audit('CHECK_IN', 'Attendances', attendanceId, { event: event.ID, arrived, included: arrived && attendance.status !== 'CONFIRMED' });
@@ -211,14 +218,6 @@ export function drawPool(eventId) {
     .orderBy('arrivalOrder');
 }
 
-/** Força usada para encaixar o atrasado: rating, nota inicial ou a do novato. */
-async function strengthOf(attendance, s) {
-  const player = attendance.player_ID
-    ? await SELECT.one.from('futebol.Players').columns('rating', 'initialRating').where({ ID: attendance.player_ID })
-    : null;
-  return Number(player?.rating) || Number(player?.initialRating) || Number(s.defaultNewcomerRating) || 0;
-}
-
 /**
  * Atrasado com os times já publicados: vai para o time de espera (criado se não
  * existe) ou para o mais fraco (menor força total), conforme a configuração.
@@ -240,17 +239,14 @@ export async function addLatecomer(req, attendanceId) {
     team = teams.find((t) => t.standby);
     if (!team) {
       const number = Math.max(0, ...teams.map((t) => t.number ?? 0)) + 1;
-      const color = String(s.bibColors ?? '').split(',')[number - 1]?.trim().slice(0, 20) || null;
-      team = { ID: cds.utils.uuid(), event_ID: event.ID, number, name: 'Time de espera', color, totalStrength: 0, avgStrength: 0, standby: true };
+      team = { ID: cds.utils.uuid(), event_ID: event.ID, number, name: 'Time de espera', color: bibColor(s.bibColors, number - 1), totalStrength: 0, avgStrength: 0, standby: true };
       await INSERT.into(TEAMS).entries(team);
     }
   }
 
   const arrivalOrder = await arrive(event, attendance, s);
   await UPDATE(ATTENDANCES, attendanceId).set({ team_ID: team.ID });
-  const members = Number((await SELECT.one.from(ATTENDANCES).columns('count(*) as n').where({ team_ID: team.ID })).n);
-  const total = Number(team.totalStrength ?? 0) + (await strengthOf(attendance, s));
-  await UPDATE(TEAMS, team.ID).set({ totalStrength: total.toFixed(2), avgStrength: (total / members).toFixed(2) });
+  await refreshTeam(team.ID, s);
   await audit('ADD_LATECOMER', 'Attendances', attendanceId, { event: event.ID, team: team.name ?? team.number });
   return { attendanceId, present: true, arrivalOrder, teamId: team.ID, teamName: team.name ?? `Time ${team.number}` };
 }
