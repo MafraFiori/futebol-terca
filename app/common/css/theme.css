@@ -180,3 +180,31 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
 .ftCover {
   border-radius: 0.5rem;
 }
+
+/* Dia do jogo (#29): "Cheguei" grande, fácil de tocar na quadra. */
+.ftGameDay {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+.ftArrivedButton.sapMBtn,
+.ftArrivedButton .sapMBtnInner {
+  height: 4.5rem;
+}
+.ftArrivedButton .sapMBtnInner {
+  border-radius: 1rem;
+}
+.ftArrivedButton .sapMBtnInner {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+.ftArrivedButton .sapMBtnContent,
+.ftArrivedButton .sapMBtnIcon {
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.ftArrivalName {
+  flex: 1 1 11rem;
+  min-width: 11rem;
+}

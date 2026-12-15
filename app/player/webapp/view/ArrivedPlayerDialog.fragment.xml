@@ -1,0 +1,8 @@
+<!-- Jogador do grupo que apareceu sem ter sido chamado (issue #29). Quem foi
+     chamado já está na lista da tela, com o botão Incluir. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <SelectDialog id="arrivedPlayerDialog" title="{i18n>gameDay.addPlayerTitle}" noDataText="{i18n>gameDay.noPlayers}"
+    items="{path: 'arrived>/players', templateShareable: false}" search=".onSearchPlayer" liveChange=".onSearchPlayer" confirm=".onPlayerChosen" growing="false">
+    <StandardListItem title="{arrived>name}" description="{arrived>fullName}"/>
+  </SelectDialog>
+</core:FragmentDefinition>

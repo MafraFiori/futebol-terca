@@ -1,0 +1,84 @@
+<!-- Dia do jogo (issue #29; seções 6.6 e 7.0.2). Para todos: o botão grande
+     "Cheguei" (ou por que ainda não dá) e a lista de chegada. Para o organizador
+     do dia e o admin, na mesma tela: Chegou / Faltou em cada pessoa, incluir quem
+     apareceu sem confirmar e, com os times publicados, pôr o atrasado num time.
+     Sortear, trocar e publicar entram na #31. Os dados vêm do modelo JSON "day",
+     relido a cada 30 s: várias pessoas fazem check-in ao mesmo tempo. -->
+<mvc:View controllerName="futebol.player.controller.GameDay"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  height="100%">
+  <f:DynamicPage id="page" headerExpanded="true" toggleHeaderOnTitleClick="false" busyIndicatorDelay="200">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.gameDay}" level="H2"/>
+        </f:heading>
+        <f:snappedContent>
+          <Text text="{day>/countText}"/>
+        </f:snappedContent>
+        <f:actions>
+          <Button id="btnRefreshDay" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>gameDay.refresh}" press=".onRefresh"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <VBox>
+          <Title id="dayTitle" text="{day>/game/title}" level="H3" wrapping="true"/>
+          <Text id="dayWhen" text="{day>/whenText}" wrapping="true"/>
+          <Text id="dayOrganizer" text="{i18n>gameDay.organizer} {day>/game/organizerName}" visible="{= !!${day>/game/organizerName} }"
+            class="ftHint"/>
+        </VBox>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <VBox class="ftGameDay">
+        <VBox alignItems="Stretch" class="sapUiSmallMarginBottom" visible="{day>/invited}">
+          <Button id="btnArrived" text="{i18n>gameDay.arrived}" icon="sap-icon://map" type="Emphasized" width="100%"
+            class="ftArrivedButton" visible="{= !!${day>/game/canSelfCheckIn} }" press=".onArrived"/>
+          <HBox justifyContent="Center" visible="{= !!${day>/game/myPresent} }">
+            <ObjectStatus id="myArrival" text="{day>/game/selfCheckInHint}" state="Success" icon="sap-icon://accept" inverted="true"
+              class="sapMObjectStatusLarge"/>
+          </HBox>
+          <MessageStrip id="arrivedHint" text="{day>/game/selfCheckInHint}" type="Information" showIcon="true"
+            visible="{= !${day>/game/canSelfCheckIn} &amp;&amp; !${day>/game/myPresent} &amp;&amp; !!${day>/game/selfCheckInHint} }"/>
+        </VBox>
+        <!-- Quem apareceu sem confirmar: fora da toolbar, para não se esconder no "…" do celular. -->
+        <HBox wrap="Wrap" class="sapUiTinyMarginBottom" visible="{= !!${day>/game/canCheckIn} }">
+          <Button id="btnAddPlayer" text="{i18n>gameDay.addPlayer}" icon="sap-icon://add-employee" press=".onAddPlayer"
+            class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/>
+          <Button id="btnAddGuest" text="{i18n>gameDay.addGuest}" icon="sap-icon://add-employee" press=".onAddGuest" class="sapUiTinyMarginBottom"/>
+        </HBox>
+        <List id="arrivalList" noDataText="{i18n>gameDay.empty}" sticky="HeaderToolbar" growing="false"
+          items="{path: 'day>/people', sorter: {path: 'section', group: '.groupOf'}, templateShareable: false}">
+          <headerToolbar>
+            <OverflowToolbar>
+              <Title id="countTitle" text="{day>/countText}" level="H4"/>
+            </OverflowToolbar>
+          </headerToolbar>
+          <CustomListItem highlight="{= ${day>mine} ? 'Success' : 'None' }">
+            <FlexBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+              <HBox alignItems="Center" class="ftArrivalName">
+                <Text text="{day>number}" class="ftDashRank" visible="{= !!${day>number} }"/>
+                <Avatar initials="{path: 'day>name', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"/>
+                <VBox>
+                  <Text text="{day>name}" class="ftDashName"/>
+                  <Text text="{day>detail}" class="ftHint" wrapping="true"/>
+                </VBox>
+              </HBox>
+              <HBox wrap="Wrap" visible="{= ${day>canMark} || ${day>canInclude} || ${day>canTeam} }">
+                <Button text="{i18n>gameDay.markArrived}" type="{= ${day>present} === true ? 'Accept' : 'Default' }" visible="{day>canMark}"
+                  press=".onMarkArrived" class="sapUiTinyMarginEnd"/>
+                <Button text="{i18n>gameDay.markMissed}" type="{= ${day>present} === false ? 'Reject' : 'Default' }" visible="{day>canMark}"
+                  press=".onMarkMissed"/>
+                <Button text="{i18n>gameDay.include}" icon="sap-icon://add" visible="{day>canInclude}" press=".onInclude"/>
+                <Button text="{i18n>gameDay.addToTeam}" icon="sap-icon://soccer" type="Emphasized" visible="{day>canTeam}" press=".onAddToTeam"
+                  class="sapUiTinyMarginBegin"/>
+              </HBox>
+            </FlexBox>
+          </CustomListItem>
+        </List>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

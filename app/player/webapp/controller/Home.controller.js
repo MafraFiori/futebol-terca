@@ -134,6 +134,10 @@ sap.ui.define(
         }
       },
 
+      onGameDay: function () {
+        this.navTo("gameDay", { eventId: this._oNext.eventId });
+      },
+
       onGoCharges: function () {
         this.navTo("charges");
       },

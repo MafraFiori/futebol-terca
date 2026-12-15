@@ -15,6 +15,7 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { audit } from './audit.js';
+import { clearArrival } from './arrivals.js';
 import { cancelGuestGame } from './charges.js';
 import { chargesPerPerson, guestTier, syncCharges } from './event-charges.js';
 import {
@@ -217,6 +218,7 @@ async function release(event, rows, hostId, s) {
   await UPDATE(ATTENDANCES)
     .set({ status: 'DECLINED', waitlistPosition: null, respondedAt: new Date().toISOString() })
     .where({ ID: { in: rows.map((r) => r.ID) } });
+  for (const r of rows) await clearArrival(r.ID); // se já tinha feito check-in (#29)
   // Da última posição para a primeira: cada uma fecha o próprio buraco.
   const queued = rows.filter((r) => r.status === 'WAITLIST').sort((a, b) => b.waitlistPosition - a.waitlistPosition);
   for (const r of queued) await closeGap(event, r, r.waitlistPosition);
@@ -231,8 +233,9 @@ async function release(event, rows, hostId, s) {
  * Adicionar participante (admin): convidado ou avulso sem login, com um
  * responsável pela cobrança ou "sem cobrança" (hostId vazio). Não conta no
  * limite do jogador nem espera o prazo: entra se há vaga, senão na fila.
+ * Com `onSite` (chegou na hora do jogo, #29), entra mesmo com as vagas cheias.
  */
-export async function addParticipant(req, eventId) {
+export async function addParticipant(req, eventId, { onSite = false } = {}) {
   const { hostId, priceTierId } = req.data;
   const data = guestData(req.data);
   if (data.error) return req.reject(400, data.error, data.target);
@@ -254,7 +257,7 @@ export async function addParticipant(req, eventId) {
   const counts = (await confirmedCounts([eventId]))[eventId];
   const scope = scopeOf(event, data);
   const max = capacity(event, scope);
-  const status = max === null || counts[scope] < max ? 'CONFIRMED' : 'WAITLIST';
+  const status = onSite || max === null || counts[scope] < max ? 'CONFIRMED' : 'WAITLIST';
 
   const added = await enroll(req, event, { hostId: hostId || null, data, status, priceTierId });
   if (!added?.attendanceId) return added;

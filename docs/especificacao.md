@@ -1090,6 +1090,16 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 
 *4. Resultado:* times com força total e média, indicador de equilíbrio `(maior − menor) ÷ média`, seed e parâmetros usados, tudo gravado em `DrawLogs`.
 
+**Como ficou (#29): check-in, organizador do dia e ordem de chegada**
+- **Cheguei:** só para quem está confirmado, com `selfCheckin` ligado e dentro da janela (`checkinMinBefore` / `checkinMinAfter`). O número de chegada é dado com o jogo travado, então dois toques ao mesmo tempo não repetem número. Fora da janela, a tela diz quando abre ou que já fechou.
+- **Organizador do dia:** o admin escolhe (ou tira) no detalhe do evento; qualquer jogador ativo serve. Ainda não há aviso automático para quem foi escolhido.
+- **Chegou / Faltou:** admin e organizador marcam a partir do dia do jogo, até ele ser encerrado ou cancelado, sem depender da janela do Cheguei. Faltou mantém a pessoa como confirmada, tira da ordem de chegada e fecha o buraco na numeração; quem desiste depois de chegar também sai da ordem.
+- **Quem apareceu sem confirmar:** incluído na hora, vira confirmado **mesmo com as vagas cheias** (o sorteio trata a sobra) e gera a cobrança normal (diária do avulso, convidado no nome de quem trouxe). Convidado "sem cobrança" só pelo admin.
+- **Permissão** (`gameDayAccess`, em `srv/lib/game-day.js`, a mesma para #30 e #31): admin faz tudo; o organizador sempre marca a chegada e sorteia se `whoDraws` não for `ADMIN`; com `CONFIRMED`, qualquer confirmado **que já fez check-in** marca a chegada e sorteia.
+- **Sorteio:** `drawPool` devolve só confirmados com check-in, na ordem de chegada; a #30 deve usar apenas essa lista.
+- **Atrasado:** com os times publicados, **Pôr num time** leva ao time de espera (criado se não existir) ou ao de menor força total, conforme `latecomerGoesTo`. Os outros times não mudam.
+- **Tela:** `GameDay` no app do jogador, aberta pelo botão **Dia do jogo** (Início, detalhe do evento e detalhe do evento no admin), relida a cada 30 s. Quem não organiza vê só confirmados e fila. Times, troca, publicação e item de menu ficam para a #31.
+
 ### 7.0.3 Artilharia e assistências (preenchidas pelos jogadores)
 
 **Lançamento ("súmula colaborativa")**

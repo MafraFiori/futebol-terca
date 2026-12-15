@@ -60,6 +60,10 @@ sap.ui.define(
         presence.decline(this, this._row()).then(this._afterAnswer.bind(this));
       },
 
+      onGameDay: function () {
+        this.navTo("gameDay", { eventId: this._sEventId });
+      },
+
       onGoAgenda: function () {
         this.navTo("agenda");
       },

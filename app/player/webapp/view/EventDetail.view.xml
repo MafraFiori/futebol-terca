@@ -71,6 +71,9 @@
             icon="sap-icon://tag" class="sapUiTinyMarginTop"/>
         </VBox>
         <VBox class="sapUiSmallMarginBottom" width="20rem">
+          <!-- #29: no dia, leva ao "Cheguei" e à lista de chegada. -->
+          <Button id="btnGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer" type="Emphasized"
+            visible="{= !!${isGameDay} }" press=".onGameDay" class="sapUiTinyMarginBottom"/>
           <HBox wrap="Wrap">
             <Button id="btnGoing" icon="sap-icon://accept" type="Accept" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
               text="{= ${confirmGoesToWaitlist} ? ${i18n>agenda.joinWaitlist} : ${i18n>agenda.confirm} }"

@@ -81,6 +81,7 @@ annotate PlayerService.MyEvents with @(
     canDecline            @UI.Hidden  @UI.HiddenFilter;
     declineHint           @UI.Hidden  @UI.HiddenFilter;
     // #27: convidados
+    isGameDay             @UI.Hidden  @UI.HiddenFilter; // #29
     guestsLeft            @UI.Hidden  @UI.HiddenFilter;
     guestHint             @UI.Hidden  @UI.HiddenFilter;
     guestRules            @UI.Hidden  @UI.HiddenFilter;

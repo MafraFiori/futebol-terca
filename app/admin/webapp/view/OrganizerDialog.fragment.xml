@@ -1,0 +1,7 @@
+<!-- Organizador do dia (issue #29): quem marca a chegada na quadra. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <SelectDialog id="organizerDialog" title="{i18n>event.organizerChoose}" search=".onSearchOrganizer" liveChange=".onSearchOrganizer" confirm=".onOrganizerChosen" growingThreshold="100"
+    items="{path: '/Players', filters: [{path: 'status', operator: 'EQ', value1: 'ACTIVE'}], sorter: {path: 'fullName'}, parameters: {select: 'ID,fullName,nickname'}}">
+    <StandardListItem title="{fullName}" description="{nickname}"/>
+  </SelectDialog>
+</core:FragmentDefinition>

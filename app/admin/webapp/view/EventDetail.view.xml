@@ -58,6 +58,10 @@
           <!-- #26: ninguém mais confirma; no rateio, gera as cobranças. -->
           <Button id="btnCloseList" text="{i18n>event.closeList}" icon="sap-icon://locked"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'OPEN' }" press=".onCloseList"/>
+          <!-- #29: check-in e lista de chegada, na tela do app do jogador. -->
+          <Button id="btnGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer"
+            visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; (${status} === 'OPEN' || ${status} === 'CLOSED') }"
+            press=".onGameDay"/>
           <!-- #28: arrecadado x custo real, com as despesas do evento. -->
           <Button id="btnAccount" text="{i18n>account.title}" icon="sap-icon://lead"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'DRAFT' }" press=".onAccount"/>
@@ -94,6 +98,16 @@
           <ObjectStatus id="votingField" icon="sap-icon://favorite"
             state="{= ${votingClosedAt} ? 'None' : 'Information' }"
             text="{parts: ['ballotsSubmitted', 'ballotsTotal', 'votingOpenUntil', 'votingClosedAt'], formatter: '.votingText'}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= ${eventCategory} === 'MATCH' }">
+          <Label text="{i18n>event.organizer}"/>
+          <HBox alignItems="Center">
+            <Text id="organizerField" text="{= ${organizerName} || ${i18n>event.organizerNone} }"/>
+            <Button id="btnOrganizer" icon="sap-icon://edit" type="Transparent" tooltip="{i18n>event.organizerChoose}"
+              visible="{= ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }" press=".onChooseOrganizer"/>
+            <Button id="btnOrganizerClear" icon="sap-icon://decline" type="Transparent" tooltip="{i18n>event.organizerRemove}"
+              visible="{= !!${organizerName} &amp;&amp; ${status} !== 'COMPLETED' &amp;&amp; ${status} !== 'CANCELLED' }" press=".onClearOrganizer"/>
+          </HBox>
         </VBox>
         <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${linkedGame_ID} }">
           <Label text="{i18n>event.linkedGame}"/>

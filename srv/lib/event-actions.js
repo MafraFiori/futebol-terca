@@ -6,6 +6,7 @@ import * as settings from './settings.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { loadEvent, fillSpots } from './attendance.js';
+import { setOrganizer } from './game-day.js';
 import { addParticipant, removeGuest } from './guests.js';
 import { eventAccounts, eventAccount, balanceText } from './accountability.js';
 import { closeList } from './event-charges.js';
@@ -90,6 +91,11 @@ export function register(srv) {
   srv.on('addParticipant', Events, (req) => {
     const key = req.params.at(-1);
     return addParticipant(req, key?.ID ?? key);
+  });
+  // Organizador do dia (#29): faz o check-in e, conforme a configuração, sorteia.
+  srv.on('setOrganizer', Events, (req) => {
+    const key = req.params.at(-1);
+    return setOrganizer(req, key?.ID ?? key);
   });
   srv.on('removeGuest', Attendances, (req) => {
     const key = req.params.at(-1);

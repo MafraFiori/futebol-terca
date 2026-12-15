@@ -9,6 +9,9 @@ import { CHARGE_CRITICALITY, informPayment } from './lib/charges.js';
 import { chargePix } from './lib/pix.js';
 import { priceInfo } from './lib/event-charges.js';
 import { isOpen, updateBallotItem, submitVotes } from './lib/voting.js';
+import {
+  gameDayAccess, visibleGames, isGameDay, selfCheckInRule, selfCheckIn, checkIn, addArrivedPlayer, addArrivedGuest, addLatecomer,
+} from './lib/game-day.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -25,12 +28,12 @@ const { SELECT, UPDATE } = cds.ql;
 const FIGURES = [
   'statusCriticality', 'confirmedCount', 'outfieldConfirmed', 'goalkeeperConfirmed', 'totalSlots', 'spotsLeft', 'slotsPercent',
   'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint', 'priceInfo',
-  'guestsLeft', 'guestHint', 'guestRules', 'myGuests',
+  'guestsLeft', 'guestHint', 'guestRules', 'myGuests', 'isGameDay',
 ];
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications } = this.entities;
+    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications, GameDays, GameDayPeople, GameDayPlayers } = this.entities;
 
     registerFixedValues(this);
 
@@ -47,6 +50,30 @@ export default class PlayerService extends cds.ApplicationService {
       for (const row of [result].flat()) {
         if (row && 'status' in row) row.statusCriticality = ATTENDANCE_CRITICALITY[row.status] ?? 0;
       }
+    });
+
+    // Dia do jogo (#29): regras e permissões em srv/lib/game-day.js.
+    this.on('selfCheckIn', MyEvents, (req) => selfCheckIn(req, keyOf(req)));
+    this.on('checkIn', (req) => checkIn(req, req.data.attendanceId, req.data.arrived));
+    this.on('addArrivedPlayer', (req) => addArrivedPlayer(req, req.data.eventId, req.data.playerId));
+    this.on('addArrivedGuest', (req) => addArrivedGuest(req, req.data.eventId));
+    this.on('addLatecomer', (req) => addLatecomer(req, req.data.attendanceId));
+    this.before('READ', GameDays, async (req) => {
+      const { seen } = await visibleGames(req.user, await settings.getAll());
+      if (seen) req.query.where({ ID: { in: seen } });
+    });
+    this.after('READ', GameDays, addGameDayFigures);
+    this.before('READ', GameDayPeople, async (req) => {
+      const { seen, managed } = await visibleGames(req.user, await settings.getAll());
+      if (!seen) return;
+      // IDs em vez de `or` no filtro: o que não é visível nunca entra na consulta.
+      const rows = await SELECT.from('futebol.Attendances').columns('ID', 'event_ID', 'status').where({ event_ID: { in: seen } });
+      const ids = rows.filter((a) => managed.includes(a.event_ID) || ['CONFIRMED', 'WAITLIST'].includes(a.status)).map((a) => a.ID);
+      req.query.where({ ID: { in: ids } });
+    });
+    this.before('READ', GameDayPlayers, async (req) => {
+      const { managed } = await visibleGames(req.user, await settings.getAll());
+      if (managed && !managed.length) return req.reject(403, 'Só o organizador do dia ou um admin pode ver esta lista');
     });
 
     this.after('READ', MyCharges, addChargeFigures);
@@ -97,6 +124,36 @@ export default class PlayerService extends cds.ApplicationService {
     );
 
     return super.init();
+  }
+}
+
+/** O que a pessoa pode fazer em cada jogo, a chegada dela e as contagens (#29). */
+async function addGameDayFigures(result, req) {
+  const rows = [result].flat().filter((r) => r?.ID);
+  if (!rows.length) return;
+  const s = await settings.getAll();
+  const ids = rows.map((r) => r.ID);
+  const events = await SELECT.from('futebol.Events')
+    .columns('ID', 'status', 'eventDate', 'startTime', 'organizer_ID', 'eventType.category as category')
+    .where({ ID: { in: ids } });
+  const people = await SELECT.from('futebol.Attendances')
+    .columns('ID', 'event_ID', 'player_ID', 'status', 'present', 'arrivalOrder')
+    .where({ event_ID: { in: ids } });
+  for (const row of rows) {
+    const event = events.find((e) => e.ID === row.ID);
+    const all = people.filter((p) => p.event_ID === row.ID);
+    const mine = all.find((p) => p.player_ID === req.user.id) ?? null;
+    const rule = selfCheckInRule(event, mine, s);
+    const confirmed = all.filter((p) => p.status === 'CONFIRMED');
+    Object.assign(row, await gameDayAccess(event, req.user, s), {
+      myAttendanceId: mine?.ID ?? null,
+      myPresent: mine?.present ?? null,
+      myArrivalOrder: mine?.arrivalOrder ?? null,
+      canSelfCheckIn: rule.can,
+      selfCheckInHint: rule.hint,
+      presentCount: confirmed.filter((p) => p.present).length,
+      confirmedCount: confirmed.length,
+    });
   }
 }
 
@@ -206,6 +263,7 @@ async function addAgendaFigures(result, req) {
     row.canDecline = rule.canDecline;
     row.declineHint = rule.declineHint;
     row.priceInfo = priceInfo(event, c.ALL, tiers.filter((t) => t.event_ID === a.eventId));
+    row.isGameDay = isGameDay(event, s, now);
     const used = guestCount.get(a.eventId) ?? 0;
     const guest = guestRule(event, a, used, s, now);
     row.myGuests = used;

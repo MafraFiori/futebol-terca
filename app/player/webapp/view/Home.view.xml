@@ -81,6 +81,8 @@
                 <Text text="{parts: ['eventCategory', 'confirmedCount', 'totalSlots', 'spotsLeft', 'outfieldConfirmed', 'outfieldSlots', 'goalkeeperConfirmed', 'goalkeeperSlots'], formatter: '.spotsText'}"/>
                 <f:AvatarGroup id="nextAvatars" groupType="Individual" avatarDisplaySize="XS" class="sapUiTinyMarginTop"
                   visible="{= ${homeView>/people} > 0 }"/>
+                <Button id="homeGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer" type="Emphasized"
+                  visible="{= !!${isGameDay} }" press=".onGameDay" class="sapUiSmallMarginTop"/>
                 <HBox wrap="Wrap" class="sapUiSmallMarginTop">
                   <Button id="homeGoing" icon="sap-icon://accept" type="Accept" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
                     text="{= ${confirmGoesToWaitlist} ? ${i18n>agenda.joinWaitlist} : ${i18n>agenda.confirm} }"

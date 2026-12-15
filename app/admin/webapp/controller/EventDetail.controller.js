@@ -383,6 +383,53 @@ sap.ui.define(
         this.navTo("eventAccount", { eventId: this._id() });
       },
 
+      // ---------- Dia do jogo (#29) ----------
+
+      /** A tela é a do app do jogador, com as ações do admin liberadas. */
+      onGameDay: function () {
+        window.location.assign("/player/#/jogo/" + encodeURIComponent(this._id()) + "/dia");
+      },
+
+      onChooseOrganizer: function () {
+        this._pOrganizerDialog = this._pOrganizerDialog || this.loadFragment({ name: "futebol.admin.view.OrganizerDialog" });
+        this._pOrganizerDialog.then(
+          function (oDialog) {
+            this._filterOrganizers(oDialog.getBinding("items"), "");
+            oDialog.open();
+          }.bind(this)
+        );
+      },
+
+      onSearchOrganizer: function (oEvent) {
+        this._filterOrganizers(oEvent.getParameter("itemsBinding"), oEvent.getParameter("value"));
+      },
+
+      _filterOrganizers: function (oBinding, sValue) {
+        oBinding.filter(sValue ? [new Filter({ path: "fullName", operator: FilterOperator.Contains, value1: sValue, caseSensitive: false })] : []);
+      },
+
+      onOrganizerChosen: function (oEvent) {
+        var oItem = oEvent.getParameter("selectedItem");
+        if (oItem) {
+          var oPlayer = oItem.getBindingContext().getObject();
+          this._setOrganizer({ playerId: oPlayer.ID }, this.getText("event.organizerSet", [oPlayer.nickname || oPlayer.fullName]));
+        }
+      },
+
+      onClearOrganizer: function () {
+        this._setOrganizer({}, this.getText("event.organizerRemoved"));
+      },
+
+      _setOrganizer: function (oParams, sDone) {
+        this.callAction("Events_setOrganizer", Object.assign({ ID: this._id() }, oParams)).then(
+          function () {
+            this.getView().getElementBinding().refresh(true);
+            MessageToast.show(sDone);
+          }.bind(this),
+          function () {}
+        );
+      },
+
       // ---------- Participantes e convidados (#27) ----------
 
       onAttendanceSelect: function (oEvent) {

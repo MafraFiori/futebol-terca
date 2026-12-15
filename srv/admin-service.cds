@@ -56,6 +56,7 @@ service AdminService {
         eventType.color    as eventTypeColor,
         pixKey.description as pixKeyDescription,
         linkedGame.title   as linkedGameTitle,
+        organizer.fullName as organizerName, // organizador do dia (#29)
         // A imagem vai pela rota /events/:id/cover (srv/lib/event-cover.js).
         (coverMimeType is not null) as hasCover : Boolean,
         virtual null as status_text       : String(60),
@@ -95,6 +96,8 @@ service AdminService {
         // cobrança (vazio = sem cobrança). Entra se há vaga, senão na fila.
         action addParticipant(name : String(120), phone : String(20), position : String(10),
                               hostId : UUID, priceTierId : UUID) returns GuestResult;
+        // #29: organizador do dia (só jogo); playerId vazio tira.
+        action setOrganizer(playerId : UUID);
     };
 
     type CloseResult {

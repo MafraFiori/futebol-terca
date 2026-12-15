@@ -60,7 +60,7 @@ service PlayerService {
     // Agenda (#15; seções 5.2 e 6.4): uma linha por evento para o qual o jogador
     // foi chamado (a presença nasce no publicar), com os dados do evento.
     // Os campos virtuais dizem o que ele pode fazer agora e, se não pode, por quê.
-    @restrict: [{ grant: ['READ', 'confirm', 'decline'], where: 'player_ID = $user' }]
+    @restrict: [{ grant: ['READ', 'confirm', 'decline', 'selfCheckIn'], where: 'player_ID = $user' }]
     entity MyEvents as projection on futebol.Attendances {
         key ID,
             player.ID                  as player_ID,
@@ -109,6 +109,7 @@ service PlayerService {
             virtual null as canDecline           : Boolean,
             virtual null as declineHint          : String(200),
             // Convidados (#27): quantos ainda cabem, o motivo de não poder e as regras.
+            virtual null as isGameDay            : Boolean, // mostra o botão Dia do jogo (#29)
             virtual null as guestsLeft           : Integer,
             virtual null as guestHint            : String(200),
             virtual null as guestRules           : String(300),
@@ -117,6 +118,8 @@ service PlayerService {
         // priceTierId (#26): faixa do evento social por pessoa; vazio = a de jogador.
         action confirm(priceTierId : UUID) returns AttendanceResult;
         action decline() returns AttendanceResult;
+        // "Cheguei" (#29), na janela da configuração.
+        action selfCheckIn() returns CheckInResult;
     };
 
     // Meus convidados (#27): os que o jogador levou, um por evento. Quem saiu
@@ -236,6 +239,78 @@ service PlayerService {
             virtual null as position_text     : String(60),
             virtual null as statusCriticality : Integer,
     } where status in ('CONFIRMED', 'WAITLIST');
+
+    // Dia do jogo (#29; seção 7.0.2): o jogo e o que a pessoa pode fazer nele.
+    // Vê quem foi chamado, o organizador do dia e os admins (player-service.js).
+    @readonly
+    @cds.redirection.target: false
+    entity GameDays as projection on futebol.Events {
+        key ID,
+            title,
+            eventDate,
+            startTime,
+            location,
+            status,
+            teamsPublished,
+            organizer.ID       as organizer_ID,
+            organizer.fullName as organizerName,
+            virtual null as myAttendanceId   : UUID,
+            virtual null as myPresent        : Boolean,
+            virtual null as myArrivalOrder   : Integer,
+            virtual null as canSelfCheckIn   : Boolean,
+            virtual null as selfCheckInHint  : String(200),
+            virtual null as canCheckIn       : Boolean, // marca Chegou / Faltou dos outros
+            virtual null as canDraw          : Boolean, // quem pode sortear (#30)
+            virtual null as presentCount     : Integer,
+            virtual null as confirmedCount   : Integer,
+    } where eventType.category = 'MATCH' and status <> 'DRAFT';
+
+    // Lista de chegada. Quem não organiza vê só confirmados e fila, como em
+    // "Quem vai"; quem organiza vê também quem não respondeu ou recusou.
+    @readonly
+    @cds.redirection.target: false
+    entity GameDayPeople as projection on futebol.Attendances {
+        key ID,
+            event.ID        as eventId,
+            player.ID       as player_ID,
+            coalesce(player.nickname, player.fullName, guest.name)                as name      : String(120),
+            coalesce(guest.invitedBy.nickname, guest.invitedBy.fullName)          as invitedBy : String(120),
+            position,
+            status,
+            present,
+            arrivalOrder,
+            checkedInAt,
+            team.ID         as team_ID,
+            team.name       as teamName,
+            virtual null as status_text   : String(60),
+            virtual null as position_text : String(60),
+    } where event.eventType.category = 'MATCH';
+
+    // Jogadores ativos, para incluir quem apareceu sem ser chamado. Só o nome, e
+    // só para quem organiza algum jogo.
+    @readonly
+    @cds.redirection.target: false
+    entity GameDayPlayers as projection on futebol.Players {
+        key ID,
+            coalesce(nickname, fullName) as name : String(120),
+            fullName,
+    } where status = 'ACTIVE';
+
+    // Ações do organizador do dia ou do admin (srv/lib/game-day.js).
+    action checkIn(attendanceId : UUID, arrived : Boolean) returns CheckInResult;
+    action addArrivedPlayer(eventId : UUID, playerId : UUID) returns CheckInResult;
+    action addArrivedGuest(eventId : UUID, name : String(120), phone : String(20), position : String(10),
+                           hostId : UUID) returns CheckInResult;
+    // Times já publicados: põe o atrasado num time, sem refazer o sorteio.
+    action addLatecomer(attendanceId : UUID) returns CheckInResult;
+
+    type CheckInResult {
+        attendanceId : UUID;
+        present      : Boolean;
+        arrivalOrder : Integer;
+        teamId       : UUID; // só no addLatecomer
+        teamName     : String(30);
+    }
 
     // Votação (#22; seções 5.2 e 6.5). As cédulas do jogador, uma por jogo em
     // que confirmou: aberta, enviada ou encerrada. isOpen diz se ainda aceita voto.

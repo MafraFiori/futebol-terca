@@ -138,6 +138,8 @@ annotate AdminService.Events with @(
     // Calculados ou controlados por actions de outras issues
     splitAmount          @readonly;
     teamsPublished       @readonly;
+    organizer            @readonly; // só pela action setOrganizer (#29)
+    organizerName        @title: 'Organizador do dia'  @UI.HiddenFilter;
     votingOpenUntil      @readonly;
 };
 

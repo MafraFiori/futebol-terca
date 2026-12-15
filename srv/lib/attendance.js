@@ -11,6 +11,7 @@ import { startInstant, formatInstant, formatWhen } from './time.js';
 import { chargeDropIn, cancelDropIn, chargeGuestGame } from './charges.js';
 import { chargesPerPerson, playerTier, syncCharges } from './event-charges.js';
 import { notify } from './notify.js';
+import { clearArrival } from './arrivals.js';
 // guests.js também importa daqui: só funções, chamadas depois de carregar.
 import { dropGuests } from './guests.js';
 
@@ -133,6 +134,7 @@ export function loadEvent(eventId) {
       'ID', 'title', 'status', 'eventDate', 'startTime', 'location', 'confirmationDeadline',
       'outfieldSlots', 'goalkeeperSlots', 'slots', 'eventType.category as category',
       'chargeMode', 'pixKey_ID', 'paymentDeadline', 'totalCost', 'maxGuests', 'linkedGame_ID',
+      'organizer_ID', 'teamsPublished',
     )
     .where({ ID: eventId });
 }
@@ -230,6 +232,7 @@ export async function decline(req, attendanceId) {
     respondedAt: new Date().toISOString(),
     waitlistPosition: null,
   });
+  if (current.present !== null) await clearArrival(attendanceId); // já tinha feito check-in (#29)
   if (current.status === 'CONFIRMED') {
     await cancelDropIn(event, current.player_ID);
     // Social por pessoa: a cobrança em aberto cai junto (a já paga fica com o admin).

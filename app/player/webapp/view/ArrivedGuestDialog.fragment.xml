@@ -1,0 +1,33 @@
+<!-- Convidado que apareceu na hora (issue #29): entra confirmado e com a chegada
+     marcada. A cobrança é de quem o trouxe; "Sem cobrança" só aparece para o
+     admin. Modelo JSON ("arrived"), gravado pela action addArrivedGuest. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+  <Dialog id="arrivedGuestDialog" title="{i18n>gameDay.addGuestTitle}" contentWidth="26rem">
+    <form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12"
+      singleContainerFullSize="false">
+      <Label text="{i18n>guests.name}" required="true" labelFor="arrivedGuestName"/>
+      <Input id="arrivedGuestName" value="{arrived>/name}" maxLength="120" valueState="{arrived>/nameState}"
+        valueStateText="{i18n>guests.nameRequired}" liveChange=".onArrivedGuestNameChange"/>
+      <Label text="{i18n>guests.phone}" labelFor="arrivedGuestPhone"/>
+      <Input id="arrivedGuestPhone" value="{arrived>/phone}" type="Tel" maxLength="20"/>
+      <Label text="{i18n>guests.position}"/>
+      <SegmentedButton id="arrivedGuestPosition" selectedKey="{arrived>/position}">
+        <items>
+          <SegmentedButtonItem key="OUTFIELD" text="{i18n>guests.outfield}"/>
+          <SegmentedButtonItem key="GOALKEEPER" text="{i18n>guests.goalkeeper}"/>
+        </items>
+      </SegmentedButton>
+      <Label text="{i18n>gameDay.host}" required="true" labelFor="arrivedGuestHost"/>
+      <Select id="arrivedGuestHost" items="{path: 'arrived>/hosts', templateShareable: false}" selectedKey="{arrived>/hostId}" forceSelection="true" width="100%">
+        <core:Item key="{arrived>ID}" text="{arrived>name}"/>
+      </Select>
+    </form:SimpleForm>
+    <Text text="{i18n>gameDay.hostHint}" wrapping="true" class="ftHint sapUiSmallMarginBeginEnd sapUiSmallMarginBottom"/>
+    <beginButton>
+      <Button id="btnArrivedGuestSave" text="{i18n>gameDay.include}" type="Emphasized" press=".onArrivedGuestSave"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onArrivedGuestCancel"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>
