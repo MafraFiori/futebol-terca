@@ -11,9 +11,10 @@ sap.ui.define(
     "sap/ui/model/Sorter",
     "sap/ui/core/format/DateFormat",
     "sap/m/MessageBox",
+    "sap/m/MessageToast",
     "futebol/common/model/errors"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, MessageBox, errors) {
+  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, MessageBox, MessageToast, errors) {
     "use strict";
 
     var DAY = DateFormat.getDateInstance({ pattern: "EEE, dd/MM", UTC: true });
@@ -22,7 +23,7 @@ sap.ui.define(
 
     return BaseController.extend("futebol.player.controller.Voting", {
       onInit: function () {
-        this._oViewModel = new JSONModel({ state: "loading", ballot: null, mvpEnabled: true, percent: 0, progressText: "", countdown: "" });
+        this._oViewModel = new JSONModel({ state: "loading", ballot: null, mvpEnabled: true, statsEnabled: false, goalsOpen: false, percent: 0, progressText: "", countdown: "" });
         this.setModel(this._oViewModel, "votingView");
         this.getRouter().getRoute("voting").attachPatternMatched(this._load, this);
       },
@@ -39,15 +40,46 @@ sap.ui.define(
         this.navTo("home");
       },
 
+      // ---------------------------------------------------------------- gols (#32)
+
+      onTab: function (oEvent) {
+        if (oEvent.getParameter("item").getKey() === "goals") {
+          this.onGoGoals();
+        }
+      },
+
+      /** Os gols do jogo em votação ou, sem cédula, do último que já começou. */
+      onGoGoals: function () {
+        if (this._sGameId) {
+          this.navTo("postGame", { eventId: this._sGameId });
+          return;
+        }
+        this.getModel().callFunction("/lastGame", {
+          method: "GET",
+          groupId: "actions",
+          success: function (oData) {
+            var sEventId = oData.lastGame && oData.lastGame.eventId;
+            if (sEventId) {
+              this.navTo("postGame", { eventId: sEventId });
+              return;
+            }
+            this.byId("postGameTabs").setSelectedKey("voting");
+            MessageToast.show(this.getText("goals.noGame"));
+          }.bind(this),
+          error: this.showError.bind(this)
+        });
+      },
+
       // ---------------------------------------------------------------- carregar
 
       _load: function () {
         var oModel = this.getModel();
         clearInterval(this._iTimer);
+        this.byId("postGameTabs").setSelectedKey("voting");
         this._oViewModel.setProperty("/state", "loading");
         oModel.metadataLoaded().then(
           function () {
-            Promise.all([this._read("/PublicSettings(1)", { $select: "ID,votingEnabled,mvpEnabled,anonymousVotes" }), this._readBallots()]).then(
+            Promise.all([this._read("/PublicSettings(1)", { $select: "ID,votingEnabled,mvpEnabled,anonymousVotes,statsEnabled" }), this._readBallots()]).then(
               function (aResults) {
                 this._show(aResults[0], aResults[1]);
               }.bind(this),
@@ -73,6 +105,7 @@ sap.ui.define(
       /** Decide o que mostrar: a cédula, "votos enviados", "encerrou" ou "nenhuma". */
       _show: function (oSettings, aBallots) {
         this._oViewModel.setProperty("/mvpEnabled", oSettings.mvpEnabled !== false);
+        this._oViewModel.setProperty("/statsEnabled", oSettings.statsEnabled !== false);
         if (oSettings.votingEnabled === false) {
           this._message("sapIllus-NoActivities", "voting.disabled", "voting.disabledHint");
           return;
@@ -81,6 +114,8 @@ sap.ui.define(
           return b.isOpen && !b.submittedAt;
         });
         var oLatest = oOpen || aBallots[0];
+        this._sGameId = oLatest && oLatest.eventId;
+        this._oViewModel.setProperty("/goalsOpen", !!oLatest && !!oLatest.isOpen); // a mesma janela
         if (!oLatest) {
           this._message("sapIllus-NoActivities", "voting.none", "voting.noneHint");
         } else if (oOpen) {

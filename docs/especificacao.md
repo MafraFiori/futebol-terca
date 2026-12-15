@@ -1146,6 +1146,19 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 - **Fim de temporada** (opcional): o admin encerra a temporada e o app destaca os campeões (Chuteira de Ouro, Garçom, Craque da temporada), com o histórico guardado.
 - `SmartChart` de evolução de gols por mês no perfil do jogador.
 
+**Como ficou (#32): gols, assistências e contestação**
+- **Regras em um lugar só:** `srv/lib/goals.js`. `goalRules` diz o que cada pessoa pode fazer com cada gol, e as ações e os botões usam a mesma resposta. Ações: `recordGoal` (um gol por vez), `removeGoal`, `confirmGoal`, `disputeGoal` e `correctGoal`. Leitura: `PostGames`, `PostGamePeople` e `GameGoals` (o `MyGoals` da seção 5.2, com os gols do jogo todo).
+- **Janela:** a mesma da votação; encerrar a votação fecha também os gols. Com a votação desligada, vai do início do jogo até `votingWindowHours` depois. O admin lança e tira a qualquer momento depois do início.
+- **Quem lança:** conforme `whoRecordsGoals`. Quem trouxe o convidado lança por ele; organizador do dia e admin lançam por qualquer um. Quem foi marcado como falta não marca nem dá assistência.
+- **Assistência:** só do mesmo time publicado. Sem times publicados, vale qualquer participante.
+- **Gol contra:** grava só o time. A tela não diz de quem foi nem quem lançou.
+- **Validação:** com `TEAMMATE`, outro jogador do time confirma (não há aviso a cada gol, só o botão na lista). Acima de `maxGoalsPerGame`, o gol espera um admin em qualquer modo (`needsAdmin`). O que o admin lança já vale.
+- **Contestação:** qualquer participante, menos quem marcou ou lançou, até `disputeHours` depois do lançamento e com motivo. O gol deixa de contar até a decisão. O nome de quem contestou só aparece para quem decide.
+- **Decisão e correção:** admin ou organizador do dia, mas o organizador não decide gol em que está envolvido. Depois de decidido, o gol não pode ser contestado de novo. Antes e depois ficam no `AuditLog` (`CORRECT_GOAL`); tirar um gol também é registrado (`REMOVE_GOAL`).
+- **Notificações:** `ASSIST_CREDITED`, `GOAL_REVIEW` (para quem decide) e `GOAL_UPDATED` (para os envolvidos).
+- **Tela:** `PostGame` em `app/common`, a mesma nos dois apps. No do jogador, **Votação** e **Gols** são as abas de Pós-jogo, cada uma com sua rota.
+- **O que conta:** só gol `VALID` entra na força do sorteio e nos rankings (#33). Partidas e placares (`trackMatches`) ficaram de fora.
+
 ### 7.1 Anotações que alimentam os smart controls (exemplo)
 ```cds
 annotate AdminService.Charges with @(

@@ -96,3 +96,16 @@ test("endereço da capa do evento (#25)", () => {
   expect(formatter.coverUrl("abc-123")).toBe("/events/abc-123/cover");
   expect(formatter.coverUrl(null)).toBe("");
 });
+
+test("atalho para os gols: jogo publicado, do dia em diante (#32)", () => {
+  const day = (offset) => {
+    const d = new Date();
+    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + offset));
+  };
+  expect(formatter.hasGoals("MATCH", "COMPLETED", day(-1))).toBe(true);
+  expect(formatter.hasGoals("MATCH", "OPEN", day(0))).toBe(true);
+  expect(formatter.hasGoals("MATCH", "OPEN", day(1))).toBe(false);
+  expect(formatter.hasGoals("MATCH", "CANCELLED", day(-1))).toBe(false);
+  expect(formatter.hasGoals("SOCIAL", "COMPLETED", day(-1))).toBe(false);
+  expect(formatter.hasGoals("MATCH", "OPEN", null)).toBe(false);
+});

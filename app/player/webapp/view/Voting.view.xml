@@ -9,11 +9,22 @@
   <Page id="page" title="{i18n>route.voting}" showFooter="{= ${votingView>/state} === 'ballot' }"
     floatingFooter="true" class="sapUiResponsiveContentPadding">
     <content>
+      <!-- Abas do pós-jogo (#32): os gols ficam na tela PostGame, comum aos dois apps. -->
+      <VBox class="ftGoals" visible="{votingView>/statsEnabled}">
+        <SegmentedButton id="postGameTabs" selectedKey="voting" width="100%" selectionChange=".onTab" class="sapUiSmallMarginBottom">
+          <items>
+            <SegmentedButtonItem key="voting" text="{i18n>goals.tabVoting}" icon="sap-icon://favorite"/>
+            <SegmentedButtonItem key="goals" text="{i18n>goals.tabGoals}" icon="sap-icon://soccer"/>
+          </items>
+        </SegmentedButton>
+      </VBox>
       <!-- Sem cédula para votar: motivo -->
       <IllustratedMessage id="votingMessage" visible="{= ${votingView>/state} !== 'ballot' &amp;&amp; ${votingView>/state} !== 'loading' }"
         illustrationType="{votingView>/illustration}" title="{votingView>/messageTitle}"
         description="{votingView>/messageText}" enableVerticalResponsiveness="true">
         <additionalContent>
+          <Button id="btnVotingGoals" text="{i18n>goals.recordMine}" icon="sap-icon://soccer" type="Emphasized" press=".onGoGoals"
+            visible="{= !!${votingView>/statsEnabled} &amp;&amp; !!${votingView>/goalsOpen} }"/>
           <Button text="{i18n>voting.goHome}" press=".onGoHome"/>
         </additionalContent>
       </IllustratedMessage>

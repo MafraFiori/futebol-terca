@@ -131,6 +131,26 @@ sap.ui.define(
         });
       },
 
+      // As telas comuns aos dois apps (Dia do jogo, gols) falam sempre com o
+      // PlayerService: no app do admin ele é o modelo "player" (BaseComponent).
+
+      /** Modelo do PlayerService neste app. */
+      _service: function () {
+        return this.getModel("player") || this.getModel();
+      },
+
+      _call: function (sAction, oParams) {
+        return this.callAction(sAction, oParams, { model: this.getModel("player") ? "player" : undefined });
+      },
+
+      _read: function (sPath, mParams) {
+        return new Promise(
+          function (resolve, reject) {
+            this._service().read(sPath, Object.assign({ success: resolve, error: reject }, mParams));
+          }.bind(this)
+        );
+      },
+
       // Times (#31): usados pelo fragmento Teams, que está em três telas. Só o Dia
       // do jogo troca jogadores e redefine onTeamMemberPress.
       teamHint: function (nAverage, aMembers) {

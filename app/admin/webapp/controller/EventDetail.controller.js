@@ -389,6 +389,10 @@ sap.ui.define(
         this.navTo("gameDay", { eventId: this._id() });
       },
 
+      onGoals: function () {
+        this.navTo("postGame", { eventId: this._id() });
+      },
+
       onChooseOrganizer: function () {
         this._pOrganizerDialog = this._pOrganizerDialog || this.loadFragment({ name: "futebol.admin.view.OrganizerDialog" });
         this._pOrganizerDialog.then(

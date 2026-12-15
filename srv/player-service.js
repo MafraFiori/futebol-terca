@@ -13,6 +13,9 @@ import {
   gameDayAccess, visibleGames, todaysGame, isGameDay, selfCheckInRule, selfCheckIn, checkIn, addArrivedPlayer, addArrivedGuest, addLatecomer,
 } from './lib/game-day.js';
 import { drawFigures, drawTeams, publishTeams, swapPlayers, visibleTeamEvents } from './lib/team-draw.js';
+import {
+  addGoalFigures, addPostGameFigures, addPostGamePeopleFigures, confirmGoal, correctGoal, disputeGoal, lastGame, recordGoal, removeGoal,
+} from './lib/goals.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -34,7 +37,7 @@ const FIGURES = [
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications, GameDays, GameDayPeople, GameDayPlayers, GameDayTeams, GameDayTeamMembers } = this.entities;
+    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications, GameDays, GameDayPeople, GameDayPlayers, GameDayTeams, GameDayTeamMembers, PostGames, PostGamePeople, GameGoals } = this.entities;
 
     registerFixedValues(this);
 
@@ -124,6 +127,21 @@ export default class PlayerService extends cds.ApplicationService {
       return this.run(SELECT.one.from(BallotItems, keyOf(req)));
     }));
     this.on('submitVotes', guarded((req) => submitVotes(req.data.ballotId, req.user.id)));
+
+    // Gols e assistências (#32): regras em srv/lib/goals.js.
+    this.before('READ', [PostGames, PostGamePeople, GameGoals], async (req) => {
+      const { seen } = await visibleGames(req.user, await settings.getAll());
+      if (seen) req.query.where({ [req.target === PostGames ? 'ID' : 'eventId']: { in: seen } });
+    });
+    this.after('READ', PostGames, addPostGameFigures);
+    this.after('READ', PostGamePeople, addPostGamePeopleFigures);
+    this.after('READ', GameGoals, addGoalFigures);
+    this.on('recordGoal', recordGoal);
+    this.on('removeGoal', removeGoal);
+    this.on('confirmGoal', confirmGoal);
+    this.on('disputeGoal', disputeGoal);
+    this.on('correctGoal', correctGoal);
+    this.on('lastGame', async (req) => ({ eventId: await lastGame(req.user) }));
 
     // Notificações (#23): o @restrict já limita ao dono; o where repete por segurança.
     this.on('markAsRead', MyNotifications, async (req) => {

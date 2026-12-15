@@ -118,6 +118,9 @@ type NotificationTypes : String(30) enum {
     @title: 'Cobrança cancelada' CHARGE_CANCELLED;
     @title: 'Votação aberta' VOTING_OPEN;
     @title: 'Times publicados' TEAMS_PUBLISHED;
+    @title: 'Assistência registrada' ASSIST_CREDITED;
+    @title: 'Gol para conferir' GOAL_REVIEW;
+    @title: 'Mudança em gol seu' GOAL_UPDATED;
 }
 
 @assert.range
@@ -624,6 +627,9 @@ entity Goals : cuid, managed {
     status        : GoalStatus default 'VALID';
     disputedBy    : Association to Players;
     disputeReason : String(200);
+    needsAdmin    : Boolean default false; // acima do limite ou validação pelo admin (#32)
+    reviewedAt    : Timestamp; // decidido: não pode mais ser contestado
+    reviewedBy    : Association to Players;
 }
 // view PlayerStats: gols, assistências, G+A, jogos, média por jogo, por período/temporada
 

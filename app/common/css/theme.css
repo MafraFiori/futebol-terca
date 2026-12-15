@@ -269,3 +269,27 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
   background: var(--sapInformationBackground);
   border-radius: 0.5rem;
 }
+
+/* Gols (#32): mesma largura da votação; avatares do time para a assistência. */
+.ftGoals {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+@media (max-width: 599px) {
+  .ftGoals {
+    padding: 0 0.75rem; /* no celular, a Page não dá margem lateral */
+  }
+}
+.ftAssists {
+  gap: 0.5rem 0.25rem;
+  margin-top: 0.5rem;
+}
+.ftAssist {
+  padding: 0.25rem 0;
+  border-radius: 0.5rem;
+  border: 2px solid transparent;
+}
+.ftAssist[data-on="on"] {
+  border-color: var(--sapPositiveElementColor);
+  background: var(--sapSuccessBackground);
+}

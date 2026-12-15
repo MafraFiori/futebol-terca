@@ -190,6 +190,11 @@
           "target": "gameDay"
         },
         {
+          "name": "postGame",
+          "pattern": "eventos/{eventId}/gols",
+          "target": "postGame"
+        },
+        {
           "name": "eventAccount",
           "pattern": "eventos/{eventId}/prestacao-de-contas",
           "target": "eventAccount"
@@ -300,6 +305,12 @@
           "path": "futebol.common.view",
           "name": "GameDay",
           "id": "gameDay",
+          "level": 2
+        },
+        "postGame": {
+          "path": "futebol.common.view",
+          "name": "PostGame",
+          "id": "postGame",
           "level": 2
         },
         "payments": {

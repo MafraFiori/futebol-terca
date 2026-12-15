@@ -128,23 +128,6 @@ sap.ui.define(
           );
       },
 
-      /** Modelo do PlayerService neste app. */
-      _service: function () {
-        return this.getModel("player") || this.getModel();
-      },
-
-      _call: function (sAction, oParams) {
-        return this.callAction(sAction, oParams, { model: this.getModel("player") ? "player" : undefined });
-      },
-
-      _read: function (sPath, mParams) {
-        return new Promise(
-          function (resolve, reject) {
-            this._service().read(sPath, Object.assign({ success: resolve, error: reject }, mParams));
-          }.bind(this)
-        );
-      },
-
       _show: function (oGame, aRows) {
         var aPeople = aRows.map(this._person.bind(this, oGame));
         // Nos grupos, quem chegou vai pela ordem de chegada; os outros, pelo nome.

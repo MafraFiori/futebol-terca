@@ -21,8 +21,8 @@ export const VARIABLES = {
   local: 'local do evento',
   prazo: 'prazo para responder ou votar',
   valor: 'valor em R$',
-  motivo: 'motivo do cancelamento ou da rejeição',
-  quem: 'quem informou o pagamento',
+  motivo: 'motivo do cancelamento ou da rejeição, ou o que mudou no gol',
+  quem: 'quem informou o pagamento ou lançou o gol',
   validade: 'validade do link (convite e senha)',
   link: 'endereço do botão',
 };
@@ -122,6 +122,21 @@ export const DEFAULT_TEMPLATES = {
     subject: 'Times de hoje: {{titulo}}',
     buttonText: 'Ver os times',
     body: P('Olá, {{nome}}!', 'Saíram os times de {{titulo}} ({{data}}). Você está no {{time}}.'),
+  },
+  ASSIST_CREDITED: {
+    subject: 'Assistência para você: {{titulo}}',
+    buttonText: 'Ver os gols',
+    body: P('Olá, {{nome}}!', '{{quem}} registrou uma assistência sua em {{titulo}} ({{data}}).', 'Se não foi você, conteste no app.'),
+  },
+  GOAL_REVIEW: {
+    subject: 'Gol para conferir: {{titulo}}',
+    buttonText: 'Conferir',
+    body: P('Olá, {{nome}}!', '{{motivo}}', 'Abra o app para validar, corrigir ou rejeitar.'),
+  },
+  GOAL_UPDATED: {
+    subject: 'Mudança em gol seu: {{titulo}}',
+    buttonText: 'Ver os gols',
+    body: P('Olá, {{nome}}!', '{{motivo}}'),
   },
 };
 

@@ -88,6 +88,10 @@ sap.ui.define(
         this.navTo("gameDay", { eventId: this._sEventId });
       },
 
+      onGoals: function () {
+        this.navTo("postGame", { eventId: this._sEventId });
+      },
+
       onGoAgenda: function () {
         this.navTo("agenda");
       },

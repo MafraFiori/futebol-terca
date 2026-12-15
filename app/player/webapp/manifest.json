@@ -253,7 +253,7 @@
         },
         "postGame": {
           "path": "futebol.common.view",
-          "name": "Placeholder",
+          "name": "PostGame",
           "id": "postGame",
           "level": 2
         },

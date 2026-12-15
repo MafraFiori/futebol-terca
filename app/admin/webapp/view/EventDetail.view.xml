@@ -62,6 +62,9 @@
           <Button id="btnGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer"
             visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; (${status} === 'OPEN' || ${status} === 'CLOSED') }"
             press=".onGameDay"/>
+          <!-- #32: lançamentos, contestações e correções; mesma tela do app do jogador. -->
+          <Button id="btnGoals" text="{i18n>goals.page}" icon="sap-icon://goal"
+            visible="{parts: ['eventCategory', 'status', 'eventDate'], formatter: '.formatter.hasGoals'}" press=".onGoals"/>
           <!-- #28: arrecadado x custo real, com as despesas do evento. -->
           <Button id="btnAccount" text="{i18n>account.title}" icon="sap-icon://lead"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'DRAFT' }" press=".onAccount"/>

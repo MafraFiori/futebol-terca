@@ -1,0 +1,104 @@
+<!-- Gols do jogo (issue #32; seção 7.0.3). Quem jogou lança os gols (StepInput) e,
+     em cada um, toca no avatar de quem deu a assistência. Embaixo, os lançamentos
+     do jogo com Contestar, Confirmar, Tirar e, para o organizador do dia ou o
+     admin, Corrigir. O que cada pessoa pode fazer vem do servidor
+     (srv/lib/goals.js). A mesma tela serve aos dois apps; a aba Votação só
+     existe no do jogador. -->
+<mvc:View controllerName="futebol.common.controller.PostGame"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  height="100%">
+  <Page id="page" title="{i18n>goals.page}" showNavButton="{= !${post>/hasVoting} }" navButtonPress=".onBack"
+    busyIndicatorDelay="200" class="sapUiResponsiveContentPadding">
+    <headerContent>
+      <Button id="btnRefreshGoals" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>goals.refresh}" press=".onRefresh"/>
+    </headerContent>
+    <content>
+      <VBox class="ftGoals">
+        <SegmentedButton id="postGameTabs" selectedKey="goals" width="100%" visible="{post>/hasVoting}" selectionChange=".onTab"
+          class="sapUiSmallMarginBottom">
+          <items>
+            <SegmentedButtonItem key="voting" text="{i18n>goals.tabVoting}" icon="sap-icon://favorite"/>
+            <SegmentedButtonItem key="goals" text="{i18n>goals.tabGoals}" icon="sap-icon://soccer"/>
+          </items>
+        </SegmentedButton>
+
+        <Title id="goalsGame" text="{post>/game/title}" level="H3" wrapping="true"/>
+        <Text text="{post>/whenText}" wrapping="true" class="sapUiSmallMarginBottom"/>
+
+        <MessageStrip id="recordHint" text="{post>/game/recordHint}" type="Information" showIcon="true"
+          visible="{= !!${post>/game/recordHint} }" class="sapUiSmallMarginBottom"/>
+
+        <!-- Lançar -->
+        <f:Card id="recordCard" visible="{= !!${post>/game/canRecord} }" class="sapUiSmallMarginBottom">
+          <f:content>
+            <VBox class="sapUiSmallMargin">
+              <Title text="{i18n>goals.record}" level="H4"/>
+              <Text text="{post>/untilText}" visible="{= !!${post>/untilText} }" class="ftHint"/>
+              <VBox visible="{= ${post>/scorers}.length > 1 }" class="sapUiSmallMarginTop">
+                <Label text="{i18n>goals.scorer}" labelFor="scorer"/>
+                <Select id="scorer" items="{path: 'post>/scorers', templateShareable: false}" selectedKey="{post>/form/scorerId}"
+                  forceSelection="false" change=".onFormChange" width="100%">
+                  <core:Item key="{post>ID}" text="{post>label}"/>
+                </Select>
+              </VBox>
+              <CheckBox id="ownGoal" text="{i18n>goals.ownGoal}" selected="{post>/form/ownGoal}" visible="{= !!${post>/game/ownGoals} }"
+                select=".onFormChange"/>
+              <HBox alignItems="Center" class="sapUiSmallMarginTop">
+                <Label text="{i18n>goals.howMany}" labelFor="goalCount" class="sapUiSmallMarginEnd"/>
+                <StepInput id="goalCount" value="{post>/form/count}" min="1" max="{post>/game/maxGoals}" width="9rem" change=".onFormChange"/>
+              </HBox>
+              <!-- Um gol por bloco; tocar de novo no avatar tira a assistência. -->
+              <VBox items="{path: 'post>/form/goals', templateShareable: false}" visible="{= !${post>/form/ownGoal} &amp;&amp; !!${post>/form/hasAssistants} }">
+                <VBox class="sapUiSmallMarginTop">
+                  <Text text="{post>label}"/>
+                  <FlexBox wrap="Wrap" items="{path: 'post>assistants', templateShareable: false}" class="ftAssists">
+                    <VBox alignItems="Center" class="ftAssist">
+                      <customData><core:CustomData key="on" value="{= ${post>on} ? 'on' : 'off' }" writeToDom="true"/></customData>
+                      <Avatar initials="{path: 'post>name', formatter: '.formatter.initials'}" displaySize="S" press=".onAssistant"
+                        tooltip="{post>tooltip}" badgeIcon="{= ${post>on} ? 'sap-icon://accept' : '' }"/>
+                      <Text text="{post>name}" wrapping="false" textAlign="Center" width="4.5rem"/>
+                    </VBox>
+                  </FlexBox>
+                </VBox>
+              </VBox>
+              <Button id="btnRecord" text="{i18n>goals.save}" icon="sap-icon://soccer" type="Emphasized" width="100%" press=".onRecord"
+                enabled="{= !!${post>/form/scorerId} }"
+                class="sapUiSmallMarginTop"/>
+            </VBox>
+          </f:content>
+        </f:Card>
+
+        <List id="goalList" items="{path: 'post>/goals', templateShareable: false}" noDataText="{i18n>goals.empty}">
+          <headerToolbar>
+            <OverflowToolbar>
+              <Title id="goalCountTitle" text="{post>/countText}" level="H4"/>
+            </OverflowToolbar>
+          </headerToolbar>
+          <CustomListItem highlight="{= ${post>mine} ? 'Success' : 'None' }">
+            <FlexBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+              <HBox alignItems="Center" class="ftArrivalName">
+                <Avatar initials="{path: 'post>scorerName', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"
+                  fallbackIcon="sap-icon://soccer"/>
+                <VBox>
+                  <Text text="{post>title}" class="ftDashName" wrapping="true"/>
+                  <Text text="{post>detail}" class="ftHint" wrapping="true" visible="{= !!${post>detail} }"/>
+                  <Text text="{post>reason}" class="ftHint" wrapping="true" visible="{= !!${post>reason} }"/>
+                  <ObjectStatus text="{post>status_text}" visible="{= ${post>status} !== 'VALID' }" inverted="true"
+                    state="{path: 'post>statusCriticality', formatter: '.formatter.criticalityState'}" class="sapUiTinyMarginTop"/>
+                </VBox>
+              </HBox>
+              <HBox wrap="Wrap">
+                <Button text="{i18n>goals.confirm}" type="Accept" visible="{= !!${post>canConfirm} }" press=".onConfirmGoal" class="sapUiTinyMarginEnd"/>
+                <Button text="{i18n>goals.dispute}" visible="{= !!${post>canDispute} &amp;&amp; !${post>canDecide} }" press=".onDispute" class="sapUiTinyMarginEnd"/>
+                <Button text="{= ${post>status} === 'VALID' || ${post>status} === 'REJECTED' ? ${i18n>goals.correct} : ${i18n>goals.decide} }"
+                  type="{= ${post>status} === 'VALID' || ${post>status} === 'REJECTED' ? 'Default' : 'Emphasized' }"
+                  visible="{= !!${post>canDecide} }" press=".onCorrect" class="sapUiTinyMarginEnd"/>
+                <Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>goals.remove}" visible="{= !!${post>canRemove} }" press=".onRemove"/>
+              </HBox>
+            </FlexBox>
+          </CustomListItem>
+        </List>
+      </VBox>
+    </content>
+  </Page>
+</mvc:View>

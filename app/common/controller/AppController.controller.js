@@ -88,6 +88,10 @@ sap.ui.define(
         if (!this._iGameDayRead || Date.now() - this._iGameDayRead > 60000) {
           this._refreshGameDay();
         }
+        // Votação e gols são as duas abas do mesmo item, "Pós-jogo" (#32).
+        if (sRoute === "postGame") {
+          sRoute = "voting";
+        }
         // Rotas de detalhe (agenda/{id}) não estão no menu: fica marcado o item anterior.
         if (this._menuHasItem(sRoute)) {
           this._oAppView.setProperty("/selectedKey", sRoute);

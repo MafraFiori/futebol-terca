@@ -22,6 +22,13 @@ sap.ui.define([], function () {
       return { 1: "Error", 2: "Warning", 3: "Success" }[Number(iCriticality)] || "None";
     },
 
+    /** Mostra o atalho para os gols (#32)? Jogo publicado, do dia dele em diante. */
+    hasGoals: function (sCategory, sStatus, oDate) {
+      var oNow = new Date();
+      var bPublished = sStatus === "OPEN" || sStatus === "CLOSED" || sStatus === "COMPLETED";
+      return sCategory === "MATCH" && bPublished && !!oDate && oDate.getTime() <= Date.UTC(oNow.getFullYear(), oNow.getMonth(), oNow.getDate());
+    },
+
     /** Endereço da capa do evento (#25; rota /events/:id/cover). */
     coverUrl: function (sEventId) {
       return sEventId ? "/events/" + encodeURIComponent(sEventId) + "/cover" : "";

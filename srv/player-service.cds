@@ -425,6 +425,84 @@ service PlayerService {
         resultsAt   : Timestamp; // quando a votação fecha e o rating sai
     }
 
+    // Gols e assistências (#32; seção 7.0.3; regras em srv/lib/goals.js).
+    // O jogo e se dá para lançar agora. Vê quem foi chamado, o organizador e os admins.
+    @readonly
+    @cds.redirection.target: false
+    entity PostGames as projection on futebol.Events {
+        key ID,
+            title,
+            eventDate,
+            startTime,
+            location,
+            status,
+            teamsPublished,
+            virtual null as canRecord      : Boolean,
+            virtual null as recordHint     : String(200), // por que não dá para lançar
+            virtual null as recordUntil    : Timestamp,
+            virtual null as ownGoals       : Boolean, // o grupo registra gol contra
+            virtual null as maxGoals       : Integer,
+            virtual null as myAttendanceId : UUID,
+    } where eventType.category = 'MATCH' and status in ('OPEN', 'CLOSED', 'COMPLETED');
+
+    // Quem jogou, para escolher artilheiro e assistência.
+    @readonly
+    @cds.redirection.target: false
+    entity PostGamePeople as projection on futebol.Attendances {
+        key ID,
+            event.ID  as eventId,
+            player.ID as player_ID,
+            coalesce(player.nickname, player.fullName, guest.name)        as name      : String(120),
+            coalesce(guest.invitedBy.nickname, guest.invitedBy.fullName)  as invitedBy : String(120),
+            case when event.teamsPublished = true then team.ID end        as team_ID   : UUID,
+            case when event.teamsPublished = true then team.name end      as teamName  : String(30),
+            virtual null as canRecordFor : Boolean,
+    } where event.eventType.category = 'MATCH' and status = 'CONFIRMED' and (present is null or present = true);
+
+    // Os lançamentos do jogo. scorer_ID e assistant_ID são presenças (PostGamePeople).
+    @readonly
+    @cds.redirection.target: false
+    entity GameGoals as projection on futebol.Goals {
+        key ID,
+            event.ID     as eventId,
+            scorer.ID    as scorer_ID,
+            coalesce(scorer.player.nickname, scorer.player.fullName, scorer.guest.name)          as scorerName    : String(120),
+            assistant.ID as assistant_ID,
+            coalesce(assistant.player.nickname, assistant.player.fullName, assistant.guest.name) as assistantName : String(120),
+            team.name    as teamName,
+            ownGoal,
+            status,
+            needsAdmin,
+            disputeReason,
+            createdAt,
+            virtual null as status_text       : String(60),
+            virtual null as statusCriticality : Integer,
+            virtual null as mine              : Boolean,
+            virtual null as recordedByName    : String(120), // só quando não foi quem marcou
+            virtual null as disputedByName    : String(120), // só para quem decide
+            virtual null as canRemove         : Boolean,
+            virtual null as canConfirm        : Boolean,
+            virtual null as canDispute        : Boolean,
+            virtual null as canDecide         : Boolean,
+    };
+
+    // Um gol por vez. No gol contra, scorerId diz só de que time foi: o nome não é gravado.
+    action recordGoal(eventId : UUID, scorerId : UUID, assistantId : UUID, ownGoal : Boolean) returns GoalResult;
+    action removeGoal(goalId : UUID);
+    action confirmGoal(goalId : UUID) returns GoalResult; // colega de time, na validação TEAMMATE
+    action disputeGoal(goalId : UUID, reason : String(500)) returns GoalResult;
+    // Organizador do dia ou admin: o gol passa a ser o que veio aqui (status VALID ou REJECTED).
+    action correctGoal(goalId : UUID, scorerId : UUID, assistantId : UUID, ownGoal : Boolean, status : String(10)) returns GoalResult;
+
+    // O último jogo que já começou: a aba de gols abre nele.
+    function lastGame() returns TodaysGame;
+
+    type GoalResult {
+        goalId     : UUID;
+        status     : String(10);
+        needsAdmin : Boolean;
+    }
+
     // Notificações (#23; seção 6.7): os avisos do próprio jogador, gravados por
     // srv/lib/notify.js. O sino conta as não lidas ($count com isRead eq false).
     @restrict: [{ grant: ['READ', 'markAsRead'], where: 'player_ID = $user' }]
