@@ -35,6 +35,9 @@
         selectedKey="{appView>/selectedKey}" itemSelect=".onMenuSelect">
         <tnt:NavigationList>
           <tnt:NavigationListItem key="home" text="{i18n>route.home}" icon="sap-icon://home"/>
+          <!-- #31: só no dia do jogo (AppController._refreshGameDay). -->
+          <tnt:NavigationListItem id="gameDayItem" key="gameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer"
+            visible="{= !!${appView>/todaysGame} }"/>
           <tnt:NavigationListItem key="agenda" text="{i18n>route.agenda}" icon="sap-icon://appointment"/>
           <tnt:NavigationListItem key="voting" text="{i18n>menu.postGame}" icon="sap-icon://favorite"/>
           <tnt:NavigationListItem key="rankings" text="{i18n>route.rankings}" icon="sap-icon://competitor"/>

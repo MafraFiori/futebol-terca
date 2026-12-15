@@ -22,6 +22,13 @@
           "odataVersion": "2.0"
         }
       },
+      "playerService": {
+        "uri": "/odata/v2/player/",
+        "type": "OData",
+        "settings": {
+          "odataVersion": "2.0"
+        }
+      },
       "authService": {
         "uri": "/odata/v2/auth/",
         "type": "OData",
@@ -291,7 +298,7 @@
         },
         "gameDay": {
           "path": "futebol.common.view",
-          "name": "Placeholder",
+          "name": "GameDay",
           "id": "gameDay",
           "level": 2
         },

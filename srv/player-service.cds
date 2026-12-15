@@ -72,6 +72,7 @@ service PlayerService {
             event.eventType.color      as eventTypeColor,
             (event.coverMimeType is not null) as hasCover : Boolean, // imagem em /events/:id/cover (#25)
             event.linkedGame.ID        as linkedGameId,
+            event.teamsPublished       as teamsPublished, // mostra os times (#31)
             // Cobrança do evento social (#26): modo, faixa escolhida e o resumo do valor.
             event.chargeMode           as chargeMode,
             event.splitAmount          as splitAmount,
@@ -263,6 +264,10 @@ service PlayerService {
             virtual null as canDraw          : Boolean, // quem pode sortear (#30)
             virtual null as presentCount     : Integer,
             virtual null as confirmedCount   : Integer,
+            // Sorteio (#31): o aviso de sorteio refeito ou alterado é para todos.
+            virtual null as drawCount        : Integer,
+            virtual null as drawNotice       : String(300),
+            virtual null as balancePct       : Decimal(5, 2),
     } where eventType.category = 'MATCH' and status <> 'DRAFT';
 
     // Lista de chegada. Quem não organiza vê só confirmados e fila, como em
@@ -287,6 +292,33 @@ service PlayerService {
             virtual null as position_text : String(60),
     } where event.eventType.category = 'MATCH';
 
+    // Times do jogo (#31): depois de publicados, para quem vê o jogo; o rascunho,
+    // só para quem pode sortear (srv/lib/team-draw.js, visibleTeamEvents).
+    @readonly
+    @cds.redirection.target: false
+    entity GameDayTeams as projection on futebol.Teams {
+        key ID,
+            event.ID as eventId,
+            number,
+            name,
+            color,
+            standby,
+            avgStrength,
+    } where event.eventType.category = 'MATCH';
+
+    @readonly
+    @cds.redirection.target: false
+    entity GameDayTeamMembers as projection on futebol.Attendances {
+        key ID,
+            event.ID  as eventId,
+            team.ID   as team_ID,
+            player.ID as player_ID,
+            coalesce(player.nickname, player.fullName, guest.name) as name : String(120),
+            position,
+            rotatingGoalkeeper,
+            arrivalOrder,
+    } where event.eventType.category = 'MATCH' and team.ID is not null;
+
     // Jogadores ativos, para incluir quem apareceu sem ser chamado. Só o nome, e
     // só para quem organiza algum jogo.
     @readonly
@@ -308,6 +340,26 @@ service PlayerService {
     // Sortear times (#30; srv/lib/team-draw.js): grava DrawLogs e Teams, ainda sem
     // publicar. Pode repetir até publicar; cada sorteio fica registrado.
     action drawTeams(eventId : UUID) returns DrawResult;
+
+    // Antes de publicar, dá para trocar dois jogadores de time. Publicar trava os
+    // times, mostra para todos e avisa cada um do seu.
+    action swapPlayers(attendanceA : UUID, attendanceB : UUID) returns SwapResult;
+    action publishTeams(eventId : UUID) returns PublishResult;
+
+    // O jogo de hoje, para o item "Dia do jogo" do menu; vazio se não há.
+    function todaysGame() returns TodaysGame;
+
+    type SwapResult {
+        balancePct : Decimal(5, 2);
+    }
+
+    type PublishResult {
+        notified : Integer;
+    }
+
+    type TodaysGame {
+        eventId : UUID;
+    }
 
     type DrawResult {
         drawNumber        : Integer;       // 1º, 2º... sorteio deste jogo

@@ -111,6 +111,18 @@
           </uxap:ObjectPageSubSection>
         </uxap:subSections>
       </uxap:ObjectPageSection>
+      <!-- Times (#31): depois de publicados. Não é a primeira seção porque só aparece
+           quando os times chegam, e a página abriria rolada na seguinte. -->
+      <uxap:ObjectPageSection id="teamsSection" title="{i18n>teams.section}" titleUppercase="false" visible="{= ${teams>/teams}.length > 0 }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <Button id="btnShareTeams" text="{i18n>teams.share}" icon="sap-icon://share-2" press=".onShareTeams" class="sapUiSmallMarginBottom"/>
+              <core:Fragment fragmentName="futebol.common.view.Teams" type="XML"/>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
       <uxap:ObjectPageSection id="whoSection" title="{i18n>event.section.who}" titleUppercase="false">
         <uxap:subSections>
           <uxap:ObjectPageSubSection>

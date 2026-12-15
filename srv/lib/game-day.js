@@ -50,14 +50,17 @@ export async function gameDayAccess(event, user, s) {
   return { canCheckIn: organizer || canDraw, canDraw };
 }
 
-/** Jogos que a pessoa vê no dia do jogo, e os que ela organiza. null = todos (admin). */
+/**
+ * Jogos que a pessoa vê no dia do jogo (seen), os que ela organiza (managed) e
+ * aqueles em que pode sortear (drawable). null = todos (admin).
+ */
 export async function visibleGames(user, s) {
-  if (user.is('Admin')) return { seen: null, managed: null };
+  if (user.is('Admin')) return { seen: null, managed: null, drawable: null };
   const mine = await SELECT.from(ATTENDANCES).columns('event_ID', 'status', 'present').where({ player_ID: user.id });
   const organized = (await SELECT.from(EVENTS).columns('ID').where({ organizer_ID: user.id })).map((e) => e.ID);
   const managed = new Set(organized);
   if (s.whoDraws === 'CONFIRMED') for (const a of mine) if (a.status === 'CONFIRMED' && a.present) managed.add(a.event_ID);
-  return { seen: [...new Set([...mine.map((a) => a.event_ID), ...organized])], managed: [...managed] };
+  return { seen: [...new Set([...mine.map((a) => a.event_ID), ...organized])], managed: [...managed], drawable: s.whoDraws === 'ADMIN' ? [] : [...managed] };
 }
 
 /** É o dia do jogo (ou já passou, com o jogo ainda em aberto)? */
@@ -65,6 +68,22 @@ export function isGameDay(event, s, now = Date.now()) {
   if (!isMatch(event)) return false;
   const today = localDate(new Date(now), s.timeZone);
   return today === event.eventDate ? event.status !== 'DRAFT' && event.status !== 'CANCELLED' : today > event.eventDate && LIVE.includes(event.status);
+}
+
+/** O jogo de hoje para o item "Dia do jogo" do menu (#31): ID, ou null. */
+export async function todaysGame(user) {
+  const s = await settings.getAll();
+  const { seen } = await visibleGames(user, s);
+  const games = await SELECT.from(EVENTS)
+    .columns('ID', 'status')
+    .where({
+      'eventType.category': 'MATCH',
+      eventDate: localDate(new Date(), s.timeZone),
+      status: { in: [...LIVE, 'COMPLETED'] },
+      ...(seen && { ID: { in: seen } }),
+    })
+    .orderBy('startTime');
+  return (games.find((g) => LIVE.includes(g.status)) ?? games[0])?.ID ?? null;
 }
 
 /** Por que ninguém mexe no check-in agora (ou null). */

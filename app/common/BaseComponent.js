@@ -126,14 +126,22 @@ sap.ui.define(
         if (this.getModel() || !oSession || (this._config("requireAdmin") && !oSession.isAdmin)) {
           return;
         }
-        var oModel = new ODataModel(this.getManifestEntry("/sap.app/dataSources/mainService/uri"), {
+        this.setModel(this._newDataModel("mainService"));
+        // App do admin (#31): o Dia do jogo é a tela do jogador e usa o PlayerService.
+        if (this.getManifestEntry("/sap.app/dataSources/playerService")) {
+          this.setModel(this._newDataModel("playerService"), "player");
+        }
+      },
+
+      _newDataModel: function (sSource) {
+        var oModel = new ODataModel(this.getManifestEntry("/sap.app/dataSources/" + sSource + "/uri"), {
           defaultBindingMode: "TwoWay",
           useBatch: true
         });
         oModel.setDeferredGroups(oModel.getDeferredGroups().concat(["changes"]));
         oModel.attachMetadataFailed(this._onRequestFailed, this);
         oModel.attachRequestFailed(this._onRequestFailed, this);
-        this.setModel(oModel);
+        return oModel;
       },
 
       // Sessão expirou (7 dias sem uso) ou foi derrubada: recarrega a página,

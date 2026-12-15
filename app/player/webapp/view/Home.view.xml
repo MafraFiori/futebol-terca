@@ -37,7 +37,7 @@
       </f:DynamicPageHeader>
     </f:header>
     <f:content>
-      <f:GridContainer id="grid" snapToRow="true" class="sapUiSmallMarginTop">
+      <f:GridContainer id="grid" snapToRow="true" allowDenseFill="true" class="sapUiSmallMarginTop">
         <f:layout>
           <!-- Colunas que dividem a largura: calc() desconta os espaços entre elas. -->
           <f:GridContainerSettings columns="3" columnSize="calc((100% - 2rem) / 3)" rowSize="5rem" gap="1rem"/>
@@ -94,6 +94,17 @@
                 <Text id="homeHint" wrapping="true" class="ftHint"
                   text="{parts: ['status', 'canConfirm', 'confirmHint', 'confirmGoesToWaitlist', 'canDecline', 'declineHint'], formatter: '.hint'}"/>
               </VBox>
+            </VBox>
+          </f:content>
+        </f:Card>
+
+        <!-- Times de hoje (#31): depois de publicados, no dia do jogo. -->
+        <f:Card id="teamsCard" visible="{= ${teams>/teams}.length > 0 }">
+          <f:layoutData><f:GridContainerItemLayoutData columns="3" minRows="3"/></f:layoutData>
+          <f:header><card:Header title="{i18n>teams.today}" iconSrc="sap-icon://group" press=".onGameDay"/></f:header>
+          <f:content>
+            <VBox class="sapUiSmallMargin">
+              <core:Fragment fragmentName="futebol.common.view.Teams" type="XML"/>
             </VBox>
           </f:content>
         </f:Card>

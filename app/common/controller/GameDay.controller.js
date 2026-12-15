@@ -1,23 +1,30 @@
 // Dia do jogo (issue #29): "Cheguei", a lista de chegada e, para quem organiza,
 // marcar Chegou / Faltou e incluir quem apareceu. As regras (janela, permissão,
 // cobrança, ordem) estão no servidor (srv/lib/game-day.js).
+// Times (#31): sortear, trocar, publicar e mandar no WhatsApp (srv/lib/team-draw.js).
+//
+// A mesma tela roda nos dois apps e fala sempre com o PlayerService: no app do
+// admin ele é o modelo "player" (BaseComponent).
 sap.ui.define(
   [
-    "futebol/common/controller/BaseController",
+    "./BaseController",
+    "../model/teams",
     "sap/ui/model/json/JSONModel",
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
     "sap/ui/model/Sorter",
     "sap/ui/core/format/DateFormat",
+    "sap/ui/core/format/NumberFormat",
     "sap/m/MessageBox",
     "sap/m/MessageToast"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, MessageBox, MessageToast) {
+  function (BaseController, teams, JSONModel, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, MessageBox, MessageToast) {
     "use strict";
 
     var REFRESH_MS = 30000;
     var DAY = DateFormat.getDateInstance({ pattern: "EEEE, d 'de' MMMM", UTC: true });
     var TIME = DateFormat.getTimeInstance({ pattern: "HH:mm", UTC: true });
+    var PERCENT = NumberFormat.getFloatInstance({ minFractionDigits: 0, maxFractionDigits: 1 });
     // Ordem dos grupos da lista.
     var ARRIVED = 1;
     var EXPECTED = 2;
@@ -26,7 +33,7 @@ sap.ui.define(
     var OTHERS = 5;
     var SECTION_KEYS = ["", "gameDay.sectionArrived", "gameDay.sectionExpected", "gameDay.sectionMissed", "gameDay.sectionWaitlist", "gameDay.sectionOthers"];
 
-    return BaseController.extend("futebol.player.controller.GameDay", {
+    return BaseController.extend("futebol.common.controller.GameDay", {
       onInit: function () {
         this._oDay = new JSONModel({ game: {}, people: [], invited: false, whenText: "", countText: "" });
         this._oDay.setSizeLimit(500);
@@ -34,6 +41,9 @@ sap.ui.define(
         var oArrived = new JSONModel({ players: [], hosts: [] });
         oArrived.setSizeLimit(500);
         this.setModel(oArrived, "arrived");
+        this._oTeams = new JSONModel({ teams: [], canSwap: false, swapText: "", swapReady: false });
+        this.setModel(this._oTeams, "teams");
+        this._aSwap = []; // IDs escolhidos para a troca, na ordem do toque
         this.getRouter().getRoute("gameDay").attachPatternMatched(this._onMatched, this);
         // Fora da tela, para de atualizar.
         this.getView().addEventDelegate({ onBeforeHide: this._stop.bind(this) });
@@ -47,6 +57,8 @@ sap.ui.define(
         var sEventId = oEvent.getParameter("arguments").eventId;
         if (sEventId !== this._sEventId) {
           this._oDay.setData({ game: {}, people: [], invited: false, whenText: "", countText: "" });
+          this._oTeams.setData({ teams: [], canSwap: false, swapText: "", swapReady: false });
+          this._aSwap = [];
         }
         this._sEventId = sEventId;
         this._stop();
@@ -72,7 +84,7 @@ sap.ui.define(
 
       /** Lê o jogo e as pessoas. bQuiet: atualização automática, sem mostrar erro. */
       _load: function (bQuiet) {
-        var oModel = this.getModel();
+        var oModel = this._service();
         var sEventId = this._sEventId;
         // Uma resposta antiga não sobrescreve a de uma leitura mais nova.
         var iRead = (this._iRead = (this._iRead || 0) + 1);
@@ -85,7 +97,8 @@ sap.ui.define(
                 this._read("/GameDayPeople", {
                   filters: [new Filter("eventId", FilterOperator.EQ, sEventId)],
                   sorters: [new Sorter("arrivalOrder"), new Sorter("name")]
-                })
+                }),
+                teams.load(oModel, sEventId, this.getModel("session").getProperty("/id"))
               ]);
             }.bind(this)
           )
@@ -94,6 +107,7 @@ sap.ui.define(
               if (iRead === this._iRead) {
                 this.byId("page").setBusy(false);
                 this._show(aData[0], aData[1].results);
+                this._showTeams(aData[0], aData[1].results, aData[2]);
               }
             }.bind(this),
             function (oError) {
@@ -114,10 +128,19 @@ sap.ui.define(
           );
       },
 
+      /** Modelo do PlayerService neste app. */
+      _service: function () {
+        return this.getModel("player") || this.getModel();
+      },
+
+      _call: function (sAction, oParams) {
+        return this.callAction(sAction, oParams, { model: this.getModel("player") ? "player" : undefined });
+      },
+
       _read: function (sPath, mParams) {
         return new Promise(
           function (resolve, reject) {
-            this.getModel().read(sPath, Object.assign({ success: resolve, error: reject }, mParams));
+            this._service().read(sPath, Object.assign({ success: resolve, error: reject }, mParams));
           }.bind(this)
         );
       },
@@ -144,8 +167,39 @@ sap.ui.define(
           ]
             .filter(Boolean)
             .join(" · "),
-          countText: this.getText("gameDay.count", [oGame.presentCount || 0, oGame.confirmedCount || 0])
+          countText: this.getText("gameDay.count", [oGame.presentCount || 0, oGame.confirmedCount || 0]),
+          canDrawNow: !!oGame.canDraw && !oGame.teamsPublished && (oGame.status === "OPEN" || oGame.status === "CLOSED"),
+          balanceText: this.getText("teams.balance", [PERCENT.format(Number(oGame.balancePct) || 0)]),
+          balanceState: Number(oGame.balancePct) < 5 ? "Success" : Number(oGame.balancePct) < 10 ? "Warning" : "Error",
+          withoutTeamText: ""
         });
+      },
+
+      /** Times, quem chegou depois do sorteio e a escolha para a troca. */
+      _showTeams: function (oGame, aRows, aTeams) {
+        var bDraft = this._oDay.getProperty("/canDrawNow");
+        var aIn = [];
+        aTeams.forEach(function (t) {
+          t.members.forEach(function (m) {
+            aIn.push(m.ID);
+          });
+        });
+        this._iWithoutTeam = aTeams.length
+          ? aRows.filter(function (r) {
+              return r.status === "CONFIRMED" && r.present === true && aIn.indexOf(r.ID) < 0;
+            }).length
+          : 0;
+        if (bDraft && this._iWithoutTeam) {
+          this._oDay.setProperty("/withoutTeamText", this.getText("teams.withoutTeam", [this._iWithoutTeam]));
+        }
+        this._oTeams.setData({ teams: aTeams, canSwap: bDraft, swapText: "", swapReady: false });
+        // A atualização automática não pode perder o que a pessoa já tinha escolhido.
+        this._aSwap = bDraft
+          ? this._aSwap.filter(function (sId) {
+              return aIn.indexOf(sId) >= 0;
+            })
+          : [];
+        this._refreshSwap();
       },
 
       /** Linha da lista: grupo, texto de apoio e os botões que cabem a ela. */
@@ -191,13 +245,115 @@ sap.ui.define(
       // ---------------------------------------------------------------- jogador
 
       onArrived: function () {
-        this.callAction("MyEvents_selfCheckIn", { ID: this._oDay.getProperty("/game/myAttendanceId") }).then(
+        this._call("MyEvents_selfCheckIn", { ID: this._oDay.getProperty("/game/myAttendanceId") }).then(
           function (oResult) {
             MessageToast.show(this.getText("gameDay.arrivedToast", [oResult.arrivalOrder]));
             this._load();
           }.bind(this),
           this._load.bind(this, true) // a janela pode ter fechado: mostra o motivo
         );
+      },
+
+      // ---------------------------------------------------------------- times (#31)
+
+      onDraw: function () {
+        var bAgain = this._oTeams.getProperty("/teams").length > 0;
+        var sText = bAgain ? this.getText("teams.confirmDrawAgain") : this.getText("teams.confirmDraw", [this._oDay.getProperty("/game/presentCount") || 0]);
+        this._confirm(
+          bAgain ? "teams.drawAgain" : "teams.draw",
+          sText,
+          function () {
+            this._aSwap = [];
+            this._act("drawTeams", { eventId: this._sEventId }, function (oResult) {
+              return oResult.brokenConstraints ? this.getText("teams.drawnBroken", [oResult.brokenConstraints]) : this.getText("teams.drawn");
+            });
+          }.bind(this)
+        );
+      },
+
+      onPublishTeams: function () {
+        this._confirm(
+          "teams.publish",
+          this._iWithoutTeam ? this.getText("teams.confirmPublishLate", [this._iWithoutTeam]) : this.getText("teams.confirmPublish"),
+          function () {
+            this._act("publishTeams", { eventId: this._sEventId }, function (oResult) {
+              return this.getText("teams.published", [oResult.notified]);
+            });
+          }.bind(this)
+        );
+      },
+
+      onShareTeams: function () {
+        teams.share(this, this._oDay.getProperty("/game"), this._oTeams.getProperty("/teams"));
+      },
+
+      /** Primeiro toque escolhe; o segundo, em outro time, forma o par. */
+      onTeamMemberPress: function (oEvent) {
+        var oMember = oEvent.getSource().getBindingContext("teams").getObject();
+        if (!this._oTeams.getProperty("/canSwap")) {
+          return;
+        }
+        var aKeep = this._selected().filter(function (m) {
+          return m.teamId !== oMember.teamId; // no mesmo time, a escolha nova substitui
+        });
+        if (this._aSwap.indexOf(oMember.ID) >= 0) {
+          this._aSwap = aKeep.map(function (m) {
+            return m.ID; // tocou de novo: desfaz
+          });
+        } else {
+          // Com um par formado, um terceiro time recomeça com o último escolhido.
+          this._aSwap = aKeep
+            .slice(-1)
+            .map(function (m) {
+              return m.ID;
+            })
+            .concat(oMember.ID);
+        }
+        this._refreshSwap();
+      },
+
+      onSwap: function () {
+        var aPair = this._selected();
+        this._aSwap = [];
+        this._act("swapPlayers", { attendanceA: aPair[0].ID, attendanceB: aPair[1].ID }, function () {
+          return this.getText("teams.swapped", [aPair[0].name, aPair[1].name]);
+        });
+      },
+
+      onSwapCancel: function () {
+        this._aSwap = [];
+        this._refreshSwap();
+      },
+
+      /** Os escolhidos, na ordem do toque. */
+      _selected: function () {
+        var aAll = this._oTeams.getProperty("/teams").reduce(function (aList, t) {
+          return aList.concat(t.members);
+        }, []);
+        return this._aSwap
+          .map(function (sId) {
+            return aAll.find(function (m) {
+              return m.ID === sId;
+            });
+          })
+          .filter(Boolean);
+      },
+
+      _refreshSwap: function () {
+        var aPair = this._selected();
+        var oData = this._oTeams.getData();
+        oData.teams.forEach(function (t) {
+          t.members.forEach(function (m) {
+            m.selected = aPair.indexOf(m) >= 0;
+          });
+        });
+        oData.swapReady = aPair.length === 2;
+        oData.swapText = !aPair.length
+          ? ""
+          : aPair.length === 1
+            ? this.getText("teams.swapFirst", [aPair[0].name])
+            : this.getText("teams.swapBoth", [aPair[0].name, aPair[1].name]);
+        this._oTeams.refresh(true);
       },
 
       // ---------------------------------------------------------------- organizador
@@ -251,7 +407,7 @@ sap.ui.define(
 
       /** Chama a action, conta o resultado e relê a lista (também se deu erro). */
       _act: function (sAction, oParams, fnText) {
-        return this.callAction(sAction, oParams).then(
+        return this._call(sAction, oParams).then(
           function (oResult) {
             MessageToast.show(fnText.call(this, oResult));
             this._load();
@@ -296,7 +452,7 @@ sap.ui.define(
                 return aCalled.indexOf(p.ID) < 0;
               })
             );
-            this._pPlayerDialog = this._pPlayerDialog || this.loadFragment({ name: "futebol.player.view.ArrivedPlayerDialog" });
+            this._pPlayerDialog = this._pPlayerDialog || this.loadFragment({ name: "futebol.common.view.ArrivedPlayerDialog" });
             this._pPlayerDialog.then(function (oDialog) {
               oDialog.getBinding("items").filter([]);
               oDialog.open();
@@ -353,7 +509,7 @@ sap.ui.define(
         Object.entries({ name: "", nameState: "None", phone: "", position: "OUTFIELD", hosts: aHosts, hostId: aHosts[0].ID }).forEach(function (a) {
           this.getModel("arrived").setProperty("/" + a[0], a[1]);
         }, this);
-        this._pGuestDialog = this._pGuestDialog || this.loadFragment({ name: "futebol.player.view.ArrivedGuestDialog" });
+        this._pGuestDialog = this._pGuestDialog || this.loadFragment({ name: "futebol.common.view.ArrivedGuestDialog" });
         this._pGuestDialog.then(function (oDialog) {
           oDialog.open();
         });

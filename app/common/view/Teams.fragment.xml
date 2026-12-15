@@ -1,0 +1,35 @@
+<!-- Times (issue #31): uma coluna por time, com a cor do colete, os jogadores e
+     a força média; o time de quem está vendo fica destacado. Modelo JSON "teams"
+     ({ teams, canSwap }, ver model/teams.js). Com canSwap, tocar num jogador o
+     escolhe para a troca (.onTeamMemberPress). -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <FlexBox wrap="Wrap" alignItems="Stretch" class="ftTeams" items="{path: 'teams>/teams', templateShareable: false}">
+    <VBox class="ftTeam">
+      <customData>
+        <core:CustomData key="bib" value="{teams>bib}" writeToDom="true"/>
+        <core:CustomData key="mine" value="{= ${teams>mine} ? 'on' : 'off' }" writeToDom="true"/>
+      </customData>
+      <HBox justifyContent="SpaceBetween" alignItems="Center" class="ftTeamHeader">
+        <Title text="{teams>name}" level="H4" wrapping="true"/>
+        <ObjectStatus text="{i18n>teams.mine}" state="Success" inverted="true" visible="{teams>mine}"/>
+      </HBox>
+      <Text class="ftHint ftTeamHint" visible="{= ${teams>members}.length > 0 }"
+        text="{parts: ['teams>avgStrength', 'teams>members'], formatter: '.teamHint'}"/>
+      <List items="{path: 'teams>members', templateShareable: false}" noDataText="{i18n>teams.empty}" showSeparators="Inner">
+        <CustomListItem type="{= ${teams>/canSwap} ? 'Active' : 'Inactive' }" press=".onTeamMemberPress"
+          highlight="{= ${teams>selected} ? 'Information' : ${teams>mine} ? 'Success' : 'None' }">
+          <HBox alignItems="Center" class="ftTeamMember sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+            <Avatar initials="{path: 'teams>name', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"/>
+            <VBox>
+              <layoutData><FlexItemData growFactor="1" minWidth="0"/></layoutData>
+              <Text text="{teams>name}"/>
+              <Text text="{i18n>teams.keeper}" visible="{teams>keeper}" class="ftHint"/>
+              <Text text="{i18n>teams.rotating}" visible="{teams>rotating}" class="ftHint"/>
+            </VBox>
+            <core:Icon src="sap-icon://sort" visible="{teams>selected}" size="1.25rem" class="ftSwapIcon" alt="{i18n>teams.selected}"/>
+          </HBox>
+        </CustomListItem>
+      </List>
+    </VBox>
+  </FlexBox>
+</core:FragmentDefinition>

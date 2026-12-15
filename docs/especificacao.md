@@ -1098,10 +1098,10 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 - **Permissão** (`gameDayAccess`, em `srv/lib/game-day.js`, a mesma para #30 e #31): admin faz tudo; o organizador sempre marca a chegada e sorteia se `whoDraws` não for `ADMIN`; com `CONFIRMED`, qualquer confirmado **que já fez check-in** marca a chegada e sorteia.
 - **Sorteio:** `drawPool` devolve só confirmados com check-in, na ordem de chegada; a #30 deve usar apenas essa lista.
 - **Atrasado:** com os times publicados, **Pôr num time** leva ao time de espera (criado se não existir) ou ao de menor força total, conforme `latecomerGoesTo`. Os outros times não mudam.
-- **Tela:** `GameDay` no app do jogador, aberta pelo botão **Dia do jogo** (Início, detalhe do evento e detalhe do evento no admin), relida a cada 30 s. Quem não organiza vê só confirmados e fila. Times, troca, publicação e item de menu ficam para a #31.
+- **Tela:** `GameDay` no app do jogador, aberta pelo botão **Dia do jogo** (Início, detalhe do evento e detalhe do evento no admin), relida a cada 30 s. Quem não organiza vê só confirmados e fila. Times, troca, publicação e item de menu vieram na #31 (abaixo).
 
 **Como ficou (#30): algoritmo do sorteio**
-- **Três arquivos:** `srv/lib/draw.js` é a função pura (semente → times), `srv/lib/strength.js` calcula a força e `srv/lib/team-draw.js` lê os dados e grava. A ação é `PlayerService.drawTeams(eventId)`, para quem tem `canDraw`; o botão entra na #31.
+- **Três arquivos:** `srv/lib/draw.js` é a função pura (semente → times), `srv/lib/strength.js` calcula a força e `srv/lib/team-draw.js` lê os dados e grava. A ação é `PlayerService.drawTeams(eventId)`, para quem tem `canDraw`; o botão veio na #31.
 - **Força:** média dos últimos N jogos avaliados. Sem jogo avaliado, vale o rating, depois a nota inicial, depois a nota do novato (convidado usa sempre esta). Com `statsWeight`, soma peso × gols + assistências por jogo, de 0 a 1 em relação ao melhor entre os presentes.
 - **Times:** no automático, linha ÷ jogadores por time, com **no mínimo 2 times** (10 de linha viram 5 × 5). Se há menos gente que o formato pede, os times ficam menores.
 - **Quem espera:** os **últimos a chegar**. Goleiro a mais também espera; com *Distribuir*, joga na linha.
@@ -1111,6 +1111,17 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 - **Semente:** gerada no servidor, nunca enviada pelo app. `DrawLogs.parameters` guarda a entrada completa, então qualquer sorteio pode ser refeito e conferido.
 - **Rascunho:** até publicar, pode sortear de novo (cada sorteio vira um `DrawLogs`) e o app não mostra o time de ninguém. Quem é marcado como falta ou desiste sai do time, e a força dele é recalculada.
 - **Outros modos:** Aleatório e Ordem de chegada respeitam um goleiro por time e ignoram restrições e duplas. Capitães ficou para depois: a ação avisa para escolher outro modo.
+
+**Como ficou (#31): rever, trocar, publicar e compartilhar**
+- **Mesma tela nos dois apps:** `GameDay` saiu do app do jogador e foi para `app/common`. Os botões aparecem conforme `gameDayAccess`; no admin, a tela lê o `PlayerService` (modelo `player`).
+- **Rascunho:** só quem pode sortear vê os times antes de publicar. Os outros não recebem esses dados nem pela API.
+- **Troca:** tocar num jogador de cada time e confirmar em **Trocar**. Arrastar ficou de fora, porque no celular atrapalha a rolagem. Força e equilíbrio são recalculados no servidor.
+- **Aviso para todos:** "Sorteio refeito N vezes por Fulano" conta também as **trocas manuais** (`DrawLogs.swapCount`), que mudam os times tanto quanto sortear de novo.
+- **Publicar:** trava os times e **não tem volta**: não dá para sortear nem trocar depois. Só o atrasado ainda entra, por **Pôr num time**. Não publica sem times ou com um time que joga vazio.
+- **Notificação** `TEAMS_PUBLISHED`: cada jogador recebe o nome do próprio time.
+- **Onde aparece:** card "Times de hoje" na Início, seção "Times" no detalhe do jogo e a própria tela. A força média do time aparece para todos; a força de cada jogador, para ninguém.
+- **WhatsApp:** texto com times, cores e goleiros (🧤), sem força, aberto em `wa.me` para a pessoa escolher a conversa.
+- **Menu:** "Dia do jogo" só aparece no dia do jogo (`todaysGame()`, relido a cada 15 min e ao trocar de tela).
 
 ### 7.0.3 Artilharia e assistências (preenchidas pelos jogadores)
 

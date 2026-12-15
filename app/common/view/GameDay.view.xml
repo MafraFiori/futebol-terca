@@ -2,10 +2,12 @@
      "Cheguei" (ou por que ainda não dá) e a lista de chegada. Para o organizador
      do dia e o admin, na mesma tela: Chegou / Faltou em cada pessoa, incluir quem
      apareceu sem confirmar e, com os times publicados, pôr o atrasado num time.
-     Sortear, trocar e publicar entram na #31. Os dados vêm do modelo JSON "day",
-     relido a cada 30 s: várias pessoas fazem check-in ao mesmo tempo. -->
-<mvc:View controllerName="futebol.player.controller.GameDay"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+     Times (#31): colunas com a cor do colete; quem pode sortear vê o rascunho,
+     sorteia, troca dois jogadores e publica. A mesma tela serve aos dois apps.
+     Os dados vêm dos modelos JSON "day" e "teams", relidos a cada 30 s: várias
+     pessoas fazem check-in ao mesmo tempo. -->
+<mvc:View controllerName="futebol.common.controller.GameDay"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
   height="100%">
   <f:DynamicPage id="page" headerExpanded="true" toggleHeaderOnTitleClick="false" busyIndicatorDelay="200">
     <f:title>
@@ -42,6 +44,37 @@
           </HBox>
           <MessageStrip id="arrivedHint" text="{day>/game/selfCheckInHint}" type="Information" showIcon="true"
             visible="{= !${day>/game/canSelfCheckIn} &amp;&amp; !${day>/game/myPresent} &amp;&amp; !!${day>/game/selfCheckInHint} }"/>
+        </VBox>
+        <!-- Times: publicados, para todos; antes, só para quem pode sortear. -->
+        <VBox id="teamsBox" class="ftTeamsBox" visible="{= !!${day>/canDrawNow} || ${teams>/teams}.length > 0 || !!${day>/game/drawNotice} }">
+          <HBox alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap">
+            <Title text="{= ${day>/game/teamsPublished} ? ${i18n>teams.today} : ${i18n>teams.draft} }" level="H4" class="sapUiTinyMarginBottom"/>
+            <ObjectStatus id="balance" text="{day>/balanceText}" state="{day>/balanceState}" icon="sap-icon://compare"
+              visible="{= ${teams>/teams}.length > 0 }" class="sapUiTinyMarginBottom"/>
+          </HBox>
+          <MessageStrip id="drawNotice" text="{day>/game/drawNotice}" type="Warning" showIcon="true" visible="{= !!${day>/game/drawNotice} }"
+            class="sapUiTinyMarginBottom"/>
+          <MessageStrip id="withoutTeam" text="{day>/withoutTeamText}" type="Information" showIcon="true" visible="{= !!${day>/withoutTeamText} }"
+            class="sapUiTinyMarginBottom"/>
+          <Text text="{i18n>teams.draftHint}" class="ftHint sapUiTinyMarginBottom" wrapping="true"
+            visible="{= !!${day>/canDrawNow} &amp;&amp; ${teams>/teams}.length > 0 }"/>
+          <HBox wrap="Wrap">
+            <Button id="btnDraw" text="{= ${teams>/teams}.length > 0 ? ${i18n>teams.drawAgain} : ${i18n>teams.draw} }" icon="sap-icon://shuffle"
+              type="{= ${teams>/teams}.length > 0 ? 'Default' : 'Emphasized' }" visible="{= !!${day>/canDrawNow} }" press=".onDraw"
+              class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/>
+            <Button id="btnPublishTeams" text="{i18n>teams.publish}" icon="sap-icon://paper-plane" type="Emphasized" press=".onPublishTeams"
+              visible="{= !!${day>/canDrawNow} &amp;&amp; ${teams>/teams}.length > 0 }" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/>
+            <Button id="btnShareTeams" text="{i18n>teams.share}" icon="sap-icon://share-2" press=".onShareTeams"
+              visible="{= !!${day>/game/teamsPublished} &amp;&amp; ${teams>/teams}.length > 0 }" class="sapUiTinyMarginBottom"/>
+          </HBox>
+          <!-- A troca: aparece com o primeiro jogador escolhido. -->
+          <HBox id="swapBar" alignItems="Center" wrap="Wrap" visible="{= !!${teams>/swapText} }" class="ftSwapBar">
+            <Text text="{teams>/swapText}" wrapping="true" class="sapUiSmallMarginEnd"/>
+            <Button id="btnSwap" text="{i18n>teams.swap}" icon="sap-icon://sort" type="Emphasized" visible="{teams>/swapReady}" press=".onSwap"
+              class="sapUiTinyMarginEnd"/>
+            <Button text="{i18n>action.cancel}" type="Transparent" press=".onSwapCancel"/>
+          </HBox>
+          <core:Fragment fragmentName="futebol.common.view.Teams" type="XML"/>
         </VBox>
         <!-- Quem apareceu sem confirmar: fora da toolbar, para não se esconder no "…" do celular. -->
         <HBox wrap="Wrap" class="sapUiTinyMarginBottom" visible="{= !!${day>/game/canCheckIn} }">

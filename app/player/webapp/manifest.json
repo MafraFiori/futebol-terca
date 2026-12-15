@@ -246,7 +246,7 @@
           "level": 1
         },
         "gameDay": {
-          "path": "futebol.player.view",
+          "path": "futebol.common.view",
           "name": "GameDay",
           "id": "gameDay",
           "level": 2

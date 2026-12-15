@@ -10,9 +10,9 @@ import { chargePix } from './lib/pix.js';
 import { priceInfo } from './lib/event-charges.js';
 import { isOpen, updateBallotItem, submitVotes } from './lib/voting.js';
 import {
-  gameDayAccess, visibleGames, isGameDay, selfCheckInRule, selfCheckIn, checkIn, addArrivedPlayer, addArrivedGuest, addLatecomer,
+  gameDayAccess, visibleGames, todaysGame, isGameDay, selfCheckInRule, selfCheckIn, checkIn, addArrivedPlayer, addArrivedGuest, addLatecomer,
 } from './lib/game-day.js';
-import { drawTeams } from './lib/team-draw.js';
+import { drawFigures, drawTeams, publishTeams, swapPlayers, visibleTeamEvents } from './lib/team-draw.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -34,7 +34,7 @@ const FIGURES = [
 
 export default class PlayerService extends cds.ApplicationService {
   init() {
-    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications, GameDays, GameDayPeople, GameDayPlayers } = this.entities;
+    const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications, GameDays, GameDayPeople, GameDayPlayers, GameDayTeams, GameDayTeamMembers } = this.entities;
 
     registerFixedValues(this);
 
@@ -60,6 +60,14 @@ export default class PlayerService extends cds.ApplicationService {
     this.on('addArrivedGuest', (req) => addArrivedGuest(req, req.data.eventId));
     this.on('addLatecomer', (req) => addLatecomer(req, req.data.attendanceId));
     this.on('drawTeams', (req) => drawTeams(req, req.data.eventId)); // #30
+    // Revisar e publicar (#31).
+    this.on('swapPlayers', (req) => swapPlayers(req, req.data.attendanceA, req.data.attendanceB));
+    this.on('publishTeams', (req) => publishTeams(req, req.data.eventId));
+    this.on('todaysGame', async (req) => ({ eventId: await todaysGame(req.user) }));
+    this.before('READ', [GameDayTeams, GameDayTeamMembers], async (req) => {
+      const events = await visibleTeamEvents(req.user);
+      if (events) req.query.where({ eventId: { in: events } });
+    });
     this.before('READ', GameDays, async (req) => {
       const { seen } = await visibleGames(req.user, await settings.getAll());
       if (seen) req.query.where({ ID: { in: seen } });
@@ -141,6 +149,7 @@ async function addGameDayFigures(result, req) {
   const people = await SELECT.from('futebol.Attendances')
     .columns('ID', 'event_ID', 'player_ID', 'status', 'present', 'arrivalOrder')
     .where({ event_ID: { in: ids } });
+  const draws = await drawFigures(ids);
   for (const row of rows) {
     const event = events.find((e) => e.ID === row.ID);
     const all = people.filter((p) => p.event_ID === row.ID);
@@ -155,6 +164,7 @@ async function addGameDayFigures(result, req) {
       selfCheckInHint: rule.hint,
       presentCount: confirmed.filter((p) => p.present).length,
       confirmedCount: confirmed.length,
+      ...draws.get(row.ID),
     });
   }
 }

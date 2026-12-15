@@ -10,10 +10,13 @@ sap.ui.define(
     "sap/m/MessagePopover",
     "sap/m/MessageItem",
     "../model/formatter",
-    "../model/errors"
+    "../model/errors",
+    "sap/ui/core/format/NumberFormat"
   ],
-  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors) {
+  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors, NumberFormat) {
     "use strict";
+
+    var ONE_DECIMAL = NumberFormat.getFloatInstance({ minFractionDigits: 1, maxFractionDigits: 1 });
 
     return Controller.extend("futebol.common.controller.BaseController", {
       formatter: formatter,
@@ -127,6 +130,16 @@ sap.ui.define(
           };
         });
       },
+
+      // Times (#31): usados pelo fragmento Teams, que está em três telas. Só o Dia
+      // do jogo troca jogadores e redefine onTeamMemberPress.
+      teamHint: function (nAverage, aMembers) {
+        var iCount = (aMembers || []).length;
+        var sAverage = ONE_DECIMAL.format(Number(nAverage) || 0);
+        return iCount === 1 ? this.getText("teams.hintOne", [sAverage]) : this.getText("teams.hint", [iCount, sAverage]);
+      },
+
+      onTeamMemberPress: function () {},
 
       /** Caixa de erro com a mensagem do backend, ou uma genérica. */
       showError: function (oError) {

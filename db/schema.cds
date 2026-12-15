@@ -117,6 +117,7 @@ type NotificationTypes : String(30) enum {
     @title: 'Pagamento rejeitado' PAYMENT_REJECTED;
     @title: 'Cobrança cancelada' CHARGE_CANCELLED;
     @title: 'Votação aberta' VOTING_OPEN;
+    @title: 'Times publicados' TEAMS_PUBLISHED;
 }
 
 @assert.range
@@ -591,6 +592,7 @@ entity DrawLogs : cuid, managed {
     parameters : LargeString; // JSON com a configuração usada
     result     : LargeString; // JSON com times e forças
     balancePct : Decimal(5, 2);
+    swapCount  : Integer default 0; // trocas manuais depois deste sorteio (#31)
     published  : Boolean default false;
 }
 

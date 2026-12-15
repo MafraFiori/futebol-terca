@@ -15,12 +15,16 @@ sap.ui.define(
           sideExpanded: !Device.system.phone, // no celular o menu começa recolhido
           selectedKey: "",
           unread: 0, // notificações não lidas (sino do app do jogador, #23)
-          unreadText: ""
+          unreadText: "",
+          todaysGame: "" // ID do jogo de hoje: mostra "Dia do jogo" no menu (#31)
         });
         this.setModel(this._oAppView, "appView");
 
         this.getRouter().attachRouteMatched(this._onRouteMatched, this);
         this.getRouter().attachBypassed(this._onBypassed, this);
+
+        // Quem deixa o app aberto de um dia para o outro também vê o item aparecer.
+        this._iGameDayTimer = setInterval(this._refreshGameDay.bind(this), 15 * 60000);
 
         // Sino (#23): só o app do jogador tem. Atualiza ao trocar de tela, a cada
         // minuto e quando a tela de notificações marca alguma como lida.
@@ -32,6 +36,27 @@ sap.ui.define(
 
       onExit: function () {
         clearInterval(this._iUnreadTimer);
+        clearInterval(this._iGameDayTimer);
+      },
+
+      /** Há jogo hoje para esta pessoa? O servidor decide, no fuso do grupo. */
+      _refreshGameDay: function () {
+        var oComponent = this.getOwnerComponent();
+        var oModel = oComponent.getModel("player") || oComponent.getModel();
+        if (!oModel || !this._oAppView.getProperty("/chrome")) {
+          return;
+        }
+        this._iGameDayRead = Date.now();
+        oModel.callFunction("/todaysGame", {
+          method: "GET",
+          groupId: "unread", // como o sino: fora do lote "changes" e das ações
+          success: function (oData) {
+            this._oAppView.setProperty("/todaysGame", (oData.todaysGame && oData.todaysGame.eventId) || "");
+          }.bind(this),
+          error: function () {
+            // O menu fica como estava.
+          }
+        });
       },
 
       _refreshUnread: function () {
@@ -60,6 +85,9 @@ sap.ui.define(
         var sRoute = oEvent.getParameter("name");
         this._oAppView.setProperty("/chrome", !this.getOwnerComponent().isPublicRoute(sRoute));
         this._refreshUnread();
+        if (!this._iGameDayRead || Date.now() - this._iGameDayRead > 60000) {
+          this._refreshGameDay();
+        }
         // Rotas de detalhe (agenda/{id}) não estão no menu: fica marcado o item anterior.
         if (this._menuHasItem(sRoute)) {
           this._oAppView.setProperty("/selectedKey", sRoute);
@@ -90,7 +118,7 @@ sap.ui.define(
         if (oItem.getSelectable && !oItem.getSelectable()) {
           return;
         }
-        this.navTo(oItem.getKey());
+        this.navTo(oItem.getKey(), oItem.getKey() === "gameDay" ? { eventId: this._oAppView.getProperty("/todaysGame") } : {});
         if (Device.system.phone) {
           this._oAppView.setProperty("/sideExpanded", false);
         }

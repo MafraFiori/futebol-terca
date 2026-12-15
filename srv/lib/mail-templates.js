@@ -118,6 +118,11 @@ export const DEFAULT_TEMPLATES = {
       'A votação vale até {{prazo}}. É rápido: estrelas para cada um e o craque do jogo.',
     ),
   },
+  TEAMS_PUBLISHED: {
+    subject: 'Times de hoje: {{titulo}}',
+    buttonText: 'Ver os times',
+    body: P('Olá, {{nome}}!', 'Saíram os times de {{titulo}} ({{data}}). Você está no {{time}}.'),
+  },
 };
 
 // Dados de exemplo para o e-mail de teste do admin.

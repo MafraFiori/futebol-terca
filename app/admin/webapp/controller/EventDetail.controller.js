@@ -385,9 +385,8 @@ sap.ui.define(
 
       // ---------- Dia do jogo (#29) ----------
 
-      /** A tela é a do app do jogador, com as ações do admin liberadas. */
       onGameDay: function () {
-        window.location.assign("/player/#/jogo/" + encodeURIComponent(this._id()) + "/dia");
+        this.navTo("gameDay", { eventId: this._id() });
       },
 
       onChooseOrganizer: function () {

@@ -58,7 +58,7 @@
           <!-- #26: ninguém mais confirma; no rateio, gera as cobranças. -->
           <Button id="btnCloseList" text="{i18n>event.closeList}" icon="sap-icon://locked"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'OPEN' }" press=".onCloseList"/>
-          <!-- #29: check-in e lista de chegada, na tela do app do jogador. -->
+          <!-- #29: check-in, sorteio e times; a tela é a mesma do app do jogador. -->
           <Button id="btnGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer"
             visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; (${status} === 'OPEN' || ${status} === 'CLOSED') }"
             press=".onGameDay"/>

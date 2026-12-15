@@ -5,16 +5,16 @@
   <Dialog id="arrivedGuestDialog" title="{i18n>gameDay.addGuestTitle}" contentWidth="26rem">
     <form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12"
       singleContainerFullSize="false">
-      <Label text="{i18n>guests.name}" required="true" labelFor="arrivedGuestName"/>
+      <Label text="{i18n>gameDay.guestName}" required="true" labelFor="arrivedGuestName"/>
       <Input id="arrivedGuestName" value="{arrived>/name}" maxLength="120" valueState="{arrived>/nameState}"
-        valueStateText="{i18n>guests.nameRequired}" liveChange=".onArrivedGuestNameChange"/>
-      <Label text="{i18n>guests.phone}" labelFor="arrivedGuestPhone"/>
+        valueStateText="{i18n>gameDay.guestNameRequired}" liveChange=".onArrivedGuestNameChange"/>
+      <Label text="{i18n>gameDay.guestPhone}" labelFor="arrivedGuestPhone"/>
       <Input id="arrivedGuestPhone" value="{arrived>/phone}" type="Tel" maxLength="20"/>
-      <Label text="{i18n>guests.position}"/>
+      <Label text="{i18n>gameDay.guestPosition}"/>
       <SegmentedButton id="arrivedGuestPosition" selectedKey="{arrived>/position}">
         <items>
-          <SegmentedButtonItem key="OUTFIELD" text="{i18n>guests.outfield}"/>
-          <SegmentedButtonItem key="GOALKEEPER" text="{i18n>guests.goalkeeper}"/>
+          <SegmentedButtonItem key="OUTFIELD" text="{i18n>gameDay.outfield}"/>
+          <SegmentedButtonItem key="GOALKEEPER" text="{i18n>gameDay.goalkeeper}"/>
         </items>
       </SegmentedButton>
       <Label text="{i18n>gameDay.host}" required="true" labelFor="arrivedGuestHost"/>

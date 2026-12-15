@@ -9,27 +9,30 @@ sap.ui.define(
     "sap/ui/model/FilterOperator",
     "sap/f/AvatarGroupItem",
     "./presence",
-    "./guests"
+    "./guests",
+    "futebol/common/model/teams"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, AvatarGroupItem, presence, guests) {
+  function (BaseController, JSONModel, Filter, FilterOperator, AvatarGroupItem, presence, guests, teams) {
     "use strict";
 
     return BaseController.extend("futebol.player.controller.EventDetail", {
       onInit: function () {
         this._oViewModel = new JSONModel({ goalkeepers: 0, outfield: 0 });
         this.setModel(this._oViewModel, "detailView");
+        this.setModel(new JSONModel({ teams: [] }), "teams");
         this.getRouter().getRoute("eventDetail").attachPatternMatched(this._onMatched, this);
       },
 
       _onMatched: function (oEvent) {
         this._sEventId = oEvent.getParameter("arguments").eventId;
         var oModel = this.getModel();
+        this.getModel("teams").setData({ teams: [] });
         this._setBusy(true);
         oModel.metadataLoaded().then(
           function () {
             oModel.read("/MyEvents", {
               filters: [new Filter("eventId", FilterOperator.EQ, this._sEventId)],
-              urlParameters: { $select: "ID", $top: 1 },
+              urlParameters: { $select: "ID,teamsPublished", $top: 1 },
               success: function (oData) {
                 this._setBusy(false);
                 var oRow = oData.results[0];
@@ -42,6 +45,7 @@ sap.ui.define(
                 this.getView().getElementBinding().refresh(true);
                 this._loadPeople();
                 this._bindGuests();
+                this._loadTeams(oRow.teamsPublished);
               }.bind(this),
               error: function (oError) {
                 this._setBusy(false);
@@ -58,6 +62,26 @@ sap.ui.define(
 
       onDecline: function () {
         presence.decline(this, this._row()).then(this._afterAnswer.bind(this));
+      },
+
+      /** Times (#31): de um jogo com os times publicados, inclusive os passados. */
+      _loadTeams: function (bPublished) {
+        if (!bPublished) {
+          return;
+        }
+        var sEventId = this._sEventId;
+        teams.load(this.getModel(), sEventId, this.getModel("session").getProperty("/id")).then(
+          function (aTeams) {
+            if (sEventId === this._sEventId) {
+              this.getModel("teams").setData({ teams: aTeams });
+            }
+          }.bind(this),
+          function () {} // sem os times, o resto da página continua
+        );
+      },
+
+      onShareTeams: function () {
+        teams.share(this, this._row(), this.getModel("teams").getProperty("/teams"));
       },
 
       onGameDay: function () {

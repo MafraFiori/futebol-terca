@@ -208,3 +208,64 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
   flex: 1 1 11rem;
   min-width: 11rem;
 }
+
+/* Times (#31): colunas lado a lado, uma embaixo da outra no celular; a faixa do
+   topo é a cor do colete (nome livre da configuração; as conhecidas têm cor). */
+.ftGameDay .ftTeamsBox {
+  margin-bottom: 1rem;
+}
+.ftTeams {
+  gap: 0.75rem;
+  align-content: flex-start;
+}
+/* Escolhido para a troca. */
+.ftTeam .ftSwapIcon {
+  color: var(--sapInformativeElementColor);
+}
+.ftTeam li .ftTeamMember {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ftTeams > .sapMFlexItem {
+  flex: 1 1 13rem;
+  min-width: 13rem;
+  margin: 0;
+}
+.ftTeam {
+  --ftBib: var(--sapNeutralBorderColor);
+  box-sizing: border-box;
+  background: var(--sapTile_Background);
+  border: 1px solid var(--sapGroup_ContentBorderColor);
+  border-top: 0.5rem solid var(--ftBib);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.ftTeam[data-mine="on"] {
+  box-shadow: 0 0 0 2px var(--sapPositiveElementColor);
+}
+.ftTeam[data-bib="laranja"] { --ftBib: #F57C00; }
+.ftTeam[data-bib="verde"] { --ftBib: #2E9E4F; }
+.ftTeam[data-bib="azul"] { --ftBib: #1E6FD9; }
+.ftTeam[data-bib="vermelho"] { --ftBib: #D32F2F; }
+.ftTeam[data-bib="amarelo"] { --ftBib: #F9C513; }
+.ftTeam[data-bib="preto"] { --ftBib: #2B2B2B; }
+.ftTeam[data-bib="branco"] { --ftBib: #F2F2F2; }
+.ftTeam[data-bib="roxo"] { --ftBib: #7B3FB5; }
+.ftTeam[data-bib="rosa"] { --ftBib: #E85A9B; }
+.ftTeam[data-bib="cinza"] { --ftBib: #8A8F94; }
+.ftTeamHeader {
+  padding: 0.5rem 1rem 0;
+}
+.ftTeamHint.sapMText {
+  padding: 0 1rem 0.25rem;
+}
+/* A barra da troca acompanha a rolagem: no celular os times ficam um embaixo do outro. */
+.ftSwapBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  background: var(--sapInformationBackground);
+  border-radius: 0.5rem;
+}

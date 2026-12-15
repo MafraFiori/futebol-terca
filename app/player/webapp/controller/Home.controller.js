@@ -10,9 +10,10 @@ sap.ui.define(
     "sap/ui/core/format/DateFormat",
     "sap/ui/core/format/NumberFormat",
     "sap/f/AvatarGroupItem",
-    "./presence"
+    "./presence",
+    "futebol/common/model/teams"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, AvatarGroupItem, presence) {
+  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, AvatarGroupItem, presence, teams) {
     "use strict";
 
     // Um jogo que já começou continua no card até 3 h depois do início.
@@ -24,6 +25,7 @@ sap.ui.define(
       onInit: function () {
         this._oViewModel = new JSONModel({ hasNext: false, countdown: "", people: 0 });
         this.setModel(this._oViewModel, "homeView");
+        this.setModel(new JSONModel({ teams: [] }), "teams");
         this.getRouter().getRoute("home").attachPatternMatched(this._onMatched, this);
       },
 
@@ -56,7 +58,7 @@ sap.ui.define(
             })
           ],
           sorters: [new Sorter("eventDate"), new Sorter("startTime")],
-          urlParameters: { $select: "ID,eventId,startsAt", $top: 5 },
+          urlParameters: { $select: "ID,eventId,startsAt,isGameDay,teamsPublished", $top: 5 },
           success: function (oData) {
             var iNow = Date.now();
             var oNext = oData.results.find(function (r) {
@@ -65,6 +67,7 @@ sap.ui.define(
             var oCard = this.byId("nextGameCard");
             this._oViewModel.setProperty("/hasNext", !!oNext);
             clearInterval(this._iTimer);
+            this._loadTeams(oNext);
             if (!oNext) {
               oCard.unbindElement();
               return;
@@ -77,6 +80,23 @@ sap.ui.define(
             this._loadPeople(oNext.eventId);
           }.bind(this)
         });
+      },
+
+      /** Times de hoje (#31): só no dia e depois de publicados. */
+      _loadTeams: function (oNext) {
+        var oTeams = this.getModel("teams");
+        if (!oNext || !oNext.isGameDay || !oNext.teamsPublished) {
+          oTeams.setData({ teams: [] });
+          return;
+        }
+        teams.load(this.getModel(), oNext.eventId, this.getModel("session").getProperty("/id")).then(
+          function (aTeams) {
+            oTeams.setData({ teams: aTeams });
+          },
+          function () {
+            oTeams.setData({ teams: [] });
+          }
+        );
       },
 
       /** Avatares de quem já confirmou. */

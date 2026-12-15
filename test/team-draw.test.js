@@ -189,6 +189,150 @@ describe("rascunho", () => {
   });
 });
 
+describe("ver os times (#31)", () => {
+  const read = async (what, who, eventId) => (await GET(`${P}/${what}?$filter=eventId eq ${eventId} or name ne null`, S[who])).data.value.filter((r) => r.eventId === eventId);
+
+  test("rascunho só para quem pode sortear; publicado para quem foi chamado", async () => {
+    const { eventId } = await game(NAMES.filter((n) => n !== "bia"), ["bia"]);
+    await drawIt(eventId);
+    for (const what of ["GameDayTeams", "GameDayTeamMembers"]) {
+      expect(await read(what, "bia", eventId)).toEqual([]);
+      expect((await read(what, "ana", eventId)).length).toBeGreaterThan(1);
+      expect((await read(what, "admin", eventId)).length).toBeGreaterThan(1);
+    }
+    await setSettings({ whoDraws: "ADMIN" }); // a organizadora deixa de poder sortear
+    expect(await read("GameDayTeams", "ana", eventId)).toEqual([]);
+    await cds.db.run(UPDATE("futebol.Events", eventId).set({ teamsPublished: true }));
+    expect(await read("GameDayTeams", "bia", eventId)).toHaveLength(2);
+    const members = await read("GameDayTeamMembers", "bia", eventId);
+    expect(members).toHaveLength(13);
+    expect(members[0]).not.toHaveProperty("strength"); // nota individual não sai daqui
+    const other = await game(["ana"]);
+    await cds.db.run(INSERT.into("futebol.Teams").entries({ ID: id(), event_ID: other.eventId, number: 1, name: "X" }));
+    await cds.db.run(UPDATE("futebol.Events", other.eventId).set({ teamsPublished: true }));
+    expect(await read("GameDayTeams", "bia", other.eventId)).toEqual([]); // não foi chamada
+  });
+
+  test("aviso de sorteio refeito e de troca manual para todos, com o equilíbrio", async () => {
+    const { eventId } = await game();
+    const day = async () => (await GET(`${P}/GameDays(${eventId})`, S.bia)).data;
+    expect(await day()).toMatchObject({ drawCount: 0, drawNotice: null, balancePct: null });
+    await drawIt(eventId);
+    expect(await day()).toMatchObject({ drawCount: 1, drawNotice: null });
+    await drawIt(eventId, "ana");
+    expect((await day()).drawNotice).toBe("Sorteio refeito 1 vez por ana");
+    await drawIt(eventId, "admin");
+    expect((await day()).drawNotice).toBe("Sorteio refeito 2 vezes por ana e Admin");
+    const [a, b] = await onePerTeam(eventId);
+    await swap(a, b);
+    expect((await day()).drawNotice).toBe("Sorteio refeito 2 vezes por ana e Admin · 1 troca manual depois do sorteio");
+    await drawIt(eventId, "admin"); // a troca era do sorteio anterior
+    expect((await day()).drawNotice).toBe("Sorteio refeito 3 vezes por ana e Admin");
+  });
+
+  test("jogo de hoje para o menu", async () => {
+    const today = async (who) => (await GET(`${P}/todaysGame()`, S[who])).data.eventId;
+    expect(await today("bia")).toBeNull();
+    await game(NAMES, [], { eventDate: addDays(localDate(new Date(), "America/Sao_Paulo"), 1) });
+    expect(await today("bia")).toBeNull();
+    const { eventId } = await game(["ana"]);
+    expect(await today("bia")).toBeNull(); // não foi chamada
+    expect(await today("ana")).toBe(eventId);
+    expect(await today("admin")).toBe(eventId);
+  });
+});
+
+const swap = (a, b, who = "ana") => POST(`${P}/swapPlayers`, { attendanceA: a, attendanceB: b }, S[who]);
+/** Um de linha de cada time. */
+async function onePerTeam(eventId) {
+  const rows = (await people(eventId)).filter((a) => a.position === "OUTFIELD");
+  return (await teams(eventId)).map((t) => rows.find((a) => a.team_ID === t.ID && !a.rotatingGoalkeeper).ID);
+}
+
+describe("trocar e publicar (#31)", () => {
+  test("troca os dois de time e refaz a força e o equilíbrio", async () => {
+    const { eventId, att } = await game();
+    await drawIt(eventId);
+    const [a, b] = await onePerTeam(eventId);
+    const before = new Map((await people(eventId)).map((p) => [p.ID, p.team_ID]));
+    const res = await swap(a, b);
+    expect(res.status).toBe(200);
+    const rows = await people(eventId);
+    expect(rows.find((r) => r.ID === a).team_ID).toBe(before.get(b));
+    expect(rows.find((r) => r.ID === b).team_ID).toBe(before.get(a));
+    const strengths = await strengthsOf(rows, DEFAULTS);
+    const all = await teams(eventId);
+    for (const t of all) expect(Number(t.totalStrength)).toBeCloseTo(rows.filter((r) => r.team_ID === t.ID).reduce((sum, r) => sum + strengths.get(r.ID), 0), 2);
+    const [x, y] = all.map((t) => Number(t.totalStrength));
+    expect(Number(res.data.balancePct)).toBeCloseTo((Math.abs(x - y) / ((x + y) / 2)) * 100, 1);
+    expect(att).toBeTruthy();
+  });
+
+  test("recusa mesmo time, outro jogo, sem time e sem permissão", async () => {
+    const { eventId, att } = await game(NAMES.filter((n) => n !== "jog9"), ["jog9"]);
+    await drawIt(eventId);
+    const [a, b] = await onePerTeam(eventId);
+    const rows = await people(eventId);
+    const mate = rows.find((r) => r.ID !== a && r.team_ID === rows.find((q) => q.ID === a).team_ID).ID;
+    expect((await swap(a, mate)).status).toBe(409);
+    expect((await swap(a, att.jog9)).status).toBe(409);
+    expect((await swap(a, (await game(["bia"])).att.bia)).status).toBe(400);
+    expect((await swap(id(), a)).status).toBe(404);
+    expect((await swap(a, b, "bia")).status).toBe(403);
+  });
+
+  test("o gol em rodízio fica sempre com um do time sem goleiro", async () => {
+    const { eventId, att } = await game(NAMES.filter((n) => n !== "gol2"));
+    await drawIt(eventId);
+    const state = async () => {
+      const rows = await people(eventId);
+      const rotating = rows.filter((r) => r.rotatingGoalkeeper);
+      const keeperTeam = rows.find((r) => r.ID === att.gol1).team_ID;
+      expect(rotating).toHaveLength(1);
+      expect(rotating[0].team_ID).not.toBe(keeperTeam);
+      return { rows, rotating: rotating[0], keeperTeam };
+    };
+    let now = await state();
+    const inKeeperTeam = now.rows.find((r) => r.team_ID === now.keeperTeam && r.position === "OUTFIELD").ID;
+    await swap(now.rotating.ID, inKeeperTeam); // entra no lugar dele, no gol
+    now = await state();
+    expect(now.rotating.ID).toBe(inKeeperTeam);
+    await swap(att.gol1, now.rotating.ID); // o goleiro muda de time
+    await state();
+    const plain = (await people(eventId)).find((r) => r.position === "OUTFIELD" && !r.rotatingGoalkeeper && r.team_ID !== now.keeperTeam).ID;
+    const back = await people(eventId);
+    if (back.find((r) => r.ID === plain).team_ID !== back.find((r) => r.ID === att.gol1).team_ID) await swap(att.gol1, plain);
+    await state();
+  });
+
+  test("publicar trava, avisa cada um do seu time e aceita atrasado", async () => {
+    const { eventId, att } = await game(NAMES.filter((n) => n !== "jog9"), ["jog9"]);
+    const publish = (who = "ana") => POST(`${P}/publishTeams`, { eventId }, S[who]);
+    expect((await publish()).data.error.message).toMatch(/Sorteie os times antes/);
+    await drawIt(eventId);
+    expect((await publish("bia")).status).toBe(403);
+    const res = await publish();
+    expect([res.status, res.data.notified]).toEqual([200, 13]);
+    expect((await logs(eventId))[0].published).toBe(true);
+    const notes = await cds.db.run(SELECT.from("futebol.Notifications").where({ type: "TEAMS_PUBLISHED", link: `#/jogo/${eventId}/dia` }));
+    expect(notes).toHaveLength(13);
+    const bia = (await people(eventId)).find((r) => r.ID === att.bia);
+    const name = (await teams(eventId)).find((t) => t.ID === bia.team_ID).name;
+    expect(notes.find((n) => n.player_ID === ids.bia).text).toContain(name);
+    // Travado.
+    const [a, b] = await onePerTeam(eventId);
+    for (const again of [await publish(), await drawIt(eventId), await swap(a, b)]) expect(again.status).toBe(409);
+    expect((await POST(`${P}/addLatecomer`, { attendanceId: att.jog9 }, S.ana)).data.teamName).toBe("Time de espera");
+  });
+
+  test("time que ficou vazio não é publicado", async () => {
+    const { eventId, att } = await game(["ana", "bia"]);
+    await drawIt(eventId);
+    await POST(`${P}/checkIn`, { attendanceId: att.bia, arrived: false }, S.ana);
+    expect((await POST(`${P}/publishTeams`, { eventId }, S.ana)).data.error.message).toMatch(/sem ninguém/);
+  });
+});
+
 describe("força", () => {
   const strength = async (n, s = {}) => (await strengthsOf([{ ID: "x", player_ID: n ? ids[n] : null }], { ...DEFAULTS, ...s })).get("x");
 
