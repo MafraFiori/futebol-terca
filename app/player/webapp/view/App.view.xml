@@ -25,7 +25,7 @@
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
         </Button>
         <core:InvisibleText id="bellCount" text="{appView>/unreadText}"/>
-        <Avatar initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
+        <Avatar src="{session>/photoUrl}" initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
           displaySize="XS" press=".onOpenUserMenu" tooltip="{i18n>menu.user}">
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
         </Avatar>

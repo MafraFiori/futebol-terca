@@ -54,7 +54,7 @@
                   <FlexBox wrap="Wrap" items="{path: 'post>assistants', templateShareable: false}" class="ftAssists">
                     <VBox alignItems="Center" class="ftAssist">
                       <customData><core:CustomData key="on" value="{= ${post>on} ? 'on' : 'off' }" writeToDom="true"/></customData>
-                      <Avatar initials="{path: 'post>name', formatter: '.formatter.initials'}" displaySize="S" press=".onAssistant"
+                      <Avatar src="{post>photoUrl}" initials="{path: 'post>name', formatter: '.formatter.initials'}" displaySize="S" press=".onAssistant"
                         tooltip="{post>tooltip}" badgeIcon="{= ${post>on} ? 'sap-icon://accept' : '' }"/>
                       <Text text="{post>name}" wrapping="false" textAlign="Center" width="4.5rem"/>
                     </VBox>
@@ -77,7 +77,7 @@
           <CustomListItem highlight="{= ${post>mine} ? 'Success' : 'None' }">
             <FlexBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
               <HBox alignItems="Center" class="ftArrivalName">
-                <Avatar initials="{path: 'post>scorerName', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"
+                <Avatar src="{post>scorerPhotoUrl}" initials="{path: 'post>scorerName', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"
                   fallbackIcon="sap-icon://soccer"/>
                 <VBox>
                   <Text text="{post>title}" class="ftDashName" wrapping="true"/>

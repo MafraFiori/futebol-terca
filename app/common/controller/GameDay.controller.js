@@ -200,6 +200,7 @@ sap.ui.define(
           ID: oRow.ID,
           playerId: oRow.player_ID,
           name: oRow.name || "",
+          photoUrl: oRow.photoUrl,
           section: iSection,
           status: oRow.status,
           present: oRow.present,

@@ -119,9 +119,10 @@ sap.ui.define(
         oGroup.bindAggregation("items", {
           path: "/Attendances",
           filters: [new Filter("event_ID", FilterOperator.EQ, sEventId), new Filter("status", FilterOperator.EQ, "CONFIRMED")],
-          parameters: { select: "ID,playerName,playerNickname" },
+          parameters: { select: "ID,playerName,playerNickname,photoUrl" },
           sorter: { path: "createdAt" },
           template: new AvatarGroupItem({
+            src: "{photoUrl}",
             initials: { path: "playerName", formatter: this.formatter.initials },
             tooltip: "{= ${playerNickname} || ${playerName} }"
           })

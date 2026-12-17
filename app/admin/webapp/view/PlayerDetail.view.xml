@@ -20,7 +20,7 @@
         </uxap:expandedHeading>
         <uxap:snappedHeading>
           <HBox alignItems="Center">
-            <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiTinyMarginEnd"/>
+            <Avatar src="{photoUrl}" initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiTinyMarginEnd"/>
             <Title text="{fullName}" wrapping="true"/>
           </HBox>
         </uxap:snappedHeading>
@@ -56,7 +56,7 @@
     </uxap:headerTitle>
     <uxap:headerContent>
       <FlexBox wrap="Wrap" alignItems="Start">
-        <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="L" class="sapUiMediumMarginEnd sapUiSmallMarginBottom"/>
+        <Avatar src="{photoUrl}" initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="L" class="sapUiMediumMarginEnd sapUiSmallMarginBottom"/>
         <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
           <Label text="{i18n>player.status}"/>
           <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>

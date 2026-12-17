@@ -202,7 +202,7 @@ sap.ui.define(
             new Filter("eventId", FilterOperator.EQ, this._sEventId),
             new Filter("status", FilterOperator.EQ, "CONFIRMED")
           ],
-          urlParameters: { $select: "ID,playerName,playerNickname,position" },
+          urlParameters: { $select: "ID,playerName,playerNickname,photoUrl,position" },
           success: function (oData) {
             var aKeepers = oData.results.filter(function (r) {
               return r.position === "GOALKEEPER";
@@ -237,7 +237,7 @@ sap.ui.define(
         aPeople.forEach(
           function (oPerson) {
             var sName = oPerson.playerNickname || oPerson.playerName;
-            oGroup.addItem(new AvatarGroupItem({ initials: this.formatter.initials(sName), tooltip: sName }));
+            oGroup.addItem(new AvatarGroupItem({ src: oPerson.photoUrl, initials: this.formatter.initials(sName), tooltip: sName }));
           }.bind(this)
         );
       },

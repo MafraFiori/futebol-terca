@@ -91,6 +91,52 @@ sap.ui.define(
       },
 
       /**
+       * Chama uma action do AuthService com os dados no corpo (nunca na URL).
+       * @param {string} sName nome da action, ex.: "login"
+       * @param {object} oData parâmetros
+       * @param {object} [oOptions] silent: não mostrar o erro (quem chama trata)
+       * @returns {Promise<object>} o retorno da action; rejeita com { statusCode, responseText }
+       */
+      authAction: function (sName, oData, oOptions) {
+        var oView = this.getView();
+        oView.setBusy(true);
+        return fetch("/odata/v4/auth/" + sName, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(oData || {})
+        })
+          .catch(function () {
+            return { ok: false, status: 0, text: function () { return Promise.resolve(""); } };
+          })
+          .then(
+            function (oRes) {
+              return oRes.text().then(
+                function (sText) {
+                  oView.setBusy(false);
+                  if (oRes.ok) {
+                    return sText ? JSON.parse(sText) : {};
+                  }
+                  var oError = { statusCode: oRes.status, responseText: sText };
+                  if (!(oOptions && oOptions.silent)) {
+                    this.showError(oError);
+                  }
+                  throw oError;
+                }.bind(this)
+              );
+            }.bind(this)
+          );
+      },
+
+      /** Botão de olho dentro do campo de senha: mostra ou esconde o texto. */
+      onTogglePassword: function (oEvent) {
+        var oInput = oEvent.getSource();
+        var bHidden = oInput.getType() === "Password";
+        oInput.setType(bHidden ? "Text" : "Password");
+        oInput.setValueHelpIconSrc(bHidden ? "sap-icon://hide" : "sap-icon://show");
+      },
+
+      /**
        * A mesma action em várias linhas (#20: aprovar em lote). Vão todas num
        * $batch só, cada uma no seu changeset: uma que falha não desfaz as outras.
        * @param {string} sName nome da function import, ex.: "Charges_approve"

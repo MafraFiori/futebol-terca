@@ -633,7 +633,7 @@ entity AuditLog : cuid, managed {
 ### 5.2 `PlayerService` (`@requires: 'Player'`) — `/odata/v2/player`
 | Entidade / ação | Detalhe |
 |---|---|
-| `Me` (projeção de `Players` filtrada por `$user`) | Somente leitura, exceto telefone/foto/apelido. CPF mascarado (`***.456.789-**`) |
+| `Me` (projeção de `Players` filtrada por `$user`) | Somente leitura, exceto telefone, foto, apelido e posição (a posição, até 2 horas antes de cada jogo; seção 6.7). CPF mascarado (`***.456.789-**`) |
 | `action alterarSenha(atual, nova)` | |
 | `MyEvents` (projeção de `Attendances` + evento) | Próximos eventos e respostas |
 | `action confirmar()` / `recusar()` (bound em `MyEvents`) | Respeita prazo e vagas; sem vaga → `ESPERA` com posição na fila. Recusar libera vaga e promove o 1º da fila (com notificação) |
@@ -811,6 +811,10 @@ Pensada para ser rápida no celular, logo depois do jogo.
 ### 6.7 Notificações e perfil
 - **Notificações:** `SmartTable` de `Notifications` com botões **Marcar como lida** e **Marcar todas**; clique na linha navega para o `link` interno.
 - **Perfil:** `SmartForm` editável (apelido, telefone, posição) + foto via `UploadSet` + botão **Alterar senha** (`Dialog`).
+  - **Como ficou (#45):** `Me` aceita UPDATE só na própria linha e só em apelido, telefone e posição; os outros campos são `@readonly`, e o que vier neles é ignorado. Regras em `srv/lib/profile.js`.
+    - **Posição até 2 horas antes do jogo:** a mudança vale na hora para os próximos jogos que começam em mais de 2 horas e ainda não têm times. Vagas e fila do jogo são por posição: quem está **confirmado** só muda se há vaga na posição nova (a antiga vai para a fila); sem vaga, continua como estava naquele jogo e não perde o lugar. Quem está **na fila** sai da antiga e entra no fim da nova. O perfil mostra em quais jogos a posição não mudou e por quê (`Me.positionNote`), e a troca vai para a auditoria.
+    - **Foto:** `PUT`/`DELETE /me/photo` (a própria) e `GET /players/:id/photo` (quem está logado), só imagem e até 1 MB. O app reduz para cerca de 40 KB. `Players.photoUrl` guarda o endereço, novo a cada troca: o navegador pode guardar a imagem, e sem foto o campo fica vazio e o avatar mostra as iniciais. A foto aparece em todos os avatares dos dois apps.
+    - **Senha:** diálogo próprio que pede a senha atual (`AuthService.changePassword`).
 
 ---
 

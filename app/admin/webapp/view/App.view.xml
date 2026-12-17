@@ -14,7 +14,7 @@
         <Image src="{branding>/logoUrl}" height="2rem" visible="{= !!${branding>/logoUrl} }" decorative="true"/>
         <Title text="{= ${branding>/groupName} ? ${branding>/groupName} + ' · Admin' : ${i18n>appTitle} }" level="H1" wrapping="false" class="ftAppTitle"/>
         <ToolbarSpacer/>
-        <Avatar initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
+        <Avatar src="{session>/photoUrl}" initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
           displaySize="XS" press=".onOpenUserMenu" tooltip="{i18n>menu.user}">
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
         </Avatar>

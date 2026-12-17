@@ -80,7 +80,7 @@ export async function kpis(now = Date.now()) {
 export async function topPlayers(limit = 5) {
   const min = (await settings.get('minGamesForRating')) ?? 3;
   const rows = await SELECT.from('futebol.Players')
-    .columns('ID', 'fullName', 'nickname', 'rating', 'totalGames')
+    .columns('ID', 'fullName', 'nickname', 'photoUrl', 'rating', 'totalGames')
     .where({ status: 'ACTIVE', rating: { '!=': null }, totalGames: { '>=': min } })
     .orderBy('rating desc', 'totalGames desc', 'fullName')
     .limit(limit);

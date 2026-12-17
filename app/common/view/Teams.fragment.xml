@@ -19,7 +19,7 @@
         <CustomListItem type="{= ${teams>/canSwap} ? 'Active' : 'Inactive' }" press=".onTeamMemberPress"
           highlight="{= ${teams>selected} ? 'Information' : ${teams>mine} ? 'Success' : 'None' }">
           <HBox alignItems="Center" class="ftTeamMember sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
-            <Avatar initials="{path: 'teams>name', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"/>
+            <Avatar src="{teams>photoUrl}" initials="{path: 'teams>name', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"/>
             <VBox>
               <layoutData><FlexItemData growFactor="1" minWidth="0"/></layoutData>
               <Text text="{teams>name}"/>

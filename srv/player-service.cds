@@ -9,12 +9,14 @@ using from './annotations/rankings';
 // As próximas issues completam (#23 notificações, #32 gols...).
 @requires: 'Player'
 service PlayerService {
-    // Cada jogador só enxerga a própria linha.
-    @readonly
-    @restrict: [{ grant: 'READ', where: 'ID = $user' }]
+    // Cada jogador só enxerga a própria linha. No perfil (#45) ele muda só
+    // apelido, telefone e posição: os outros campos são @readonly
+    // (srv/annotations/home.cds), e o CAP ignora o que vier neles.
+    @Capabilities: { InsertRestrictions.Insertable: false, DeleteRestrictions.Deletable: false }
+    @restrict: [{ grant: [ 'READ', 'UPDATE' ], where: 'ID = $user' }]
     entity Me as projection on futebol.Players {
         ID, fullName, nickname, email, phone, position, fieldRole,
-        playerType, status, isAdmin, rating, totalGames,
+        playerType, status, isAdmin, rating, totalGames, photoUrl,
         // Início (#16; seção 6.3). O CPF só sai mascarado (***.456.789-**):
         // o número inteiro não está nesta projeção.
         virtual null as maskedCpf      : String(14),
@@ -31,6 +33,7 @@ service PlayerService {
         virtual null as seasonAssists  : Integer,
         virtual null as seasonGames    : Integer,
         virtual null as scorerPosition : Integer, // posição na artilharia; nulo = sem gol
+        virtual null as positionNote   : String(1000), // jogos em que a posição nova não valeu (#45)
     };
 
     // Regras que o jogador vê na tela (#11; seção 7.0): "confirmação até 16h",
@@ -238,6 +241,7 @@ service PlayerService {
             // Convidado (#27): o nome dele no lugar do jogador, e quem trouxe.
             coalesce(player.fullName, guest.name) as playerName : String(120),
             player.nickname as playerNickname,
+            player.photoUrl as photoUrl,
             coalesce(guest.invitedBy.nickname, guest.invitedBy.fullName) as invitedBy : String(120),
             position,
             status,
@@ -286,6 +290,7 @@ service PlayerService {
             event.ID        as eventId,
             player.ID       as player_ID,
             coalesce(player.nickname, player.fullName, guest.name)                as name      : String(120),
+            player.photoUrl as photoUrl,
             coalesce(guest.invitedBy.nickname, guest.invitedBy.fullName)          as invitedBy : String(120),
             position,
             status,
@@ -321,6 +326,7 @@ service PlayerService {
             team.ID   as team_ID,
             player.ID as player_ID,
             coalesce(player.nickname, player.fullName, guest.name) as name : String(120),
+            player.photoUrl as photoUrl,
             position,
             rotatingGoalkeeper,
             arrivalOrder,
@@ -418,6 +424,7 @@ service PlayerService {
             ratedPlayer.ID           as ratedPlayer_ID,
             ratedPlayer.fullName     as playerName,
             ratedPlayer.nickname     as playerNickname,
+            ratedPlayer.photoUrl     as photoUrl,
             ratedPlayer.position     as position,
             rating,
             mvp,
@@ -461,6 +468,7 @@ service PlayerService {
             event.ID  as eventId,
             player.ID as player_ID,
             coalesce(player.nickname, player.fullName, guest.name)        as name      : String(120),
+            player.photoUrl as photoUrl,
             coalesce(guest.invitedBy.nickname, guest.invitedBy.fullName)  as invitedBy : String(120),
             case when event.teamsPublished = true then team.ID end        as team_ID   : UUID,
             case when event.teamsPublished = true then team.name end      as teamName  : String(30),
@@ -475,6 +483,7 @@ service PlayerService {
             event.ID     as eventId,
             scorer.ID    as scorer_ID,
             coalesce(scorer.player.nickname, scorer.player.fullName, scorer.guest.name)          as scorerName    : String(120),
+            scorer.player.photoUrl as scorerPhotoUrl,
             assistant.ID as assistant_ID,
             coalesce(assistant.player.nickname, assistant.player.fullName, assistant.guest.name) as assistantName : String(120),
             team.name    as teamName,
@@ -537,6 +546,7 @@ service PlayerService {
             name           : String(120); // apelido, ou o nome
             fullName       : String(120);
             nickname       : String(40);
+            photoUrl       : String(80);
             total          : Integer;       // o número do quadro
             average        : Decimal(5, 2); // por jogo
             detail         : String(40);    // "1,25 por jogo" ou "83% dos jogos"

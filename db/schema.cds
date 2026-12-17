@@ -192,6 +192,7 @@ type AuditActions : String(40) enum {
     @title: 'Removeu administrador' REMOVE_ADMIN;
     @title: 'Inativou jogador' DEACTIVATE_PLAYER;
     @title: 'Reativou jogador' REACTIVATE_PLAYER;
+    @title: 'Mudou a própria posição' CHANGE_POSITION;
     @title: 'Registrou falta' RECORD_ABSENCE;
     @title: 'Abonou falta' EXCUSE_ABSENCE;
     @title: 'Publicou evento' PUBLISH_EVENT;
@@ -248,6 +249,7 @@ entity Players : cuid, managed {
     phone                : String(20);
     photo                : LargeBinary   @Core.MediaType: photoMimeType;
     photoMimeType        : String        @Core.IsMediaType;
+    photoUrl             : String(80)    @Core.Computed; // endereço da foto, novo a cada troca (srv/lib/profile.js); vazio = sem foto
     position             : Positions;
     fieldRole            : FieldRoles; // preferida: defesa, meio, ataque (opcional)
     initialRating        : Decimal(3, 2); // força inicial do novato, definida pelo admin

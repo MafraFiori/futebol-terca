@@ -12,6 +12,9 @@ sap.ui.define([], function () {
   var MAX_BYTES = 1024 * 1024;
   // Tentativas em ordem: [lado maior, qualidade do JPEG].
   var STEPS = [[1600, 0.8], [1600, 0.65], [1280, 0.6], [1024, 0.55], [800, 0.5]];
+  // Foto do perfil (#45): aparece pequena e em listas com muita gente.
+  var AVATAR_STEPS = [[480, 0.8], [400, 0.7], [320, 0.6]];
+  var AVATAR_BYTES = 40 * 1024;
 
   function error(sKey) {
     var oError = new Error(sKey);
@@ -51,19 +54,19 @@ sap.ui.define([], function () {
     });
   }
 
-  async function shrink(oFile) {
+  async function shrink(oFile, aSteps, iTarget) {
     var oImage = await loadImage(oFile);
     var oBlob = null;
-    for (var i = 0; i < STEPS.length; i++) {
-      oBlob = await toJpeg(oImage, STEPS[i][0], STEPS[i][1]);
-      if (oBlob && oBlob.size <= TARGET_BYTES) {
+    for (var i = 0; i < aSteps.length; i++) {
+      oBlob = await toJpeg(oImage, aSteps[i][0], aSteps[i][1]);
+      if (oBlob && oBlob.size <= iTarget) {
         return oBlob;
       }
     }
     if (!oBlob || oBlob.size > MAX_BYTES) {
       throw error("upload.tooBig");
     }
-    return oBlob; // passou de 200 KB, mas cabe no limite do servidor
+    return oBlob; // passou do alvo, mas cabe no limite do servidor
   }
 
   return {
@@ -74,9 +77,16 @@ sap.ui.define([], function () {
         return oFile.size <= MAX_BYTES ? Promise.resolve(oFile) : Promise.reject(error("upload.pdfTooBig"));
       }
       if (sType.indexOf("image/") === 0) {
-        return shrink(oFile);
+        return shrink(oFile, STEPS, TARGET_BYTES);
       }
       return Promise.reject(error("upload.wrongType"));
+    },
+
+    /** Foto do perfil: só imagem, bem menor que um comprovante. */
+    prepareAvatar: function (oFile) {
+      return (oFile.type || "").toLowerCase().indexOf("image/") === 0
+        ? shrink(oFile, AVATAR_STEPS, AVATAR_BYTES)
+        : Promise.reject(error("upload.imageOnly"));
     },
 
     /** PUT do arquivo no endereço. Rejeita com a mensagem do servidor. */

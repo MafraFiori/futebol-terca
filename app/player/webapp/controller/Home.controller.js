@@ -103,14 +103,14 @@ sap.ui.define(
       _loadPeople: function (sEventId) {
         this.getModel().read("/EventAttendees", {
           filters: [new Filter("eventId", FilterOperator.EQ, sEventId), new Filter("status", FilterOperator.EQ, "CONFIRMED")],
-          urlParameters: { $select: "ID,playerName,playerNickname" },
+          urlParameters: { $select: "ID,playerName,playerNickname,photoUrl" },
           success: function (oData) {
             var oGroup = this.byId("nextAvatars");
             oGroup.destroyItems();
             oData.results.forEach(
               function (oPerson) {
                 var sName = oPerson.playerNickname || oPerson.playerName;
-                oGroup.addItem(new AvatarGroupItem({ initials: this.formatter.initials(sName), tooltip: sName }));
+                oGroup.addItem(new AvatarGroupItem({ src: oPerson.photoUrl, initials: this.formatter.initials(sName), tooltip: sName }));
               }.bind(this)
             );
             this._oViewModel.setProperty("/people", oData.results.length);

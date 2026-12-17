@@ -93,7 +93,7 @@
             <FlexBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
               <HBox alignItems="Center" class="ftArrivalName">
                 <Text text="{day>number}" class="ftDashRank" visible="{= !!${day>number} }"/>
-                <Avatar initials="{path: 'day>name', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"/>
+                <Avatar src="{day>photoUrl}" initials="{path: 'day>name', formatter: '.formatter.initials'}" displaySize="XS" class="sapUiSmallMarginEnd"/>
                 <VBox>
                   <Text text="{day>name}" class="ftDashName"/>
                   <Text text="{day>detail}" class="ftHint" wrapping="true"/>

@@ -160,6 +160,7 @@ service AdminService {
         *,
         player.fullName            as playerName,
         player.nickname            as playerNickname,
+        player.photoUrl            as photoUrl,
         guest.name                 as guestName,
         guest.invitedBy.fullName   as hostName,
         priceTier.description      as priceTierName,
@@ -396,6 +397,7 @@ service AdminService {
             position   : Integer; // 1 a 5
             fullName   : String(120);
             nickname   : String(40);
+            photoUrl   : String(80);
             rating     : Decimal(4, 2);
             totalGames : Integer;
     }

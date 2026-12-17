@@ -3,6 +3,7 @@
 import cds from '@sap/cds';
 import * as settings from './lib/settings.js';
 import { register as registerFixedValues } from './lib/fixed-values.js';
+import { register as registerProfile } from './lib/profile.js';
 import { addMeFigures } from './lib/me.js';
 import { startInstant, localDate } from './lib/time.js';
 import { CHARGE_CRITICALITY, informPayment } from './lib/charges.js';
@@ -44,6 +45,7 @@ export default class PlayerService extends cds.ApplicationService {
 
     registerFixedValues(this);
     registerRankings(this); // #33
+    registerProfile(this); // #45
     this.on('READ', 'GroupPendingCharges', groupPending); // #35
 
     this.after('READ', Me, addMeFigures);

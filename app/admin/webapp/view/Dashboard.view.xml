@@ -134,7 +134,7 @@
                   <CustomListItem type="Navigation">
                     <HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
                       <Text text="{position}º" class="ftDashRank"/>
-                      <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XS"
+                      <Avatar src="{photoUrl}" initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XS"
                         class="sapUiSmallMarginBeginEnd"/>
                       <VBox>
                         <Text text="{= ${nickname} || ${fullName} }" class="ftDashName"/>

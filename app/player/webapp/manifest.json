@@ -282,8 +282,8 @@
           "level": 1
         },
         "profile": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Profile",
           "id": "profile",
           "level": 1
         },

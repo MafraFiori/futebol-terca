@@ -4,6 +4,7 @@ import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { localDate, zonedToUtc } from './time.js';
 import { myNumbers } from './rankings.js';
+import { positionNote } from './profile.js';
 
 const { SELECT } = cds.ql;
 
@@ -18,12 +19,12 @@ export function maskCpf(cpf) {
 }
 
 /** after READ de Me: busca no banco o que precisa, sem depender do $select. */
-export async function addMeFigures(result) {
+export async function addMeFigures(result, req) {
   const me = [result].flat().find((r) => r?.ID);
   if (!me) return;
   const s = await settings.getAll();
 
-  const player = await SELECT.one.from('futebol.Players').columns('cpf', 'totalGames').where({ ID: me.ID });
+  const player = await SELECT.one.from('futebol.Players').columns('cpf', 'totalGames', 'position').where({ ID: me.ID });
   me.maskedCpf = maskCpf(player?.cpf);
   me.inEvaluation = (player?.totalGames ?? 0) < (s.minGamesForRating ?? 3);
   // Antes do mínimo de jogos avaliados, o rating não sai nem pela API (#22).
@@ -75,4 +76,7 @@ export async function addMeFigures(result) {
     });
   me.votingOpen = s.votingEnabled !== false && !!pending;
   Object.assign(me, await myNumbers(me.ID)); // #33
+  // Só o perfil pede (#45); sem $select vem tudo.
+  const columns = req?.query?.SELECT?.columns;
+  if (!columns || columns.some((c) => c === '*' || c.ref?.at(-1) === 'positionNote')) me.positionNote = await positionNote(me.ID, player?.position);
 }

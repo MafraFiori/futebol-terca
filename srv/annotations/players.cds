@@ -28,6 +28,7 @@ annotate futebol.Players with {
     totalGames           @title: 'Jogos';
     photo                @UI.Hidden;
     photoMimeType        @UI.Hidden;
+    photoUrl             @UI.Hidden;
     loginAttempts        @UI.Hidden;
     lockedUntil          @UI.Hidden;
     sessionsValidAfter   @UI.Hidden;
@@ -80,6 +81,7 @@ annotate AdminService.Players with @(
     acceptedTermsVersion @readonly;
     loginAttempts        @readonly;
     lockedUntil          @readonly;
+    photoUrl             @readonly;
 
     fullName             @mandatory;
     email                @mandatory;

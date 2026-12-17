@@ -51,10 +51,10 @@
         <!-- Binding suspenso: o controller filtra pela cédula e só então lê. -->
         <List id="ballotList" showSeparators="None" class="ftBallotList" noDataText="{i18n>voting.loading}"
           items="{path: '/BallotItems', suspended: true, sorter: {path: 'playerName'},
-            parameters: {select: 'ID,ballot_ID,playerName,playerNickname,position,position_text,rating,mvp'}}">
+            parameters: {select: 'ID,ballot_ID,playerName,playerNickname,photoUrl,position,position_text,rating,mvp'}}">
           <CustomListItem class="ftBallotCard">
             <HBox alignItems="Center" class="sapUiSmallMargin" wrap="Wrap">
-              <Avatar initials="{path: 'playerNickname', formatter: '.initials'}" displaySize="S"
+              <Avatar src="{photoUrl}" initials="{path: 'playerNickname', formatter: '.initials'}" displaySize="S"
                 backgroundColor="Accent6" class="sapUiSmallMarginEnd"/>
               <VBox class="ftBallotName">
                 <Title text="{= ${playerNickname} || ${playerName} }" level="H4" wrapping="true"/>

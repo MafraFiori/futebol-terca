@@ -115,6 +115,7 @@ describe("sessão de ponta a ponta", () => {
       id: ids.player,
       fullName: "Jogador",
       nickname: null,
+      photoUrl: null,
       isAdmin: false,
       mustChangePassword: true,
     });

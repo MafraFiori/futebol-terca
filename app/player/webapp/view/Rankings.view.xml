@@ -37,7 +37,7 @@
                 <core:CustomData key="place" value="{= String(${rankingsView>position}) }" writeToDom="true"/>
               </customData>
               <Text text="{= ${rankingsView>position} + 'º' }"/>
-              <Avatar initials="{path: 'rankingsView>fullName', formatter: '.formatter.initials'}" class="sapUiTinyMarginTop"
+              <Avatar src="{rankingsView>photoUrl}" initials="{path: 'rankingsView>fullName', formatter: '.formatter.initials'}" class="sapUiTinyMarginTop"
                 displaySize="{= ${rankingsView>position} === 1 ? 'M' : 'S' }"/>
               <Title text="{rankingsView>name}" level="H3" wrapping="true" textAlign="Center" class="sapUiTinyMarginTop"/>
               <Text text="{parts: ['rankingsView>board', 'rankingsView>total'], formatter: '.totalText'}"/>

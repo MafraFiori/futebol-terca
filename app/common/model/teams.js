@@ -43,6 +43,7 @@ sap.ui.define(
                   ID: m.ID,
                   teamId: oTeam.ID,
                   name: m.name || "",
+                  photoUrl: m.photoUrl,
                   keeper: m.position === "GOALKEEPER",
                   rotating: !!m.rotatingGoalkeeper,
                   mine: !!m.player_ID && m.player_ID === sPlayerId,

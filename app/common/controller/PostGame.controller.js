@@ -199,7 +199,7 @@ sap.ui.define(
       },
 
       _assistant: function (sChosenId, oPerson) {
-        return { ID: oPerson.ID, name: oPerson.name, on: oPerson.ID === sChosenId, tooltip: this.getText("goals.assistOf", [oPerson.name]) };
+        return { ID: oPerson.ID, name: oPerson.name, photoUrl: oPerson.photoUrl, on: oPerson.ID === sChosenId, tooltip: this.getText("goals.assistOf", [oPerson.name]) };
       },
 
       _chosen: function (oGoal) {

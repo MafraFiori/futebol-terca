@@ -18,7 +18,7 @@
     <f:header>
       <f:DynamicPageHeader pinnable="false">
         <HBox alignItems="Center" wrap="Wrap">
-          <Avatar initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="L"
+          <Avatar src="{photoUrl}" initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="L"
             class="sapUiMediumMarginEnd sapUiSmallMarginBottom" press=".onGoProfile"/>
           <VBox class="sapUiSmallMarginBottom">
             <Title id="profileName" text="{fullName}" level="H3" wrapping="true"/>

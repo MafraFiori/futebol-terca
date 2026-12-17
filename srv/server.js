@@ -13,6 +13,7 @@ import { qrCodeHandler } from './lib/pix.js';
 import { uploadReceipt, downloadReceipt, rawBody } from './lib/receipts.js';
 import { uploadAttachment, downloadAttachment } from './lib/cashflow.js';
 import { uploadCover, deleteCover, downloadCover } from './lib/event-cover.js';
+import { deletePhoto, downloadPhoto, uploadPhoto } from './lib/profile.js';
 import { branding, uploadLogo, deleteLogo, downloadLogo } from './lib/branding.js';
 import { tickHandler } from './lib/jobs.js';
 import { seedSettings, seedEventTypes, seedNotifications } from './lib/seed.js';
@@ -100,12 +101,13 @@ async function me(req, res) {
   const p = await cds.db.run(
     SELECT.one
       .from('futebol.Players', req.user.id)
-      .columns('ID', 'fullName', 'nickname', 'isAdmin', 'mustChangePassword'),
+      .columns('ID', 'fullName', 'nickname', 'photoUrl', 'isAdmin', 'mustChangePassword'),
   );
   res.json({
     id: p.ID,
     fullName: p.fullName,
     nickname: p.nickname,
+    photoUrl: p.photoUrl,
     isAdmin: !!p.isAdmin,
     mustChangePassword: !!p.mustChangePassword,
   });
@@ -134,6 +136,10 @@ cds.prependListener('bootstrap', (app) => {
   app.put('/events/:eventId/cover', auth, rawBody(), (req, res, next) => uploadCover(req, res).catch(next));
   app.delete('/events/:eventId/cover', auth, (req, res, next) => deleteCover(req, res).catch(next));
   app.get('/events/:eventId/cover', auth, (req, res, next) => downloadCover(req, res).catch(next));
+  // Foto do perfil (#45): cada um muda a sua; quem está logado vê a de todos.
+  app.put('/me/photo', auth, rawBody(), (req, res, next) => uploadPhoto(req, res).catch(next));
+  app.delete('/me/photo', auth, (req, res, next) => deletePhoto(req, res).catch(next));
+  app.get('/players/:playerId/photo', auth, (req, res, next) => downloadPhoto(req, res).catch(next));
   // Jobs (#36): o GitHub Actions chama de hora em hora, com o segredo.
   app.post('/jobs/tick', (req, res, next) => tickHandler(req, res).catch(next));
   // Nome, cor e logo do grupo (#34). Leitura aberta: a tela de login também usa.

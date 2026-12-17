@@ -109,11 +109,11 @@ export async function playerStats({ period = 'SEASON', eventTypeId = null } = {}
   }
 
   const players = await SELECT.from('futebol.Players')
-    .columns('ID', 'fullName', 'nickname')
+    .columns('ID', 'fullName', 'nickname', 'photoUrl')
     .where({ ID: { in: [...new Set([...called.keys(), ...mvp.keys()])] } });
   return players.map((p) => {
     const row = {
-      player_ID: p.ID, fullName: p.fullName, nickname: p.nickname,
+      player_ID: p.ID, fullName: p.fullName, nickname: p.nickname, photoUrl: p.photoUrl,
       goals: goals.get(p.ID) ?? 0, assists: assists.get(p.ID) ?? 0, games: games.get(p.ID) ?? 0,
       called: called.get(p.ID) ?? 0, mvpVotes: mvp.get(p.ID) ?? 0,
     };
