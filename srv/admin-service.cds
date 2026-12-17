@@ -5,6 +5,7 @@ using from './annotations/payments';
 using from './annotations/cashflow';
 using from './annotations/voting';
 using from './annotations/notification-settings';
+using from './annotations/settings';
 using from './annotations/dashboard';
 
 @requires: 'Admin'
@@ -267,7 +268,47 @@ service AdminService {
         InsertRestrictions.Insertable: false,
         DeleteRestrictions.Deletable : false,
     }
-    entity Settings as projection on futebol.Settings;
+    entity Settings as projection on futebol.Settings {
+        *,
+        monthlyFeePix.description      as monthlyFeePixName      : String(60),
+        gameFeePix.description         as gameFeePixName         : String(60),
+        defaultBarbecuePix.description as defaultBarbecuePixName : String(60),
+        virtual null as lateFeeType_text     : String(60),
+        virtual null as ratingMethod_text    : String(60),
+        virtual null as ratingVisibility_text : String(60),
+        virtual null as whoDraws_text        : String(60),
+        virtual null as drawMode_text        : String(60),
+        virtual null as leftoverPlayers_text : String(60),
+        virtual null as noGoalkeeper_text    : String(60),
+        virtual null as latecomerGoesTo_text : String(60),
+        virtual null as whoRecordsGoals_text : String(60),
+        virtual null as goalValidation_text  : String(60),
+    };
+
+    // Volta os campos de um grupo da tela (o nome do @UI.FieldGroup) ao padrão do
+    // modelo. Valores em R$, chaves PIX e textos sem padrão ficam como estão.
+    action restoreDefaults(groupName : String(30)) returns Integer; // campos alterados
+
+    // Histórico das configurações (#34): uma linha por campo alterado, lida do
+    // AuditLog com rótulos e valores legíveis (srv/lib/settings-screen.js).
+    @readonly
+    @cds.persistence.skip
+    entity SettingsHistory {
+        key ID        : String(80); // registro do AuditLog + campo
+            changedAt : Timestamp;
+            changedBy : String(120);
+            parameter : String(120);
+            oldValue  : String(200);
+            newValue  : String(200);
+    }
+
+    // Restrições do sorteio (#34; seção 7.0.2): pares que jogam juntos ou separados.
+    entity DrawConstraints as projection on futebol.DrawConstraints {
+        *,
+        playerA.fullName as playerAName : String(120),
+        playerB.fullName as playerBName : String(120),
+        virtual null as constraintType_text : String(60),
+    };
 
     // Painel (#24; seção 7.1). Os números do topo e o top 5 são calculados no
     // servidor (srv/lib/dashboard.js): dependem do "hoje" e do mínimo de jogos,

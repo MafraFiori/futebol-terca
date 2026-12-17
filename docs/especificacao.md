@@ -931,6 +931,15 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 - **Jogos e jobs seguem a configuração:** o GitHub Actions chama um único `POST /jobs/tick` **a cada hora**, e o backend decide o que rodar naquele momento com base nos parâmetros (dia de gerar mensalidade, horário de lembrete, horário silencioso etc.). Assim os horários também ficam configuráveis pelo app, sem mexer no workflow.
 - **Visibilidade para o jogador:** o app do jogador lê uma projeção somente leitura `PublicSettings` (valores, regras de convidados, prazo, se o bloqueio está ligado) para mostrar as regras na tela, como "confirmação até 16h" ou "você pode levar até 2 convidados".
 
+**Como ficou (#34): tela de Configurações**
+- **Uma fonte só:** os grupos e rótulos estão em `srv/annotations/settings.cds` (`@UI.FieldGroup`, na ordem das seções). A tela monta os formulários a partir deles; um teste garante que todo parâmetro está num grupo.
+- **Campos dependentes** aparecem só com o switch ligado; a regra fica na tela (`VISIBLE` em `Settings.controller.js`), e o servidor continua validando o que é obrigatório.
+- **Restaurar padrões:** ação `restoreDefaults(groupName)`, que grava pelo próprio `Settings` (valida e registra). Não mexe em valores em R$ sem padrão, chaves PIX, textos nem na versão dos termos.
+- **Histórico:** entidade virtual `SettingsHistory`, lida do `AuditLog`, com rótulos e valores legíveis.
+- **Tabelas:** `DrawConstraints` fica na seção do sorteio. `EventTypes`, `PixKeys`, `NotificationRules` e `EmailTemplates` já tinham tela própria e ganharam um link na seção, em vez de aparecerem em dois lugares.
+- **Identidade:** `GET /branding` (aberto, para o login) leva nome, cor e logo aos dois apps. O logo é enviado por `PUT /branding/logo`, só por admin.
+- **Ainda sem efeito**, e assim marcados na tela: `allowBarbecueOnly`, `guestBarbecueFee`, `defaultBarbecueFee`, `trackMatches`, `ratingVisibility`, `termsText` e `requireReacceptance`.
+
 ### 7.0.1 Cadastro de eventos (jogo, churrasco, fim de ano e outros)
 
 **Tipos de evento configuráveis** (Central de Configurações → *Tipos de evento*, `SmartTable` editável de `EventTypes`). O admin cria quantos tipos quiser. Padrões entregues:

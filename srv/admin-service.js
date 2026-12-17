@@ -19,6 +19,7 @@ import { register as registerNotificationSettings } from './lib/notification-set
 import { register as registerDashboard } from './lib/dashboard.js';
 import { register as registerEventTypes } from './lib/event-types.js';
 import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
+import { register as registerSettingsScreen } from './lib/settings-screen.js';
 import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -52,6 +53,7 @@ export default class AdminService extends cds.ApplicationService {
     registerNotificationSettings(this);
     registerDashboard(this);
     registerEventTypes(this);
+    registerSettingsScreen(this); // #34
 
     this.on('generateMonthlyFees', async (req) => {
       try {

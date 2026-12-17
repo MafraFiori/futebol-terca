@@ -11,7 +11,8 @@
         <Button icon="sap-icon://menu2" type="Transparent" press=".onToggleSide" tooltip="{i18n>menu.toggle}">
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
         </Button>
-        <Title text="{i18n>appTitle}" level="H1" wrapping="false" class="ftAppTitle"/>
+        <Image src="{branding>/logoUrl}" height="2rem" visible="{= !!${branding>/logoUrl} }" decorative="true"/>
+        <Title text="{= ${branding>/groupName} ? ${branding>/groupName} + ' · Admin' : ${i18n>appTitle} }" level="H1" wrapping="false" class="ftAppTitle"/>
         <ToolbarSpacer/>
         <Avatar initials="{path: 'session>/fullName', formatter: '.formatter.initials'}"
           displaySize="XS" press=".onOpenUserMenu" tooltip="{i18n>menu.user}">

@@ -5,17 +5,25 @@
  * do tema, que carrega depois deste arquivo, venceria.
  */
 :root:root {
-  --sapBrandColor: #1B8A3A;
-  --sapHighlightColor: #1B8A3A;
-  --sapSelectedColor: #1B8A3A;
-  --sapActiveColor: #1B8A3A;
-  --sapButton_Emphasized_Background: #1B8A3A;
-  --sapButton_Emphasized_BorderColor: #1B8A3A;
-  --sapButton_Emphasized_Hover_Background: #16752F;
-  --sapButton_Emphasized_Hover_BorderColor: #16752F;
-  --sapButton_Emphasized_Active_Background: #125F26;
-  --sapButton_Emphasized_Active_BorderColor: #125F26;
-  --sapContent_FocusColor: #1B8A3A;
+  /* Cor de destaque do grupo (#34): model/branding.js troca estas quatro. */
+  --ftAccent: #1B8A3A;
+  --ftAccentHover: #16752F;
+  --ftAccentActive: #125F26;
+  --ftAccentText: #FFFFFF;
+  --sapBrandColor: var(--ftAccent);
+  --sapHighlightColor: var(--ftAccent);
+  --sapSelectedColor: var(--ftAccent);
+  --sapActiveColor: var(--ftAccent);
+  --sapButton_Emphasized_Background: var(--ftAccent);
+  --sapButton_Emphasized_BorderColor: var(--ftAccent);
+  --sapButton_Emphasized_Hover_Background: var(--ftAccentHover);
+  --sapButton_Emphasized_Hover_BorderColor: var(--ftAccentHover);
+  --sapButton_Emphasized_Active_Background: var(--ftAccentActive);
+  --sapButton_Emphasized_Active_BorderColor: var(--ftAccentActive);
+  --sapButton_Emphasized_TextColor: var(--ftAccentText);
+  --sapButton_Emphasized_Hover_TextColor: var(--ftAccentText);
+  --sapButton_Emphasized_Active_TextColor: var(--ftAccentText);
+  --sapContent_FocusColor: var(--ftAccent);
 }
 
 /*
@@ -24,12 +32,12 @@
  * padrão do Horizon. O UI5 põe a classe sapUiTheme-<tema> no <html>.
  */
 html.sapUiTheme-sap_horizon:root {
-  --sapLinkColor: #16752F;
-  --sapLink_Hover_Color: #125F26;
-  --sapLink_Active_Color: #125F26;
-  --sapList_SelectionBorderColor: #1B8A3A;
-  --sapList_SelectionBackgroundColor: #EAF6EE;
-  --sapList_Hover_SelectionBackground: #DCF0E2;
+  --sapLinkColor: var(--ftAccentHover);
+  --sapLink_Hover_Color: var(--ftAccentActive);
+  --sapLink_Active_Color: var(--ftAccentActive);
+  --sapList_SelectionBorderColor: var(--ftAccent);
+  --sapList_SelectionBackgroundColor: color-mix(in srgb, var(--ftAccent) 9%, white);
+  --sapList_Hover_SelectionBackground: color-mix(in srgb, var(--ftAccent) 15%, white);
 }
 
 /* Título do ToolHeader sem quebrar em telas estreitas. */
@@ -38,7 +46,7 @@ html.sapUiTheme-sap_horizon:root {
 }
 
 html.sapUiTheme-sap_horizon .ftAppTitle {
-  color: #16752F;
+  color: var(--ftAccentHover);
 }
 
 /* ---------- Telas públicas: login, esqueci a senha, redefinir, convite (#9) ---------- */

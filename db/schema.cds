@@ -132,6 +132,12 @@ type ExpenseCategories : String(30) enum {
     @title: 'Outros' OTHER;
 }
 
+@assert.range
+type DrawConstraintTypes : String(10) enum {
+    @title: 'No mesmo time' TOGETHER;
+    @title: 'Em times separados' APART;
+}
+
 // Quadros e períodos dos rankings (#33): só filtro de tela, sem coluna no banco.
 @assert.range
 type RankingBoards : String(15) enum {
@@ -316,8 +322,8 @@ entity Settings : managed {
         lateFee                     : Boolean       default false;
         @assert.range
         lateFeeType                 : String(1) enum {
-            PERCENT = 'P';
-            FIXED   = 'F';
+            @title: 'Percentual (%)' PERCENT = 'P';
+            @title: 'Valor fixo (R$)' FIXED   = 'F';
         };
         @assert.range: [0, _]
         lateFeeAmount               : Decimal(9, 2);
@@ -346,23 +352,23 @@ entity Settings : managed {
         minGamesForRating           : Integer       default 3;
         @assert.range
         ratingMethod                : String(10) enum {
-            GAME_AVG;
-            SIMPLE;
-            LAST_N;
+            @title: 'Média das médias dos jogos' GAME_AVG;
+            @title: 'Média de todas as notas' SIMPLE;
+            @title: 'Média dos últimos jogos' LAST_N;
         } default 'GAME_AVG';
         @assert.range: [1, 200]
         lastNGames                  : Integer; // usado só com ratingMethod = LAST_N
         @assert.range
         ratingVisibility            : String(10) enum {
-            ![ALL];
-            OWN;
+            @title: 'Todos veem' ![ALL];
+            @title: 'Cada um vê o seu' OWN;
         } default 'ALL';
         // Dia do jogo / sorteio de times
         @assert.range
         whoDraws                    : String(12) enum {
-            ADMIN;     // só admins
-            ORGANIZER; // admins + organizador do dia
-            CONFIRMED; // qualquer confirmado
+            @title: 'Só administradores' ADMIN;     // só admins
+            @title: 'Administradores e organizador do dia' ORGANIZER; // admins + organizador do dia
+            @title: 'Qualquer confirmado' CONFIRMED; // qualquer confirmado
         } default 'ORGANIZER';
         selfCheckin                 : Boolean       default true;
         @assert.range: [0, 240]
@@ -379,13 +385,13 @@ entity Settings : managed {
         fixedTeamCount              : Integer; // usado só com autoTeamCount desligado
         @assert.range
         leftoverPlayers             : String(12) enum {
-            WAIT_TEAM;
-            DISTRIBUTE;
+            @title: 'Formam o time de espera' WAIT_TEAM;
+            @title: 'São distribuídos nos times' DISTRIBUTE;
         } default 'WAIT_TEAM';
         @assert.range
         noGoalkeeper                : String(12) enum {
-            ROTATION;
-            NONE;
+            @title: 'Rodízio no gol' ROTATION;
+            @title: 'Joga sem goleiro' NONE;
         } default 'ROTATION';
         bibColors                   : String(200)   default 'Laranja,Verde,Sem colete'; // separadas por vírgula
         @assert.range: [1, 5]
@@ -404,22 +410,22 @@ entity Settings : managed {
         drawTolerancePct            : Decimal(5, 2) default 3;
         @assert.range
         latecomerGoesTo             : String(12) enum {
-            WAITLIST;
-            WEAKEST;
+            @title: 'Time de espera' WAITLIST;
+            @title: 'Time mais fraco' WEAKEST;
         } default 'WAITLIST';
         // Artilharia e assistências
         statsEnabled                : Boolean       default true;
         @assert.range
         whoRecordsGoals             : String(12) enum {
-            SELF;
-            PARTICIPANTS;
-            ORGANIZER;
+            @title: 'Só o próprio jogador' SELF;
+            @title: 'Qualquer participante do jogo' PARTICIPANTS;
+            @title: 'Só organizador e administradores' ORGANIZER;
         } default 'SELF';
         @assert.range
         goalValidation              : String(12) enum {
-            AUTOMATIC;
-            TEAMMATE;
-            ADMIN;
+            @title: 'Vale na hora, com contestação' AUTOMATIC;
+            @title: 'Um colega de time confirma' TEAMMATE;
+            @title: 'Um administrador aprova' ADMIN;
         } default 'AUTOMATIC';
         @assert.range: [1, 168]
         disputeHours                : Integer       default 24;
@@ -622,7 +628,7 @@ entity DrawLogs : cuid, managed {
 entity DrawConstraints : cuid, managed { // restrições opcionais do sorteio
     playerA        : Association to Players;
     playerB        : Association to Players;
-    constraintType : String(10); // TOGETHER, APART
+    constraintType : DrawConstraintTypes;
     active         : Boolean default true;
 }
 

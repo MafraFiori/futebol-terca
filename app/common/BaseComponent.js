@@ -18,9 +18,10 @@ sap.ui.define(
     "sap/ui/model/json/JSONModel",
     "sap/ui/model/odata/v2/ODataModel",
     "./model/session",
+    "./model/branding",
     "./routing/guard"
   ],
-  function (UIComponent, Device, Theming, Formatting, HashChanger, JSONModel, ODataModel, session, guard) {
+  function (UIComponent, Device, Theming, Formatting, HashChanger, JSONModel, ODataModel, session, branding, guard) {
     "use strict";
 
     // Hash pedido antes do login, para voltar a ele depois (#9).
@@ -36,6 +37,8 @@ sap.ui.define(
 
         this.setModel(new JSONModel(Device).setDefaultBindingMode("OneWay"), "device");
         this.setModel(session.model, "session");
+        this.setModel(branding.model, "branding");
+        this.loadBranding();
         this._followSystemTheme();
 
         var oRouter = this.getRouter();
@@ -56,6 +59,11 @@ sap.ui.define(
       /** Densidade: cozy (toque, dedos) no celular e tablet; compact no desktop. */
       getContentDensityClass: function () {
         return Device.support.touch ? "sapUiSizeCozy" : "sapUiSizeCompact";
+      },
+
+      /** Nome, cor e logo do grupo (#34). A tela de Configurações chama de novo ao salvar. */
+      loadBranding: function () {
+        return branding.load();
       },
 
       isPublicRoute: function (sRoute) {

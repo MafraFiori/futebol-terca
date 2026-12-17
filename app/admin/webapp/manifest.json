@@ -332,8 +332,8 @@
           "level": 1
         },
         "settings": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Settings",
           "id": "settings",
           "level": 1
         },
