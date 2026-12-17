@@ -256,7 +256,7 @@ async function addAgendaFigures(result, req) {
       'event.status as eventStatus', 'event.eventDate as eventDate', 'event.startTime as startTime',
       'event.confirmationDeadline as confirmationDeadline', 'event.outfieldSlots as outfieldSlots',
       'event.goalkeeperSlots as goalkeeperSlots', 'event.slots as slots',
-      'event.eventType.category as category', 'event.chargeMode as chargeMode', 'event.totalCost as totalCost',
+      'event.eventType.category as category', 'event.chargeMode as chargeMode', 'event.paymentTiming as paymentTiming', 'event.totalCost as totalCost',
       'event.splitAmount as splitAmount', 'event.maxGuests as maxGuests', 'player_ID',
     )
     .where({ ID: { in: rows.map((r) => r.ID) } });

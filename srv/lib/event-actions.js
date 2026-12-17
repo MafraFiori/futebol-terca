@@ -9,7 +9,8 @@ import { loadEvent, fillSpots } from './attendance.js';
 import { setOrganizer } from './game-day.js';
 import { addParticipant, removeGuest } from './guests.js';
 import { eventAccounts, eventAccount, balanceText } from './accountability.js';
-import { closeList } from './event-charges.js';
+import { money } from './charges.js';
+import { closeList, splitCosts } from './event-charges.js';
 import { addDays, addMinutes, startInstant, formatWhen, formatInstant } from './time.js';
 
 const { SELECT, INSERT, UPDATE } = cds.ql;
@@ -28,7 +29,7 @@ const AUDIENCES = ['ALL', 'MONTHLY', 'SELECTED'];
 // Campos que o Duplicar copia (o resto é do evento novo: status, presenças, placar...).
 const COPY_FIELDS = [
   'eventType_ID', 'title', 'description', 'startTime', 'endTime', 'location', 'outfieldSlots', 'goalkeeperSlots', 'slots',
-  'chargeMode', 'totalCost', 'pixKey_ID', 'maxGuests', 'audience',
+  'chargeMode', 'paymentTiming', 'totalCost', 'pixKey_ID', 'maxGuests', 'audience',
 ];
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -88,6 +89,16 @@ export function register(srv) {
     return result && { ...result, promoted };
   });
 
+  // Pagamento depois do evento (#39): divide o custo real entre os confirmados.
+  srv.on('splitCosts', Events, async (req) => {
+    const key = req.params.at(-1);
+    const eventId = key?.ID ?? key;
+    await SELECT.one.from(EVENTS).columns('ID').where({ ID: eventId }).forUpdate(); // dois cliques não cobram duas vezes
+    const event = await loadEvent(eventId);
+    if (!event) return req.reject(404, 'Evento não encontrado');
+    return splitCosts(req, event, await settings.getAll());
+  });
+
   // Convidados (#27): o admin inclui participante (com responsável ou "sem
   // cobrança") e tira convidado da lista de presença.
   srv.on('addParticipant', Events, (req) => {
@@ -130,12 +141,13 @@ export function register(srv) {
 
 /** Prévia dos padrões de um tipo numa data (assistente Novo evento, #25). Não grava nada. */
 async function eventDefaults(req) {
-  const { eventTypeId, eventDate, startTime } = req.data;
+  const { eventTypeId, eventDate, startTime, paymentTiming } = req.data;
   const type = await SELECT.one.from('futebol.EventTypes', eventTypeId);
   if (!type) return req.reject(404, 'Tipo de evento não encontrado');
   const s = await settings.getAll();
   // Com a hora, o prazo de confirmação sai calculado a partir dela.
-  const data = await applyTypeDefaults({ eventDate: eventDate || null, startTime: startTime || undefined }, type, s);
+  const given = { eventDate: eventDate || null, startTime: startTime || undefined, paymentTiming: paymentTiming || undefined };
+  const data = await applyTypeDefaults(given, type, s);
   delete data.prices; // o assistente lê as faixas do tipo em EventTypePrices
   const allowGuests = type.category === 'MATCH' ? data.maxGuests > 0 : type.allowGuests !== false;
   return { ...data, category: type.category, allowGuests, limitSlots: !!type.limitSlots };
@@ -279,12 +291,14 @@ export async function applyTypeDefaults(data, type, s) {
     if (!('slots' in data)) data.slots = type.limitSlots ? type.defaultSlots : null;
     data.maxGuests ??= type.allowGuests ? (type.defaultMaxGuests ?? s.maxGuestsPerPlayer) : 0;
     data.pixKey_ID ??= type.defaultPixKey_ID ?? s.defaultBarbecuePix_ID;
+    if (data.chargeMode !== 'FREE') data.paymentTiming ??= type.defaultPaymentTiming ?? null;
   }
+  if (type.category === 'MATCH' || data.chargeMode === 'FREE') data.paymentTiming = null;
 
   if (data.eventDate) {
     const hours = type.confirmationDeadlineHours ?? s.confirmationDeadlineHours;
     data.confirmationDeadline ??= new Date(startInstant(data, s.timeZone) - hours * 3600_000).toISOString();
-    data.paymentDeadline ??= addDays(data.eventDate, type.paymentDeadlineDays ?? s.paymentDeadlineDays);
+    data.paymentDeadline ??= paymentDeadlineOf(data, type, s);
   }
 
   // Faixas de preço do tipo (#25): copiadas para o evento, editáveis nele.
@@ -298,10 +312,15 @@ export async function applyTypeDefaults(data, type, s) {
   return data;
 }
 
+/** Até quando pagar: a véspera, se é antes (#39); senão, os dias depois do evento. */
+const paymentDeadlineOf = (event, type, s) =>
+  addDays(event.eventDate, event.paymentTiming === 'BEFORE' ? -1 : (type?.paymentDeadlineDays ?? s.paymentDeadlineDays));
+
 /** Regras do evento novo (#25): público, rateio, faixas e vínculo com o jogo. */
 function checkEvent(req, data, type) {
   if (data.audience && !AUDIENCES.includes(data.audience)) req.error(400, 'Público inválido', 'audience');
-  if (data.chargeMode === 'SPLIT' && !(Number(data.totalCost) > 0)) {
+  // Pagando depois (#39), o custo real só se sabe depois: aqui é só estimativa.
+  if (data.chargeMode === 'SPLIT' && data.paymentTiming !== 'AFTER' && !(Number(data.totalCost) > 0)) {
     req.error(400, 'No rateio, informe o custo total', 'totalCost');
   }
   for (const p of data.prices ?? []) {
@@ -325,6 +344,16 @@ async function checkUpdate(req) {
   // Presenças só mudam pelas actions (confirmar, recusar, publicar).
   if ('attendances' in data) return req.reject(400, 'A lista de chamados não muda por aqui');
   if (data.linkedGame_ID) await checkLinkedGame(req, data.linkedGame_ID);
+
+  // Pagar antes ou depois (#39): o prazo acompanha, e não muda com o rateio já cobrado.
+  if ('paymentTiming' in data && data.paymentTiming !== event.paymentTiming) {
+    if (event.splitAmount != null) req.error(409, 'O rateio já foi cobrado: não dá mais para mudar quando se paga', 'paymentTiming');
+    const type = await SELECT.one.from('futebol.EventTypes', data.eventType_ID ?? event.eventType_ID);
+    if (type?.category === 'MATCH') data.paymentTiming = null;
+    else if (!('paymentDeadline' in data)) {
+      data.paymentDeadline = paymentDeadlineOf({ ...event, ...data }, type, await settings.getAll());
+    }
+  }
 
   const merged = { ...event, ...data };
   const tz = await settings.get('timeZone');
@@ -470,8 +499,16 @@ async function cancel(req) {
 /** Contagens e cor do status, só quando pedidas no $select. */
 const ACCOUNT_FIELDS = [
   'accountIncome', 'accountReceivable', 'accountExpenses', 'accountBalance', 'accountProjected',
-  'accountPaid', 'accountOpen', 'accountResult', 'accountCriticality', 'accountText',
+  'accountAvailable', 'accountPaid', 'accountOpen', 'accountResult', 'accountCriticality', 'accountText',
 ];
+
+/** Pagamento antes (#39): quanto já dá para gastar nas compras, até o evento acontecer. */
+async function availableText(eventId, account) {
+  const event = await SELECT.one.from(EVENTS).columns('status', 'paymentTiming').where({ ID: eventId });
+  if (event?.paymentTiming !== 'BEFORE' || !['OPEN', 'CLOSED'].includes(event.status)) return null;
+  const cash = await SELECT.one.from('futebol.Balance').columns('balance');
+  return `Disponível para as compras: ${money(Math.max(account.balance, 0))} (arrecadado menos o já gasto). Saldo do caixa do grupo: ${money(cash?.balance ?? 0)}.`;
+}
 
 /** Prestação de contas (#28): os totais; o texto para o grupo só no detalhe. */
 async function addAccountFigures(rows, wants) {
@@ -487,6 +524,7 @@ async function addAccountFigures(rows, wants) {
     r.accountOpen = a.openCharges;
     r.accountResult = balanceText(a.balance);
     r.accountCriticality = a.balance > 0 ? 3 : a.balance < 0 ? 1 : 0;
+    if (wants('accountAvailable') && rows.length === 1) r.accountAvailable = await availableText(r.ID, a);
     if (wants('accountText') && rows.length === 1) r.accountText = (await eventAccount(r.ID)).text;
   }
 }

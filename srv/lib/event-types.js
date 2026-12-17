@@ -59,6 +59,7 @@ async function checkType(req) {
   for (const f of ['defaultMaxGuests', 'defaultSlots', 'confirmationDeadlineHours', 'paymentDeadlineDays']) {
     if (data[f] != null && Number(data[f]) < 0) req.error(400, 'O valor não pode ser negativo', f);
   }
+  if ((data.category ?? before?.category) === 'MATCH' && data.defaultPaymentTiming) data.defaultPaymentTiming = null; // só social (#39)
   for (const p of data.defaultPrices ?? []) checkPrice(req, p);
   if (data.limitSlots && 'defaultSlots' in data && !(Number(data.defaultSlots) > 0)) {
     req.error(400, 'Com limite de vagas, informe quantas', 'defaultSlots');

@@ -1067,6 +1067,19 @@ Ações extras no detalhe do evento: **Duplicar** (ex.: copiar o fim de ano do a
   - **Copiar resumo** e **Mandar no WhatsApp** (`wa.me`): texto pronto com os totais, as despesas e o resultado. Não leva nomes de quem pagou ou deve.
   - Cada evento tem a própria conta: o churrasco vinculado ao jogo não soma com o jogo.
 
+- **Como ficou (#39): pagar antes ou depois**
+  - `Events.paymentTiming` (`BEFORE`/`AFTER`), só em evento social que cobra, com padrão por tipo (`defaultPaymentTiming`). Vazio em evento antigo: tudo como era.
+
+  | | Antes do evento | Depois do evento |
+  |---|---|---|
+  | **Por pessoa** | Cobra ao confirmar, com prazo até a véspera | Cobra ao confirmar, com prazo para depois |
+  | **Rateio** | Custo previsto obrigatório; fechar a lista divide e cobra | Custo é só estimativa; fechar a lista não cobra. Depois, **Ratear custo** |
+
+  - **Ratear custo** (`splitCosts(totalCost)`, no detalhe e na prestação de contas): divide o gasto real entre os confirmados pagantes, uma vez só. Sem valor, usa a soma das despesas do evento. Funciona com a lista fechada ou o evento realizado.
+  - Até ratear, o admin ainda inclui participante com a lista fechada: quem chegou no dia também divide.
+  - **Comprar com o saldo:** no pagamento antes, a prestação de contas mostra quanto já dá para gastar (arrecadado − gasto) e o saldo do caixa do grupo.
+  - Cobrança não nasce vencida: quem confirma depois do prazo paga no mesmo dia, e o rateio feito mais tarde ganha o prazo padrão a partir de hoje.
+
 ### 7.0.2 Dia do jogo: check-in e sorteio de times
 
 **Fluxo no dia**

@@ -22,6 +22,9 @@
         <f:actions>
           <Button id="btnCopyAccount" text="{i18n>account.copy}" icon="sap-icon://copy" press=".onCopy"/>
           <Button id="btnShareAccount" text="{i18n>account.share}" icon="sap-icon://share-2" press=".onShare"/>
+          <Button id="btnAccountSplit" text="{i18n>split.action}" icon="sap-icon://split"
+            visible="{= ${eventCategory} === 'SOCIAL' &amp;&amp; ${chargeMode} === 'SPLIT' &amp;&amp; ${paymentTiming} === 'AFTER' &amp;&amp; !${splitAmount} &amp;&amp; (${status} === 'CLOSED' || ${status} === 'COMPLETED') }"
+            press=".onSplitCosts"/>
           <Button id="btnAccountExpense" text="{i18n>cashflow.newExpense}" icon="sap-icon://add" type="Emphasized"
             press=".onNewExpense" visible="{= ${status} !== 'CANCELLED' }"/>
         </f:actions>
@@ -60,6 +63,7 @@
     </f:header>
     <f:content>
       <VBox>
+        <MessageStrip id="accAvailable" text="{accountAvailable}" visible="{= !!${accountAvailable} }" type="Success" showIcon="true" class="sapUiSmallMarginBottom"/>
         <MessageStrip text="{i18n>account.hint}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
         <smartTable:SmartTable id="stAccountExpenses" entitySet="Expenses" tableType="ResponsiveTable"
           useVariantManagement="false" useExportToExcel="true" enableAutoBinding="false"

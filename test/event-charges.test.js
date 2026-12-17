@@ -255,6 +255,81 @@ describe("rateio", () => {
   });
 });
 
+describe("pagamento antes ou depois (#39)", () => {
+  const post = (eventId, action, body = {}) => POST(`${ADMIN}/Events(${eventId})/AdminService.${action}`, body, S.admin);
+  const load = (eventId) => cds.db.run(SELECT.one.from("futebol.Events", eventId));
+
+  test("antes: prazo na véspera, e a prestação de contas mostra quanto dá para gastar", async () => {
+    const { eventId, att } = await socialEvent({ paymentTiming: "BEFORE" });
+    expect((await load(eventId)).paymentDeadline).toBe(inDays(9));
+    expect((await GET(`${MY}(${att.ana})`, S.ana)).data.priceInfo).toMatch(/pagamento antes do evento$/);
+    const { data } = await act("ana", att.ana, "confirm");
+    const [charge] = await chargesOf(eventId, ids.ana);
+    expect(charge.dueDate).toBe(inDays(9));
+    await cds.db.run(UPDATE("futebol.Charges", data.chargeId).set({ status: "APPROVED" }));
+    await cds.db.run(INSERT.into("futebol.Expenses").entries({ expenseDate: today, description: "Carne", category: "BARBECUE", amount: 10, event_ID: eventId }));
+    const event = (await GET(`${ADMIN}/Events(${eventId})`, S.admin)).data;
+    const left = (Number(charge.amount) - 10).toFixed(2).replace(".", ",");
+    expect(event.accountAvailable.replace(/\s/g, " ")).toContain(`Disponível para as compras: R$ ${left}`);
+    expect(event.paymentTiming_text).toBe("Antes do evento");
+  });
+
+  test("antes: quem confirma depois do prazo não nasce devendo", async () => {
+    const { eventId, att } = await socialEvent({ paymentTiming: "BEFORE", paymentDeadline: inDays(-1) });
+    await act("ana", att.ana, "confirm");
+    expect((await chargesOf(eventId, ids.ana))[0].dueDate).toBe(today);
+  });
+
+  test("depois, no rateio: sem custo na criação; fechar não cobra; ratear divide o gasto real uma vez", async () => {
+    const { eventId, att } = await socialEvent({ chargeMode: "SPLIT", paymentTiming: "AFTER" });
+    expect((await GET(`${MY}(${att.ana})`, S.ana)).data.priceInfo).toBe("Rateio do custo real, cobrado depois do evento");
+    for (const who of ["ana", "bia", "caio"]) await act(who, att[who], "confirm");
+    expect((await post(eventId, "splitCosts", { totalCost: 90 })).status).toBe(409); // lista aberta
+    expect((await post(eventId, "closeList")).data).toMatchObject({ payers: 3, splitAmount: null, charges: 0 });
+    expect(await chargesOf(eventId, ids.ana)).toEqual([]);
+    // Chegou mais um no dia: ainda dá para incluir, e ele divide.
+    expect((await post(eventId, "addParticipant", { name: "Primo", hostId: ids.ana })).status).toBe(200);
+
+    await cds.db.run(UPDATE("futebol.Events", eventId).set({ status: "COMPLETED" }));
+    expect((await post(eventId, "splitCosts")).status).toBe(400); // sem despesa nem valor
+    await cds.db.run(INSERT.into("futebol.Expenses").entries([70, 30.5].map((amount) => ({ expenseDate: today, description: "Compra", category: "BARBECUE", amount, event_ID: eventId }))));
+    const res = await post(eventId, "splitCosts");
+    expect(res.data).toMatchObject({ payers: 4, charges: 3 });
+    expect([res.data.totalCost, res.data.splitAmount].map(Number)).toEqual([100.5, 25.13]);
+    expect(open(await chargesOf(eventId, ids.ana))).toEqual([50.26]);
+    expect((await chargesOf(eventId, ids.bia))[0].dueDate).toBe((await load(eventId)).paymentDeadline);
+    expect((await post(eventId, "splitCosts", { totalCost: 10 })).status).toBe(409);
+    expect((await chargesOf(eventId, ids.bia)).length).toBe(1);
+  });
+
+  test("só no rateio depois; rateio antes continua exigindo o custo; jogador não rateia", async () => {
+    const split = await socialEvent({ chargeMode: "SPLIT", paymentTiming: "BEFORE", totalCost: 50 });
+    await act("bia", split.att.bia, "confirm");
+    expect((await post(split.eventId, "closeList")).data.charges).toBe(1);
+    expect((await post(split.eventId, "splitCosts", { totalCost: 50 })).status).toBe(409);
+    const noCost = await POST(`${ADMIN}/Events`, { eventType_ID: bbqType, eventDate: inDays(10), chargeMode: "SPLIT", paymentTiming: "BEFORE" }, S.admin);
+    expect(noCost.status).toBe(400);
+    expect((await POST(`${ADMIN}/Events(${split.eventId})/AdminService.splitCosts`, { totalCost: 1 }, S.ana)).status).toBe(403);
+  });
+
+  test("padrão do tipo e mudança no evento: o prazo acompanha", async () => {
+    await PATCH(`${ADMIN}/EventTypes(${bbqType})`, { defaultPaymentTiming: "BEFORE" }, S.admin);
+    try {
+      const url = `${ADMIN}/eventDefaults(eventTypeId=${bbqType},eventDate=${inDays(10)},startTime=null,paymentTiming=`;
+      expect((await GET(`${url}null)`, S.admin)).data).toMatchObject({ paymentTiming: "BEFORE", paymentDeadline: inDays(9) });
+      expect((await GET(`${url}'AFTER')`, S.admin)).data).toMatchObject({ paymentTiming: "AFTER", paymentDeadline: inDays(13) });
+      const { eventId } = await socialEvent();
+      expect(await load(eventId)).toMatchObject({ paymentTiming: "BEFORE", paymentDeadline: inDays(9) });
+      await PATCH(`${ADMIN}/Events(${eventId})`, { paymentTiming: "AFTER" }, S.admin);
+      expect((await load(eventId)).paymentDeadline).toBe(inDays(13));
+      const free = await socialEvent({ chargeMode: "FREE" });
+      expect((await load(free.eventId)).paymentTiming).toBeNull();
+    } finally {
+      await PATCH(`${ADMIN}/EventTypes(${bbqType})`, { defaultPaymentTiming: null }, S.admin);
+    }
+  });
+});
+
 describe("faixas do evento no admin", () => {
   test("edita o valor; faixa já escolhida não se apaga; jogador não edita", async () => {
     const { eventId, att, tiers } = await socialEvent();

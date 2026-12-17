@@ -9,6 +9,8 @@
 // - Rateio: confirmar só registra. Ao fechar a lista, o custo total é dividido
 //   pelos confirmados (pagantes), arredondando para cima no centavo, e as
 //   cobranças nascem de uma vez.
+// - Rateio com pagamento depois (#39): fechar a lista não cobra; splitCosts()
+//   divide o custo real depois do evento.
 // - Gratuito: nunca cobra.
 //
 // syncCharges() é a única que mexe nas cobranças por pessoa: recalcula o que o
@@ -16,7 +18,7 @@
 // da fila e levar ou tirar convidado (#27, srv/lib/guests.js) chamam a mesma função.
 import cds from '@sap/cds';
 import { createCharge, notifyNewCharge, money } from './charges.js';
-import { addDays } from './time.js';
+import { addDays, localDate } from './time.js';
 import { audit } from './audit.js';
 
 const { SELECT, UPDATE } = cds.ql;
@@ -88,6 +90,18 @@ function participantsOf(eventId, hostId, s) {
     .and(s.chargeHost ? { player_ID: hostId, or: { 'guest.invitedBy_ID': hostId } } : { player_ID: hostId });
 }
 
+/**
+ * Vencimento. Quem confirma depois do prazo de pagar antes, ou um rateio feito
+ * semanas depois do evento, não recebe uma cobrança que já nasce vencida (#39).
+ */
+function dueDateOf(event, s) {
+  const due = event.paymentDeadline ?? addDays(event.eventDate, event.paymentTiming === 'BEFORE' ? -1 : s.paymentDeadlineDays);
+  if (!event.paymentTiming) return due;
+  const today = localDate(new Date(), s.timeZone);
+  const earliest = splitsLater(event) ? addDays(today, s.paymentDeadlineDays) : today;
+  return due < earliest ? earliest : due;
+}
+
 /** Cobrança nova do evento no nome do jogador, com aviso. */
 async function newCharge(event, hostId, s, { amount, description, attendanceId = null }) {
   const charge = await createCharge({
@@ -97,7 +111,7 @@ async function newCharge(event, hostId, s, { amount, description, attendanceId =
     attendance_ID: attendanceId,
     description: description.slice(0, 120),
     amount,
-    dueDate: event.paymentDeadline ?? addDays(event.eventDate, s.paymentDeadlineDays),
+    dueDate: dueDateOf(event, s),
     pixKey_ID: event.pixKey_ID ?? s.defaultBarbecuePix_ID ?? null,
   });
   await notifyNewCharge(
@@ -173,43 +187,77 @@ export async function closeList(req, event, s) {
 /** Fecha a lista de um evento aberto. Também é o job do prazo (#36). */
 export async function closeEventList(event, s) {
   await UPDATE('futebol.Events', event.ID).set({ status: 'CLOSED' });
-
-  const result = { payers: 0, splitAmount: null, charges: 0 };
+  let result = { payers: 0, splitAmount: null, charges: 0 };
   if (event.category === 'SOCIAL' && event.chargeMode === 'SPLIT') {
-    // Pagantes: os jogadores e os convidados com responsável (com "cobrar o
-    // anfitrião" ligado). Quem o admin incluiu "sem cobrança" não divide o custo.
-    const confirmed = await SELECT.from(ATTENDANCES)
-      .columns('ID', 'player_ID', 'guest.invitedBy_ID as hostId', 'guest.name as guestName')
-      .where({ event_ID: event.ID, status: 'CONFIRMED' });
-    const people = confirmed.filter((p) => p.player_ID || (p.hostId && s.chargeHost));
-    const share = splitShare(event.totalCost, people.length);
-    result.payers = people.length;
-    result.splitAmount = share;
-    await UPDATE('futebol.Events', event.ID).set({ splitAmount: share });
+    // Pagamento depois do evento (#39): o custo real ainda não existe, ninguém é cobrado.
+    result = splitsLater(event) ? { ...result, payers: (await payersOf(event, s)).length } : await chargeSplit(event, event.totalCost, s);
+  }
+  await audit('CLOSE_EVENT_LIST', 'Events', event.ID, result);
+  return result;
+}
 
-    if (share) {
-      const byHost = new Map();
-      for (const p of people) {
-        const host = p.player_ID ?? p.hostId;
-        if (!byHost.has(host)) byHost.set(host, []);
-        byHost.get(host).push(p);
-      }
-      const what = `Rateio: ${event.title} ${brDay(event.eventDate)}`;
-      for (const [host, group] of byHost) {
-        if (s.groupedCharges) {
-          const description = group.length > 1 ? `${what} · ${group.length} pessoas` : what;
-          await newCharge(event, host, s, { amount: fromCents(cents(share) * group.length), description });
-          result.charges++;
-        } else {
-          for (const p of group) {
-            await newCharge(event, host, s, { amount: share, description: `${what} · ${p.guestName ?? 'você'}`, attendanceId: p.ID });
-            result.charges++;
-          }
+/** Rateio do custo real, cobrado só depois do evento (#39)? */
+export const splitsLater = (event) => event.category === 'SOCIAL' && event.chargeMode === 'SPLIT' && event.paymentTiming === 'AFTER';
+
+/**
+ * Pagantes do rateio: os jogadores e os convidados com responsável (com "cobrar
+ * o anfitrião" ligado). Quem o admin incluiu "sem cobrança" não divide o custo.
+ */
+async function payersOf(event, s) {
+  const confirmed = await SELECT.from(ATTENDANCES)
+    .columns('ID', 'player_ID', 'guest.invitedBy_ID as hostId', 'guest.name as guestName')
+    .where({ event_ID: event.ID, status: 'CONFIRMED' });
+  return confirmed.filter((p) => p.player_ID || (p.hostId && s.chargeHost));
+}
+
+/** Divide o custo pelos pagantes e gera as cobranças (por jogador ou por pessoa). */
+async function chargeSplit(event, totalCost, s) {
+  const people = await payersOf(event, s);
+  const share = splitShare(totalCost, people.length);
+  await UPDATE('futebol.Events', event.ID).set({ splitAmount: share });
+  let charges = 0;
+  if (share) {
+    const byHost = new Map();
+    for (const p of people) {
+      const host = p.player_ID ?? p.hostId;
+      if (!byHost.has(host)) byHost.set(host, []);
+      byHost.get(host).push(p);
+    }
+    const what = `Rateio: ${event.title} ${brDay(event.eventDate)}`;
+    for (const [host, group] of byHost) {
+      if (s.groupedCharges) {
+        const description = group.length > 1 ? `${what} · ${group.length} pessoas` : what;
+        await newCharge(event, host, s, { amount: fromCents(cents(share) * group.length), description });
+        charges++;
+      } else {
+        for (const p of group) {
+          await newCharge(event, host, s, { amount: share, description: `${what} · ${p.guestName ?? 'você'}`, attendanceId: p.ID });
+          charges++;
         }
       }
     }
   }
-  await audit('CLOSE_EVENT_LIST', 'Events', event.ID, result);
+  return { payers: people.length, splitAmount: share, charges };
+}
+
+/**
+ * Ratear custo (#39), depois do evento: divide o custo real entre quem confirmou,
+ * uma vez só. Sem valor informado, usa a soma das despesas do evento no Caixa.
+ */
+export async function splitCosts(req, event, s) {
+  if (!splitsLater(event)) return req.reject(409, 'Só o rateio com pagamento depois do evento é dividido aqui');
+  if (event.status === 'OPEN') return req.reject(409, 'Feche a lista antes de ratear o custo');
+  if (!['CLOSED', 'COMPLETED'].includes(event.status)) return req.reject(409, 'Este evento não está publicado');
+  if (event.splitAmount != null) return req.reject(409, 'O custo deste evento já foi rateado');
+  let total = req.data.totalCost;
+  if (total == null) {
+    total = (await SELECT.one.from('futebol.Expenses').columns('sum(amount) as total').where({ event_ID: event.ID }))?.total;
+  }
+  if (!(cents(total) > 0)) return req.reject(400, 'Informe o custo total, ou lance antes as despesas do evento', 'totalCost');
+  if (!(await payersOf(event, s)).length) return req.reject(409, 'Ninguém confirmado para dividir o custo');
+  await UPDATE('futebol.Events', event.ID).set({ totalCost: fromCents(cents(total)) });
+  const result = { ...(await chargeSplit(event, total, s)), totalCost: fromCents(cents(total)) };
+  await audit('SPLIT_EVENT_COST', 'Events', event.ID, result);
   return result;
 }
 
@@ -221,6 +269,10 @@ export function priceInfo(event, confirmed, tiers) {
   if (event.category !== 'SOCIAL') return null;
   if (event.chargeMode === 'FREE') return 'Gratuito';
   if (event.chargeMode === 'SPLIT') {
+    if (splitsLater(event) && event.splitAmount == null) {
+      const guess = splitShare(event.totalCost, confirmed);
+      return `Rateio do custo real, cobrado depois do evento${guess ? ` (estimativa: ~${money(guess)} por pessoa)` : ''}`;
+    }
     const total = money(event.totalCost ?? 0);
     if (event.splitAmount != null) return `${money(event.splitAmount)} por pessoa (rateio de ${total})`;
     const estimate = splitShare(event.totalCost, confirmed);
@@ -229,5 +281,6 @@ export function priceInfo(event, confirmed, tiers) {
       : `Rateio de ${total} entre os confirmados`;
   }
   if (!tiers?.length) return null;
-  return tiers.map((t) => `${t.description} ${Number(t.amount) ? money(t.amount) : 'grátis'}`).join(' · ');
+  const prices = tiers.map((t) => `${t.description} ${Number(t.amount) ? money(t.amount) : 'grátis'}`).join(' · ');
+  return event.paymentTiming === 'BEFORE' ? `${prices} · pagamento antes do evento` : prices;
 }

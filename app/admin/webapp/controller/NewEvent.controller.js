@@ -81,6 +81,7 @@ sap.ui.define(
         description: "",
         linkedGame_ID: "",
         chargeMode: "PER_PERSON",
+        paymentTiming: "AFTER",
         prices: [],
         totalCost: null,
         pixKey_ID: "",
@@ -184,6 +185,7 @@ sap.ui.define(
         m.setProperty("/eventDate", m.getProperty("/eventDate") || this._nextWeekday());
         m.setProperty("/startTime", "");
         m.setProperty("/linkedGame_ID", "");
+        m.setProperty("/paymentTiming", ""); // vem do tipo
         this._deadlineTouched = false;
         this._payTouched = false;
 
@@ -202,6 +204,7 @@ sap.ui.define(
             m.setProperty("/endTime", timeOf(d.endTime));
             m.setProperty("/location", d.location || "");
             m.setProperty("/chargeMode", d.chargeMode || "PER_PERSON");
+            m.setProperty("/paymentTiming", d.paymentTiming || "AFTER");
             m.setProperty("/pixKey_ID", d.pixKey_ID || "");
             m.setProperty("/outfieldSlots", d.outfieldSlots || 0);
             m.setProperty("/goalkeeperSlots", d.goalkeeperSlots || 0);
@@ -232,6 +235,9 @@ sap.ui.define(
         var oParams = { eventTypeId: m.getProperty("/eventType_ID"), eventDate: edmDate(m.getProperty("/eventDate")) };
         if (m.getProperty("/startTime")) {
           oParams.startTime = edmTime(m.getProperty("/startTime"));
+        }
+        if (m.getProperty("/paymentTiming")) {
+          oParams.paymentTiming = m.getProperty("/paymentTiming");
         }
         var oModel = this.getModel();
         return new Promise(function (resolve, reject) {
@@ -314,6 +320,18 @@ sap.ui.define(
         this._validate();
       },
 
+      /** Pagar antes ou depois (#39): o prazo que o admin não mexeu acompanha. */
+      onTimingChange: function () {
+        this._validate();
+        if (this._oModel.getProperty("/eventDate")) {
+          this._defaults().then(this._applyDeadlines.bind(this), this.showError.bind(this));
+        }
+      },
+
+      timingHint: function (sMode, sTiming) {
+        return this.getText("wizard.hint." + (sMode === "SPLIT" ? "split" : "person") + (sTiming === "BEFORE" ? "Before" : "After"));
+      },
+
       onAddPrice: function () {
         var aPrices = this._oModel.getProperty("/prices").concat([{ description: "", amount: 0, forGuest: false }]);
         this._oModel.setProperty("/prices", aPrices);
@@ -342,7 +360,7 @@ sap.ui.define(
         var aPrices = m.getProperty("/prices");
         var bCharge =
           sMode === "FREE" ||
-          (sMode === "SPLIT" && Number(m.getProperty("/totalCost")) > 0) ||
+          (sMode === "SPLIT" && (m.getProperty("/paymentTiming") === "AFTER" || Number(m.getProperty("/totalCost")) > 0)) ||
           (sMode === "PER_PERSON" &&
             aPrices.length > 0 &&
             aPrices.every(function (p) {
@@ -392,7 +410,9 @@ sap.ui.define(
                   })
                   .join(" · ")
               : sMode === "SPLIT"
-                ? this.getText("wizard.splitSummary", [MONEY.format(Number(d.totalCost) || 0)])
+                ? d.paymentTiming === "AFTER"
+                  ? this.getText("wizard.splitLaterSummary")
+                  : this.getText("wizard.splitSummary", [MONEY.format(Number(d.totalCost) || 0)])
                 : this.getText("wizard.free"),
           price: sMode === "PER_PERSON" && oFirst ? MONEY.format(Number(oFirst.amount) || 0) : "",
           priceUnit: sMode === "PER_PERSON" && oFirst ? "R$" : "",
@@ -426,7 +446,8 @@ sap.ui.define(
           endTime: edmTime(d.endTime),
           location: d.location.trim() || null,
           chargeMode: d.chargeMode,
-          totalCost: d.chargeMode === "SPLIT" ? Number(d.totalCost).toFixed(2) : null,
+          paymentTiming: bSocial && d.chargeMode !== "FREE" ? d.paymentTiming : null,
+          totalCost: d.chargeMode === "SPLIT" && Number(d.totalCost) > 0 ? Number(d.totalCost).toFixed(2) : null,
           pixKey_ID: d.chargeMode !== "FREE" && d.pixKey_ID ? d.pixKey_ID : null,
           paymentDeadline: d.chargeMode !== "FREE" ? edmDate(d.paymentDeadline) : null,
           confirmationDeadline: d.confirmationDeadline ? new Date(d.confirmationDeadline) : null,

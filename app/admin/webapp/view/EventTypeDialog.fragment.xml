@@ -20,6 +20,7 @@
       </smartForm:Group>
       <smartForm:Group label="{i18n>eventTypes.group.rules}">
         <smartForm:GroupElement><smartField:SmartField id="typeChargeMode" value="{defaultChargeMode}"/></smartForm:GroupElement>
+        <smartForm:GroupElement visible="{= ${category} !== 'MATCH' &amp;&amp; ${defaultChargeMode} !== 'FREE' }"><smartField:SmartField id="typeTiming" value="{defaultPaymentTiming}"/></smartForm:GroupElement>
         <smartForm:GroupElement><smartField:SmartField id="typePix" value="{defaultPixKey_ID}"/></smartForm:GroupElement>
         <smartForm:GroupElement><smartField:SmartField id="typeAllowGuests" value="{allowGuests}"/></smartForm:GroupElement>
         <smartForm:GroupElement><smartField:SmartField id="typeMaxGuests" value="{defaultMaxGuests}"/></smartForm:GroupElement>

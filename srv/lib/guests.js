@@ -246,7 +246,9 @@ export async function addParticipant(req, eventId, { onSite = false } = {}) {
   if (!event) return req.reject(404);
   if (event.status === 'DRAFT') return req.reject(409, 'Publique o evento antes de incluir participantes');
   if (['CANCELLED', 'COMPLETED'].includes(event.status)) return req.reject(409, 'O evento já foi encerrado');
-  if (event.status === 'CLOSED' && event.chargeMode === 'SPLIT' && !isMatch(event)) {
+  // No rateio depois do evento (#39), o custo só é dividido mais tarde: ainda dá para incluir.
+  const pending = event.paymentTiming === 'AFTER' && event.splitAmount == null;
+  if (event.status === 'CLOSED' && event.chargeMode === 'SPLIT' && !isMatch(event) && !pending) {
     return req.reject(409, 'O rateio já foi calculado ao fechar a lista: não dá mais para incluir participantes');
   }
   if (hostId) {

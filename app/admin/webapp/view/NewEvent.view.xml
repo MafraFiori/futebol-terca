@@ -75,8 +75,19 @@
                 <SegmentedButtonItem key="FREE" text="{i18n>wizard.free}"/>
               </items>
             </SegmentedButton>
-            <Text text="{= ${newEvent>/chargeMode} === 'SPLIT' ? ${i18n>wizard.splitHint} : ${newEvent>/chargeMode} === 'FREE' ? ${i18n>wizard.freeHint} : ${i18n>wizard.perPersonHint} }"
+            <Text text="{= ${newEvent>/chargeMode} === 'SPLIT' ? ${i18n>wizard.splitShort} : ${newEvent>/chargeMode} === 'FREE' ? ${i18n>wizard.freeHint} : ${i18n>wizard.perPersonHint} }"
               class="sapUiSmallMarginBottom"/>
+            <!-- Antes ou depois do evento (#39): só evento social que cobra. -->
+            <Label text="{i18n>wizard.timing}" labelFor="wizTiming" visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/chargeMode} !== 'FREE' }"/>
+            <SegmentedButton id="wizTiming" selectedKey="{newEvent>/paymentTiming}" selectionChange=".onTimingChange" class="sapUiTinyMarginBottom"
+              visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/chargeMode} !== 'FREE' }">
+              <items>
+                <SegmentedButtonItem key="BEFORE" text="{i18n>wizard.before}"/>
+                <SegmentedButtonItem key="AFTER" text="{i18n>wizard.after}"/>
+              </items>
+            </SegmentedButton>
+            <Text text="{parts: ['newEvent>/chargeMode', 'newEvent>/paymentTiming'], formatter: '.timingHint'}" class="sapUiSmallMarginBottom"
+              visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/chargeMode} !== 'FREE' }"/>
           </VBox>
           <Table id="wizPrices" items="{newEvent>/prices}" visible="{= ${newEvent>/chargeMode} === 'PER_PERSON' }"
             noDataText="{i18n>wizard.pricesEmpty}">
@@ -104,7 +115,7 @@
             </items>
           </Table>
           <form:SimpleForm editable="true" layout="ColumnLayout" columnsM="2" columnsL="2" columnsXL="2">
-            <Label text="{i18n>wizard.totalCost}" required="true" visible="{= ${newEvent>/chargeMode} === 'SPLIT' }"/>
+            <Label text="{= ${newEvent>/paymentTiming} === 'AFTER' ? ${i18n>wizard.estimate} : ${i18n>wizard.totalCost} }" required="{= ${newEvent>/paymentTiming} !== 'AFTER' }" visible="{= ${newEvent>/chargeMode} === 'SPLIT' }"/>
             <Input id="wizTotalCost" visible="{= ${newEvent>/chargeMode} === 'SPLIT' }" description="R$" fieldWidth="60%"
               value="{path: 'newEvent>/totalCost', type: 'sap.ui.model.type.Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}, constraints: {minimum: 0}}"
               change=".onValidateCharge"/>

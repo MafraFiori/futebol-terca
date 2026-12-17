@@ -15,9 +15,10 @@ sap.ui.define(
     "sap/ui/core/format/DateFormat",
     "sap/ui/core/format/NumberFormat",
     "futebol/common/model/errors",
-    "futebol/common/model/fileUpload"
+    "futebol/common/model/fileUpload",
+    "./splitCosts"
   ],
-  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, errors, fileUpload) {
+  function (BaseController, JSONModel, Messaging, MessageToast, MessageBox, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, errors, fileUpload, splitCosts) {
     "use strict";
 
     var WHEN = DateFormat.getDateTimeInstance({ pattern: "dd/MM HH:mm" });
@@ -350,8 +351,10 @@ sap.ui.define(
       onCloseList: function () {
         var oContext = this.getView().getBindingContext();
         var bSplit = oContext.getProperty("eventCategory") === "SOCIAL" && oContext.getProperty("chargeMode") === "SPLIT";
+        var bLater = bSplit && oContext.getProperty("paymentTiming") === "AFTER"; // #39: a cobrança sai depois
+        bSplit = bSplit && !bLater;
         var sAction = this.getText("event.closeList");
-        MessageBox.confirm(this.getText(bSplit ? "event.confirmCloseSplit" : "event.confirmCloseList", [this._title()]), {
+        MessageBox.confirm(this.getText(bSplit ? "event.confirmCloseSplit" : bLater ? "event.confirmCloseLater" : "event.confirmCloseList", [this._title()]), {
           title: sAction,
           actions: [sAction, MessageBox.Action.CANCEL],
           emphasizedAction: sAction,
@@ -375,6 +378,20 @@ sap.ui.define(
             );
           }.bind(this)
         });
+      },
+
+      // ---------- Ratear custo (#39; splitCosts.js) ----------
+
+      onSplitCosts: function () {
+        splitCosts.open(this, this._refresh.bind(this));
+      },
+
+      onSplitSave: function () {
+        splitCosts.save(this);
+      },
+
+      onSplitCancel: function () {
+        splitCosts.close(this);
       },
 
       // ---------- Prestação de contas (#28) ----------

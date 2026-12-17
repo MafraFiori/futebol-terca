@@ -53,6 +53,14 @@ type EventCategories : String(10) enum {
     @title: 'Social' SOCIAL;
 }
 
+// Quando os eventos sociais são pagos (#39): antes, para comprar com o dinheiro
+// arrecadado; ou depois, com o custo real dividido.
+@assert.range
+type PaymentTimings : String(10) enum {
+    @title: 'Antes do evento' BEFORE;
+    @title: 'Depois do evento' AFTER;
+}
+
 @assert.range
 type ChargeModes : String(12) enum {
     @title: 'Por pessoa' PER_PERSON;
@@ -509,6 +517,7 @@ entity EventTypes : cuid, managed {
     icon                      : String(40); // sap-icon://...
     color                     : String(7);
     defaultChargeMode         : ChargeModes default 'PER_PERSON';
+    defaultPaymentTiming      : PaymentTimings; // só evento social (#39)
     defaultPixKey             : Association to PixKeys;
     allowGuests               : Boolean default true;
     defaultMaxGuests          : Integer;
@@ -545,6 +554,7 @@ entity Events : cuid, managed {
     confirmationDeadline : Timestamp;
     slots                : Integer; // eventos sociais com limite (opcional)
     chargeMode           : ChargeModes; // copiado do tipo, editável
+    paymentTiming        : PaymentTimings; // pagar antes ou depois (#39); vazio em jogo
     totalCost            : Decimal(9, 2); // usado no SPLIT
     splitAmount          : Decimal(9, 2) @Core.Computed; // calculado ao fechar a lista
     pixKey               : Association to PixKeys; // chave do evento (copiada do tipo)

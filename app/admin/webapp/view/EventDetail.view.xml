@@ -58,6 +58,10 @@
           <!-- #26: ninguém mais confirma; no rateio, gera as cobranças. -->
           <Button id="btnCloseList" text="{i18n>event.closeList}" icon="sap-icon://locked"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'OPEN' }" press=".onCloseList"/>
+          <!-- #39: pagamento depois do evento: divide o custo real. -->
+          <Button id="btnSplit" text="{i18n>split.action}" icon="sap-icon://split" type="Emphasized"
+            visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'SOCIAL' &amp;&amp; ${chargeMode} === 'SPLIT' &amp;&amp; ${paymentTiming} === 'AFTER' &amp;&amp; !${splitAmount} &amp;&amp; (${status} === 'CLOSED' || ${status} === 'COMPLETED') }"
+            press=".onSplitCosts"/>
           <!-- #29: check-in, sorteio e times; a tela é a mesma do app do jogador. -->
           <Button id="btnGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer"
             visible="{= !${detailView>/editable} &amp;&amp; ${eventCategory} === 'MATCH' &amp;&amp; (${status} === 'OPEN' || ${status} === 'CLOSED') }"
@@ -160,6 +164,7 @@
               </smartForm:Group>
               <smartForm:Group label="{i18n>event.group.payment}">
                 <smartForm:GroupElement><smartField:SmartField value="{chargeMode}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${eventCategory} === 'SOCIAL' &amp;&amp; ${chargeMode} !== 'FREE' }"><smartField:SmartField id="sfTiming" value="{paymentTiming}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{totalCost}"/></smartForm:GroupElement>
                 <smartForm:GroupElement visible="{= ${chargeMode} === 'SPLIT' }"><smartField:SmartField value="{splitAmount}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{pixKey_ID}"/></smartForm:GroupElement>

@@ -11,9 +11,10 @@ sap.ui.define(
     "sap/ui/core/format/NumberFormat",
     "sap/m/MessageToast",
     "sap/m/MessageBox",
-    "./newExpense"
+    "./newExpense",
+    "./splitCosts"
   ],
-  function (BaseController, Filter, FilterOperator, Sorter, NumberFormat, MessageToast, MessageBox, newExpense) {
+  function (BaseController, Filter, FilterOperator, Sorter, NumberFormat, MessageToast, MessageBox, newExpense, splitCosts) {
     "use strict";
 
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
@@ -115,6 +116,20 @@ sap.ui.define(
 
       onShare: function () {
         window.open("https://wa.me/?text=" + encodeURIComponent(this._text()), "_blank", "noopener");
+      },
+
+      // ---------- Ratear custo (#39; splitCosts.js) ----------
+
+      onSplitCosts: function () {
+        splitCosts.open(this, this._refresh.bind(this));
+      },
+
+      onSplitSave: function () {
+        splitCosts.save(this);
+      },
+
+      onSplitCancel: function () {
+        splitCosts.close(this);
       },
 
       // ---------------------------------------------------------------- nova despesa (newExpense.js)

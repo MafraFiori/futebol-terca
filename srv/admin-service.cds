@@ -68,6 +68,7 @@ service AdminService {
         (coverMimeType is not null) as hasCover : Boolean,
         virtual null as status_text       : String(60),
         virtual null as chargeMode_text   : String(60),
+        virtual null as paymentTiming_text : String(60),
         virtual null as statusCriticality : Integer,
         virtual null as confirmedCount    : Integer,
         virtual null as waitlistCount     : Integer,
@@ -83,6 +84,7 @@ service AdminService {
         virtual null as accountOpen        : Integer,
         virtual null as accountResult      : String(80), // "Sobra de R$ 20,00" / "Falta R$ 30,00"
         virtual null as accountCriticality : Integer,
+        virtual null as accountAvailable   : String(200), // pagamento antes (#39): quanto já dá para gastar
         virtual null as accountText        : String(2000), // resumo para compartilhar no grupo
     } excluding { cover, coverMimeType, votes } // capa: tipos e eventos sociais (#25)
     actions {
@@ -99,6 +101,8 @@ service AdminService {
         action createLinkedEvent(eventTypeId : UUID)  returns String;
         // #26: ninguém mais confirma; no rateio, calcula o valor e gera as cobranças.
         action closeList()                            returns CloseResult;
+        // #39: pagamento depois do evento: divide o custo real (vazio = despesas lançadas).
+        action splitCosts(totalCost : Decimal(9, 2))  returns SplitResult;
         // #27: convidado ou avulso sem login; hostId = responsável pela
         // cobrança (vazio = sem cobrança). Entra se há vaga, senão na fila.
         action addParticipant(name : String(120), phone : String(20), position : String(10),
@@ -112,6 +116,13 @@ service AdminService {
         splitAmount : Decimal(9, 2);
         charges     : Integer; // cobranças geradas
         promoted    : Integer; // da fila para as vagas que sobraram (#27)
+    }
+
+    type SplitResult {
+        payers      : Integer;
+        totalCost   : Decimal(9, 2);
+        splitAmount : Decimal(9, 2);
+        charges     : Integer;
     }
 
     type GuestResult {
@@ -172,6 +183,7 @@ service AdminService {
         *,
         virtual null as category_text          : String(60),
         virtual null as defaultChargeMode_text : String(60),
+        virtual null as defaultPaymentTiming_text : String(60),
     };
 
     entity EventTypePrices as projection on futebol.EventTypePrices;
@@ -181,7 +193,8 @@ service AdminService {
 
     // Assistente Novo evento (#25): os padrões que o servidor gravaria para o tipo
     // nessa data (horário, local, vagas, prazos, PIX...). Não grava nada.
-    function eventDefaults(eventTypeId : UUID, eventDate : Date, startTime : Time) returns EventDefaults;
+    function eventDefaults(eventTypeId : UUID, eventDate : Date, startTime : Time,
+                           paymentTiming : String(10)) returns EventDefaults;
 
     type EventDefaults {
         eventType_ID         : UUID;
@@ -191,6 +204,7 @@ service AdminService {
         endTime              : Time;
         location             : String(120);
         chargeMode           : String(12);
+        paymentTiming        : String(10);
         outfieldSlots        : Integer;
         goalkeeperSlots      : Integer;
         slots                : Integer;

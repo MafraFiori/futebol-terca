@@ -143,7 +143,7 @@ export function loadEvent(eventId) {
     .columns(
       'ID', 'title', 'status', 'eventDate', 'startTime', 'location', 'confirmationDeadline',
       'outfieldSlots', 'goalkeeperSlots', 'slots', 'eventType.category as category',
-      'chargeMode', 'pixKey_ID', 'paymentDeadline', 'totalCost', 'maxGuests', 'linkedGame_ID',
+      'chargeMode', 'paymentTiming', 'splitAmount', 'pixKey_ID', 'paymentDeadline', 'totalCost', 'maxGuests', 'linkedGame_ID',
       'organizer_ID', 'teamsPublished',
     )
     .where({ ID: eventId });

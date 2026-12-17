@@ -18,6 +18,7 @@ annotate futebol.Events with {
     confirmationDeadline @title: 'Confirmar até';
     slots                @title: 'Vagas';
     chargeMode           @title: 'Cobrança';
+    paymentTiming        @title: 'Pagamento';
     totalCost            @title: 'Custo total';
     splitAmount          @title: 'Valor do rateio';
     pixKey               @title: 'Chave PIX';
@@ -110,6 +111,17 @@ annotate AdminService.Events with @(
             { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' },
         ]},
     };
+    paymentTiming           @Common: {
+        Text           : paymentTiming_text,
+        TextArrangement: #TextOnly,
+        ValueListWithFixedValues,
+        ValueList      : { CollectionPath: 'FixedValues', Parameters: [
+            { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'PaymentTimings' },
+            { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: paymentTiming, ValueListProperty: 'code' },
+            { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' },
+        ]},
+    };
+    paymentTiming_text @title: 'Pagamento (texto)'  @UI.Hidden;
     chargeMode_text      @title: 'Cobrança (texto)'  @UI.Hidden;
     pixKey               @Common: {
         Text           : pixKeyDescription,
@@ -189,6 +201,7 @@ annotate futebol.EventTypes with {
     icon                      @title: 'Ícone';
     color                     @title: 'Cor';
     defaultChargeMode         @title: 'Cobrança padrão';
+    defaultPaymentTiming      @title: 'Pagamento padrão';
     defaultPixKey             @title: 'Chave PIX padrão';
     allowGuests               @title: 'Aceita convidados';
     defaultMaxGuests          @title: 'Convidados por jogador';
@@ -232,6 +245,17 @@ annotate AdminService.EventTypes with @(
             { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' },
         ]},
     };
+    defaultPaymentTiming      @Common: {
+        Text           : defaultPaymentTiming_text,
+        TextArrangement: #TextOnly,
+        ValueListWithFixedValues,
+        ValueList      : { CollectionPath: 'FixedValues', Parameters: [
+            { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'PaymentTimings' },
+            { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: defaultPaymentTiming, ValueListProperty: 'code' },
+            { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' },
+        ]},
+    };
+    defaultPaymentTiming_text @title: 'Pagamento padrão (texto)'  @UI.Hidden;
     defaultChargeMode_text @title: 'Cobrança (texto)'  @UI.Hidden;
     defaultPixKey          @Common: {
         ValueListWithFixedValues,
