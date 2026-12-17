@@ -224,6 +224,10 @@ sap.ui.define(
           );
       },
 
+      onAttendanceChartInitialized: function () {
+        this._shortChartDates(this.byId("scAttendance"), "eventDate");
+      },
+
       /** Jogos dos últimos 3 meses e das próximas 2 semanas. */
       onBeforeRebindAttendance: function (oEvent) {
         var oToday = today();

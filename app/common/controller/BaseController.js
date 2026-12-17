@@ -11,11 +11,13 @@ sap.ui.define(
     "sap/m/MessageItem",
     "../model/formatter",
     "../model/errors",
-    "sap/ui/core/format/NumberFormat"
+    "sap/ui/core/format/NumberFormat",
+    "sap/ui/core/format/DateFormat"
   ],
-  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors, NumberFormat) {
+  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors, NumberFormat, DateFormat) {
     "use strict";
 
+    var SHORT_DAY = DateFormat.getDateInstance({ pattern: "dd/MM", UTC: true });
     var ONE_DECIMAL = NumberFormat.getFloatInstance({ minFractionDigits: 1, maxFractionDigits: 1 });
 
     return Controller.extend("futebol.common.controller.BaseController", {
@@ -206,6 +208,29 @@ sap.ui.define(
       },
 
       onTeamMemberPress: function () {},
+
+      /**
+       * Datas "dd/MM" no eixo de um SmartChart já inicializado. O texto padrão usa o
+       * fuso do navegador, e a data do OData V2 é meia-noite UTC: no Brasil, o gráfico
+       * mostraria o dia anterior. Espera o primeiro desenho: antes dele, o SmartChart
+       * descarta ajustes e pode ficar preso no aviso de "sem dados".
+       * @returns {Promise<sap.chart.Chart>} o gráfico interno, já desenhado
+       */
+      _shortChartDates: function (oSmartChart, sDimension) {
+        return oSmartChart.getChartAsync().then(function (oChart) {
+          return new Promise(function (resolve) {
+            oChart.attachEventOnce("renderComplete", function () {
+              var oDimension = oChart.getDimensionByName(sDimension);
+              if (oDimension) {
+                oDimension.setTextFormatter(function (vDate) {
+                  return vDate ? SHORT_DAY.format(new Date(vDate)) : "";
+                });
+              }
+              resolve(oChart);
+            });
+          });
+        });
+      },
 
       /** Caixa de erro com a mensagem do backend, ou uma genérica. */
       showError: function (oError) {
