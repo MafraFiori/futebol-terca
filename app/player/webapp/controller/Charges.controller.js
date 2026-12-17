@@ -7,12 +7,15 @@ sap.ui.define(
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
     "sap/ui/model/Sorter",
-    "sap/ui/core/format/NumberFormat"
+    "sap/ui/core/format/NumberFormat",
+    "sap/ui/core/format/DateFormat"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, NumberFormat) {
+  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, NumberFormat, DateFormat) {
     "use strict";
 
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
+
+    var DAY = DateFormat.getDateInstance({ pattern: "dd/MM/yyyy", UTC: true });
 
     // Status de cada aba. Cancelada não aparece: não há nada a fazer com ela.
     var TABS = {
@@ -32,7 +35,7 @@ sap.ui.define(
 
     return BaseController.extend("futebol.player.controller.Charges", {
       onInit: function () {
-        this._oViewModel = new JSONModel({ tab: "open", counts: { open: "", review: "", paid: "" } });
+        this._oViewModel = new JSONModel({ tab: "open", counts: { open: "", review: "", paid: "" }, group: [] });
         this.setModel(this._oViewModel, "chargesView");
         this.setModel(new JSONModel({}), "me");
         // Voltou do detalhe (pagou, enviou comprovante): números e lista mudam.
@@ -76,6 +79,23 @@ sap.ui.define(
         this.navTo("chargeDetail", { chargeId: oEvent.getParameter("listItem").getBindingContext().getProperty("ID") });
       },
 
+      onGroupPending: function () {
+        if (!this._pGroup) {
+          this._pGroup = this.loadFragment({ name: "futebol.player.view.GroupPendingDialog" });
+        }
+        this._pGroup.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      onCloseGroupPending: function () {
+        this.byId("groupPendingDialog").close();
+      },
+
+      groupPendingText: function (iCharges, oOldest) {
+        return oOldest ? this.getText(iCharges === 1 ? "charges.groupOne" : "charges.groupMany", [iCharges, DAY.format(oOldest)]) : "";
+      },
+
       money: function (vAmount) {
         return MONEY.format(Number(vAmount) || 0);
       },
@@ -107,6 +127,11 @@ sap.ui.define(
                 }.bind(this)
               });
             }
+            oModel.read("/GroupPendingCharges", {
+              success: function (oData) {
+                this._oViewModel.setProperty("/group", oData.results);
+              }.bind(this)
+            });
             Object.keys(TABS).forEach(
               function (sTab) {
                 oModel.read("/MyCharges/$count", {

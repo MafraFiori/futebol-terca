@@ -13,6 +13,11 @@
         <f:heading>
           <Title text="{i18n>route.charges}" level="H2"/>
         </f:heading>
+        <!-- Pendências do grupo (#35): só com o parâmetro ligado. -->
+        <f:actions>
+          <Button id="btnGroupPending" text="{i18n>charges.group}" icon="sap-icon://group" type="Transparent"
+            visible="{= ${chargesView>/group}.length > 0 }" press=".onGroupPending"/>
+        </f:actions>
       </f:DynamicPageTitle>
     </f:title>
     <f:header>

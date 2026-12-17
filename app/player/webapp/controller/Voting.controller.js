@@ -118,6 +118,8 @@ sap.ui.define(
         this._oViewModel.setProperty("/goalsOpen", !!oLatest && !!oLatest.isOpen); // a mesma janela
         if (!oLatest) {
           this._message("sapIllus-NoActivities", "voting.none", "voting.noneHint");
+        } else if (oOpen && oOpen.blockedHint) {
+          this._message("sapIllus-NoData", "voting.blocked", "voting.blockedHint", [oOpen.blockedHint]);
         } else if (oOpen) {
           this._showBallot(oOpen);
         } else if (oLatest.submittedAt && oLatest.isOpen) {

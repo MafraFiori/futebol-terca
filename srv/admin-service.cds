@@ -32,7 +32,13 @@ service AdminService {
         action removeAdmin();
         action deactivate();
         action reactivate();
+        action excuseAbsence() returns ExcuseResult; // abonar a última falta (#35)
     };
+
+    type ExcuseResult {
+        absences : Integer;
+        title    : String(80); // jogo da falta abonada
+    }
 
     type InvitationResult {
         email     : String;

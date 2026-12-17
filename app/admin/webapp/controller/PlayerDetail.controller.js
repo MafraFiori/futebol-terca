@@ -162,6 +162,17 @@ sap.ui.define(
         this._runWithToast("Players_reactivate", "player.reactivated");
       },
 
+      /** Abonar a última falta (#35): tira também a multa em aberto e a suspensão. */
+      onExcuseAbsence: function () {
+        this._confirm("player.confirmExcuse", "player.excuse")
+          .then(this._run.bind(this, "Players_excuseAbsence"))
+          .then(
+            function (oResult) {
+              MessageToast.show(this.getText("player.excused", [oResult.title]));
+            }.bind(this)
+          );
+      },
+
       _invite: function (sAction) {
         this._run(sAction).then(
           function (oResult) {

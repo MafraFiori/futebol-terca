@@ -4,6 +4,7 @@
 // Registrado no AdminService por register(srv).
 import cds from '@sap/cds';
 import * as settings from './settings.js';
+import { cancelPenalties } from './standing.js';
 import { audit } from './audit.js';
 import { chargePix } from './pix.js';
 import { CHARGE_CRITICALITY, isMonth, notifyNewCharge, money } from './charges.js';
@@ -105,6 +106,8 @@ async function act(req, action) {
   // Condição no status de novo: dois admins ao mesmo tempo, só um muda.
   const changed = await UPDATE(CHARGES).set(set).where({ ID: id, status: { in: FROM[action] } });
   if (!changed) return req.reject(409, 'Outra pessoa acabou de mudar esta cobrança. Atualize a lista');
+
+  if (action === 'cancel') await cancelPenalties(charge.ID); // a multa por atraso cai junto (#35)
 
   const what = `${charge.description ?? 'Cobrança'} (${money(charge.amount)})`;
   const note = {

@@ -17,6 +17,7 @@ import {
   addGoalFigures, addPostGameFigures, addPostGamePeopleFigures, confirmGoal, correctGoal, disputeGoal, lastGame, recordGoal, removeGoal,
 } from './lib/goals.js';
 import { register as registerRankings } from './lib/rankings.js';
+import { groupPending, standingOf, votingBlock } from './lib/standing.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -32,7 +33,7 @@ const { SELECT, UPDATE } = cds.ql;
 // Campos calculados da agenda: só são montados se a tela pediu algum deles.
 const FIGURES = [
   'statusCriticality', 'confirmedCount', 'outfieldConfirmed', 'goalkeeperConfirmed', 'totalSlots', 'spotsLeft', 'slotsPercent',
-  'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint', 'priceInfo',
+  'startsAt', 'canConfirm', 'confirmGoesToWaitlist', 'confirmHint', 'canDecline', 'declineHint', 'paymentBlocked', 'priceInfo',
   'guestsLeft', 'guestHint', 'guestRules', 'myGuests', 'isGameDay',
 ];
 
@@ -42,6 +43,7 @@ export default class PlayerService extends cds.ApplicationService {
 
     registerFixedValues(this);
     registerRankings(this); // #33
+    this.on('READ', 'GroupPendingCharges', groupPending); // #35
 
     this.after('READ', Me, addMeFigures);
 
@@ -121,8 +123,13 @@ export default class PlayerService extends cds.ApplicationService {
         throw err;
       }
     };
-    this.after('READ', MyBallots, (result) => {
-      for (const row of [result].flat()) if (row && 'votingOpenUntil' in row) row.isOpen = isOpen(row);
+    this.after('READ', MyBallots, async (result, req) => {
+      const blocked = await votingBlock(req.user.id, await settings.getAll());
+      for (const row of [result].flat()) {
+        if (!row) continue;
+        if ('votingOpenUntil' in row) row.isOpen = isOpen(row);
+        row.blockedHint = blocked;
+      }
     });
     this.on('UPDATE', BallotItems, guarded(async (req) => {
       await updateBallotItem(keyOf(req), req.user.id, req.data);
@@ -272,6 +279,7 @@ async function addAgendaFigures(result, req) {
   const counts = await confirmedCounts([...new Set(attendances.map((a) => a.eventId))]);
   const s = await settings.getAll();
   const now = Date.now();
+  const standing = await standingOf(req.user.id, s); // só o próprio jogador lê MyEvents
 
   for (const row of rows) {
     const a = byId.get(row.ID);
@@ -279,7 +287,7 @@ async function addAgendaFigures(result, req) {
     const event = { ...a, ID: a.eventId, status: a.eventStatus };
     const c = counts[a.eventId];
     const total = totalSlots(event);
-    const rule = evaluate(a, event, c, s, now);
+    const rule = evaluate(a, event, c, s, now, standing);
 
     row.statusCriticality = ATTENDANCE_CRITICALITY[a.status] ?? 0;
     row.confirmedCount = c.ALL;
@@ -292,6 +300,7 @@ async function addAgendaFigures(result, req) {
     row.canConfirm = !!rule.confirm;
     row.confirmGoesToWaitlist = rule.confirm === 'WAITLIST';
     row.confirmHint = rule.confirmHint;
+    row.paymentBlocked = !!rule.paymentBlocked;
     row.canDecline = rule.canDecline;
     row.declineHint = rule.declineHint;
     row.priceInfo = priceInfo(event, c.ALL, tiers.filter((t) => t.event_ID === a.eventId));

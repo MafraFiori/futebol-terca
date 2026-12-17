@@ -12,6 +12,7 @@ import * as settings from './settings.js';
 import { audit } from './audit.js';
 import { formatInstant, formatWhen, startInstant } from './time.js';
 import { notify } from './notify.js';
+import { votingBlock } from './standing.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const EVENTS = 'futebol.Events';
@@ -230,6 +231,8 @@ export async function submitVotes(ballotId, voterId) {
   if (s.votingEnabled === false) throw fail(409, 'A votação está desligada nas configurações');
   const ballot = await ownBallot(ballotId, voterId);
   assertVotable(ballot);
+  const blocked = await votingBlock(voterId, s); // #35
+  if (blocked) throw fail(409, blocked);
 
   const items = await SELECT.from(ITEMS)
     .columns('ratedPlayer_ID', 'rating', 'mvp', 'ratedPlayer.nickname as nickname', 'ratedPlayer.fullName as fullName')

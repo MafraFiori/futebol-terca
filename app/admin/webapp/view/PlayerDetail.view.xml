@@ -44,6 +44,8 @@
             visible="{= !${detailView>/editable} &amp;&amp; ${status} === 'ACTIVE' &amp;&amp; !${isAdmin} }" press=".onMakeAdmin"/>
           <Button id="btnRemoveAdmin" text="{i18n>player.removeAdmin}" icon="sap-icon://employee"
             visible="{= !${detailView>/editable} &amp;&amp; ${isAdmin} }" press=".onRemoveAdmin"/>
+          <Button id="btnExcuse" text="{i18n>player.excuse}" icon="sap-icon://employee-approvals"
+            visible="{= !${detailView>/editable} &amp;&amp; (${absences} > 0 || !!${suspendedUntil}) }" press=".onExcuseAbsence"/>
           <Button id="btnDeactivate" text="{i18n>player.deactivate}" icon="sap-icon://decline" type="Reject"
             visible="{= !${detailView>/editable} &amp;&amp; ${status} !== 'INACTIVE' &amp;&amp; ${ID} !== ${session>/id} }"
             press=".onDeactivate"/>
@@ -104,6 +106,8 @@
                 <smartForm:GroupElement><smartField:SmartField value="{position}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{fieldRole}"/></smartForm:GroupElement>
                 <smartForm:GroupElement><smartField:SmartField value="{initialRating}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{absences}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{suspendedUntil}"/></smartForm:GroupElement>
               </smartForm:Group>
               <smartForm:Group label="{i18n>player.group.account}">
                 <smartForm:GroupElement><smartField:SmartField value="{status}"/></smartForm:GroupElement>

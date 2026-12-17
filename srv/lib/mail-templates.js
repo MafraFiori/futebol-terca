@@ -109,6 +109,11 @@ export const DEFAULT_TEMPLATES = {
     buttonText: 'Ver no app',
     body: P('Olá, {{nome}}!', 'A cobrança {{titulo}} ({{valor}}) foi cancelada: não precisa pagar.', 'Motivo: {{motivo}}'),
   },
+  ABSENCE: {
+    subject: 'Falta registrada: {{titulo}}',
+    buttonText: 'Ver no app',
+    body: P('Olá, {{nome}}!', 'Uma falta sua foi registrada em {{titulo}} ({{data}}).', '{{motivo}}', 'Se foi engano, fale com o organizador.'),
+  },
   VOTING_OPEN: {
     subject: 'Votação aberta: {{titulo}}',
     buttonText: 'Votar agora',

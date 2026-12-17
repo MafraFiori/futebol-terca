@@ -1,0 +1,10 @@
+<!-- Pendências do grupo (issue #35): quem tem cobrança vencida, do maior valor para o menor. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="groupPendingDialog" title="{i18n>charges.group}" contentWidth="26rem" stretch="{device>/system/phone}">
+    <List items="{chargesView>/group}">
+      <StandardListItem title="{chargesView>name}" infoState="Error" info="{= 'R$ ' + ${path: 'chargesView>amount', formatter: '.money'} }"
+        description="{parts: ['chargesView>charges', 'chargesView>oldest'], formatter: '.groupPendingText'}"/>
+    </List>
+    <endButton><Button text="{i18n>action.close}" press=".onCloseGroupPending"/></endButton>
+  </Dialog>
+</core:FragmentDefinition>

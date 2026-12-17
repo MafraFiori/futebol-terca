@@ -9,6 +9,7 @@ import { send } from './mailer.js';
 import { invitation } from './mail-templates.js';
 import * as settings from './settings.js';
 import { audit as auditLog } from './audit.js';
+import { excuseAbsence } from './standing.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const PLAYERS = 'futebol.Players';
@@ -75,6 +76,8 @@ export function register(srv) {
     await DELETE.from('futebol.Invitations').where({ player_ID: player.ID, acceptedAt: null });
     await audit('DEACTIVATE_PLAYER', player.ID, { status: { old: player.status, new: 'INACTIVE' } });
   });
+
+  srv.on('excuseAbsence', Players, (req) => excuseAbsence(req, req.params.at(-1)?.ID ?? req.params.at(-1))); // #35
 
   srv.on('reactivate', Players, async (req) => {
     const player = await load(req);

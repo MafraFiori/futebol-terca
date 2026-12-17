@@ -54,6 +54,10 @@ sap.ui.define(
         this.navTo("eventDetail", { eventId: oContext.getProperty("eventId") });
       },
 
+      onGoCharges: function () {
+        this.navTo("charges");
+      },
+
       onConfirm: function () {
         presence.confirm(this, this._oViewModel.getProperty("/selected")).then(this._reload.bind(this));
       },

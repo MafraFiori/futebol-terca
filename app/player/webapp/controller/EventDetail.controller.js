@@ -100,6 +100,10 @@ sap.ui.define(
         oEvent.getParameter("bindingParams").filters.push(new Filter("eventId", FilterOperator.EQ, this._sEventId));
       },
 
+      onGoCharges: function () {
+        this.navTo("charges");
+      },
+
       hint: function (sStatus, bCanConfirm, sConfirmHint, bWaitlist, bCanDecline, sDeclineHint) {
         return presence.hint({
           status: sStatus,

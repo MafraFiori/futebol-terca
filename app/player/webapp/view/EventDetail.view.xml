@@ -86,6 +86,7 @@
           </HBox>
           <Text id="presenceHint" wrapping="true" class="ftHint"
             text="{parts: ['status', 'canConfirm', 'confirmHint', 'confirmGoesToWaitlist', 'canDecline', 'declineHint'], formatter: '.hint'}"/>
+          <Link id="detailGoCharges" text="{i18n>presence.goCharges}" visible="{= !!${paymentBlocked} }" press=".onGoCharges"/>
         </VBox>
       </FlexBox>
     </uxap:headerContent>

@@ -116,6 +116,7 @@ type NotificationTypes : String(30) enum {
     @title: 'Pagamento aprovado' PAYMENT_APPROVED;
     @title: 'Pagamento rejeitado' PAYMENT_REJECTED;
     @title: 'Cobrança cancelada' CHARGE_CANCELLED;
+    @title: 'Falta registrada' ABSENCE;
     @title: 'Votação aberta' VOTING_OPEN;
     @title: 'Times publicados' TEAMS_PUBLISHED;
     @title: 'Assistência registrada' ASSIST_CREDITED;
@@ -327,6 +328,8 @@ entity Settings : managed {
         };
         @assert.range: [0, _]
         lateFeeAmount               : Decimal(9, 2);
+        @readonly
+        lateFeeSince                : Date; // dia em que a multa foi ligada: vencimento anterior não é multado
         showGroupPendingCharges     : Boolean       default false;
         // Faltas
         trackAbsences               : Boolean       default false;
@@ -553,6 +556,7 @@ entity Events : cuid, managed {
     prices               : Composition of many EventPrices
                                on prices.event = $self;
     votingOpenUntil      : Timestamp;
+    absencesCheckedAt    : Timestamp; // faltas deste jogo já conferidas (#35)
     votingClosedAt       : Timestamp; // encerrada: as notas entram no rating (#22)
     score                : String(20);
     notes                : String(500);
@@ -575,6 +579,8 @@ entity Attendances : cuid, managed {
     present            : Boolean; // check-in no dia (opcional, só estatística)
     arrivalOrder       : Integer; // check-in no dia
     checkedInAt        : Timestamp;
+    lateWithdrawal     : Boolean; // desistiu depois do limite: conta como falta (#35)
+    absence            : Boolean; // falta registrada; false = abonada (#35)
     team               : Association to Teams; // time do sorteio publicado
     rotatingGoalkeeper : Boolean default false;
     priceTier          : Association to EventPrices; // faixa escolhida ao confirmar (#26): Jogador, Convidado, Criança...
@@ -665,6 +671,7 @@ entity Charges : cuid, managed {
     chargeType      : ChargeTypes not null;
     referenceMonth  : String(7); // AAAA-MM (mensalidade)
     event           : Association to Events; // churrasco / diária
+    penaltyFor      : Association to Charges; // multa por atraso desta cobrança (#35)
     attendance      : Association to Attendances; // evento social sem cobrança agrupada (#26): uma por participante
     description     : String(120);
     amount          : Decimal(9, 2) not null;

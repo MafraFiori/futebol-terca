@@ -11,6 +11,7 @@ import { startInstant, formatInstant, formatWhen } from './time.js';
 import { chargeDropIn, cancelDropIn, chargeGuestGame } from './charges.js';
 import { chargesPerPerson, playerTier, syncCharges } from './event-charges.js';
 import { notify } from './notify.js';
+import { isLateWithdrawal, standingOf } from './standing.js';
 import { clearArrival } from './arrivals.js';
 // guests.js também importa daqui: só funções, chamadas depois de carregar.
 import { dropGuests } from './guests.js';
@@ -66,11 +67,12 @@ export function totalSlots(event) {
  * @param attendance { status, position, waitlistPosition }
  * @param event { status, category, eventDate, startTime, confirmationDeadline, *Slots }
  * @param counts confirmados do evento (confirmedCounts)
+ * @param standing pendências e suspensão do jogador (standing.js, #35)
  * @returns {{ confirm: null|'CONFIRMED'|'WAITLIST', confirmHint: string|null,
  *             canDecline: boolean, declineHint: string|null }}
  *   confirm = o que acontece ao clicar em "Vou" (null = não pode, e o hint diz por quê).
  */
-export function evaluate(attendance, event, counts, s, now = Date.now()) {
+export function evaluate(attendance, event, counts, s, now = Date.now(), standing = {}) {
   const closed = blockedEvent(event, s, now);
   if (closed) return { confirm: null, confirmHint: closed, canDecline: false, declineHint: closed };
 
@@ -81,6 +83,7 @@ export function evaluate(attendance, event, counts, s, now = Date.now()) {
   // ---- Vou ----
   let confirm = null;
   let confirmHint = null;
+  let paymentBlocked = false; // a tela leva ao Financeiro
   const scope = scopeOf(event, attendance);
   const max = capacity(event, scope);
   const hasSpot = max === null || (counts?.[scope] ?? 0) < max;
@@ -90,6 +93,11 @@ export function evaluate(attendance, event, counts, s, now = Date.now()) {
     confirmHint = 'Você já confirmou presença';
   } else if (attendance.status === 'WAITLIST') {
     confirmHint = `Você está na lista de espera (posição ${attendance.waitlistPosition})`;
+  } else if (isMatch(event) && standing.suspendedUntil >= event.eventDate) {
+    confirmHint = `Você está suspenso por faltas até ${standing.suspendedUntil.split('-').reverse().join('/')}`;
+  } else if (standing.delinquent && (isMatch(event) || s.blockBarbecue)) {
+    confirmHint = 'Regularize suas pendências para confirmar';
+    paymentBlocked = true;
   } else if (event.status === 'CLOSED') {
     confirmHint = 'A lista deste evento já foi fechada';
   } else if (afterDeadline && !s.allowConfirmAfterDeadline) {
@@ -112,9 +120,11 @@ export function evaluate(attendance, event, counts, s, now = Date.now()) {
   if (canDecline && attendance.status === 'CONFIRMED' && afterDeadline && !s.allowWithdrawAfterDeadline) {
     canDecline = false;
     declineHint = `Desistência encerrada em ${deadlineText}. Fale com o organizador`;
+  } else if (attendance.status === 'CONFIRMED' && isLateWithdrawal(event, s, now)) {
+    declineHint = 'Desistir agora conta como falta';
   }
 
-  return { confirm, confirmHint, canDecline, declineHint };
+  return { confirm, confirmHint, canDecline, declineHint, paymentBlocked };
 }
 
 /** Evento cancelado, realizado ou já começado: nada mais muda pela agenda. */
@@ -161,11 +171,11 @@ export async function confirm(req, attendanceId) {
   const event = await loadEvent(attendance.event_ID);
   const current = await SELECT.one.from(ATTENDANCES, attendanceId);
   const counts = (await confirmedCounts([event.ID]))[event.ID];
-  const rule = evaluate(current, event, counts, s);
+  const rule = evaluate(current, event, counts, s, Date.now(), await standingOf(current.player_ID, s));
   if (!rule.confirm) return req.reject(409, rule.confirmHint);
 
   const position = positionOf(current);
-  const data = { status: rule.confirm, position, respondedAt: new Date().toISOString(), waitlistPosition: null };
+  const data = { status: rule.confirm, position, respondedAt: new Date().toISOString(), waitlistPosition: null, lateWithdrawal: null };
   // Evento social por pessoa (#26): a faixa escolhida (ou a de jogador) define o valor.
   if (chargesPerPerson(event)) {
     const tier = await playerTier(event.ID, req.data?.priceTierId);
@@ -227,12 +237,23 @@ export async function decline(req, attendanceId) {
   const rule = evaluate(current, event, counts, s);
   if (!rule.canDecline) return req.reject(409, rule.declineHint);
 
-  await UPDATE(ATTENDANCES, attendanceId).set({
+  const promoted = await leave(event, current, s, current.status === 'CONFIRMED' && isLateWithdrawal(event, s));
+  return { status: 'DECLINED', waitlistPosition: null, promoted: !!promoted, chargeId: null, chargeAmount: null };
+}
+
+/**
+ * Tira o jogador do evento: acerta cobranças e convidados e promove o próximo da
+ * fila. Usada ao desistir e na suspensão por faltas (#35).
+ * @returns a presença promovida, ou null
+ */
+export async function leave(event, current, s, lateWithdrawal = false) {
+  await UPDATE(ATTENDANCES, current.ID).set({
     status: 'DECLINED',
     respondedAt: new Date().toISOString(),
     waitlistPosition: null,
+    lateWithdrawal: lateWithdrawal || null,
   });
-  if (current.present !== null) await clearArrival(attendanceId); // já tinha feito check-in (#29)
+  if (current.present !== null) await clearArrival(current.ID); // já tinha feito check-in (#29)
   if (current.status === 'CONFIRMED') {
     await cancelDropIn(event, current.player_ID);
     // Social por pessoa: a cobrança em aberto cai junto (a já paga fica com o admin).
@@ -247,7 +268,7 @@ export async function decline(req, attendanceId) {
   } else if (current.status === 'CONFIRMED' && s.autoWaitlist) {
     promoted = await promoteFirst(event, current, s);
   }
-  return { status: 'DECLINED', waitlistPosition: null, promoted: !!promoted, chargeId: null, chargeAmount: null };
+  return promoted;
 }
 
 /**

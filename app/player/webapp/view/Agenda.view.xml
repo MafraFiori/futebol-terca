@@ -35,7 +35,7 @@
             tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
             enableAutoBinding="true" showRowCount="false" demandPopin="true" header=" " useInfoToolbar="Off"
             beforeRebindTable=".onBeforeRebind"
-            requestAtLeastFields="ID,eventId,title,eventCategory,chargeMode,eventTypeIcon,eventTypeColor,hasCover,status,waitlistPosition,canConfirm,confirmGoesToWaitlist,confirmHint,canDecline,declineHint">
+            requestAtLeastFields="ID,eventId,title,eventCategory,chargeMode,eventTypeIcon,eventTypeColor,hasCover,status,waitlistPosition,canConfirm,paymentBlocked,confirmGoesToWaitlist,confirmHint,canDecline,declineHint">
             <smartTable:customToolbar>
               <OverflowToolbar design="Transparent">
                 <ToolbarSpacer/>
@@ -71,6 +71,7 @@
               <infoToolbar>
                 <OverflowToolbar visible="{= !!${agendaView>/hint} }" design="Info" active="false">
                   <Text id="agendaHint" text="{agendaView>/hint}" wrapping="true"/>
+                  <Link id="agendaGoCharges" text="{i18n>presence.goCharges}" visible="{= !!${agendaView>/selected/paymentBlocked} }" press=".onGoCharges"/>
                 </OverflowToolbar>
               </infoToolbar>
               <noData>

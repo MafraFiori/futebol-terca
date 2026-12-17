@@ -940,6 +940,16 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 - **Identidade:** `GET /branding` (aberto, para o login) leva nome, cor e logo aos dois apps. O logo é enviado por `PUT /branding/logo`, só por admin.
 - **Ainda sem efeito**, e assim marcados na tela: `allowBarbecueOnly`, `guestBarbecueFee`, `defaultBarbecueFee`, `trackMatches`, `ratingVisibility`, `termsText` e `requireReacceptance`.
 
+**Como ficou (#35): inadimplência e faltas**
+- **Desligado por padrão:** sem ligar os parâmetros, nada bloqueia nem cobra. Regras em `srv/lib/standing.js`.
+- **Bloqueio:** conta cobrança pendente ou rejeitada, vencida há mais de `blockGraceDays`, somando `blockMinAmount` ou mais. Pagamento informado já libera. Vale para jogo; evento social e votação têm parâmetro próprio. O motivo aparece antes do clique, com link para o Financeiro. O organizador ainda pode marcar a chegada de quem apareceu.
+- **Multa por atraso:** uma por cobrança, em % ou R$, e só para o que vence a partir do dia em que foi ligada (`lateFeeSince`). Multa não gera multa; cancelar a cobrança cancela a multa em aberto, e multa cancelada não volta.
+- **Faltas:** conferidas uma vez por jogo, no dia seguinte. Falta quem confirmou e não fez check-in, ou desistiu a menos de `withdrawWithoutAbsenceHours` do início (a tela avisa antes). Jogo em que ninguém fez check-in não gera falta por ausência.
+- **Suspensão:** `suspendedUntil` é a data do último jogo perdido. O jogador sai dos jogos em que já estava, a vaga vai para a fila e a contagem recomeça. O admin pode mudar a data no cadastro.
+- **Abonar falta** (admin): desfaz a última falta, a multa dela em aberto e a suspensão em vigor.
+- **Pendências do grupo:** botão no Financeiro do jogador, só com `showGroupPendingCharges` ligado.
+- **Quando roda:** multas e faltas são aplicadas pelo job diário (#36).
+
 ### 7.0.1 Cadastro de eventos (jogo, churrasco, fim de ano e outros)
 
 **Tipos de evento configuráveis** (Central de Configurações → *Tipos de evento*, `SmartTable` editável de `EventTypes`). O admin cria quantos tipos quiser. Padrões entregues:

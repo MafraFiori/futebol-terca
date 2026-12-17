@@ -20,6 +20,7 @@ import { register as registerDashboard } from './lib/dashboard.js';
 import { register as registerEventTypes } from './lib/event-types.js';
 import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
 import { register as registerSettingsScreen } from './lib/settings-screen.js';
+import { localDate } from './lib/time.js';
 import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -79,6 +80,13 @@ export default class AdminService extends cds.ApplicationService {
       if (!old) return req.reject(404, 'Configurações não encontradas');
       previous.set(req, old);
       await validateSettings(req, old);
+    });
+
+    // Multa ligada agora: só vale para o que vencer daqui em diante (#35).
+    this.before('UPDATE', Settings, async (req) => {
+      if (!req.data.lateFee) return;
+      const old = await SELECT.one.from(ENTITY, 1).columns('lateFee', 'timeZone');
+      if (old && !old.lateFee) req.data.lateFeeSince = localDate(new Date(), old.timeZone);
     });
 
     this.after('UPDATE', Settings, async (_result, req) => {

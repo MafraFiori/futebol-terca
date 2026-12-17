@@ -69,6 +69,7 @@ annotate AdminService.Settings with @(
         { Value: lateFee },
         { Value: lateFeeType },
         { Value: lateFeeAmount },
+        { Value: lateFeeSince },
         { Value: showGroupPendingCharges },
     ]},
     UI.FieldGroup #Absences: { Label: 'Faltas', Data: [
@@ -221,6 +222,7 @@ annotate AdminService.Settings with @(
         ]},
     };
     lateFeeAmount @title: 'Valor da multa (% ou R$)';
+    lateFeeSince @title: 'Multa vale para vencimentos desde'  @Core.Computed;
     showGroupPendingCharges @title: 'Mostrar as pendências para o grupo';
     trackAbsences @title: 'Registrar faltas';
     withdrawWithoutAbsenceHours @title: 'Desistir sem falta até (horas antes)';

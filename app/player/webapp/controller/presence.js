@@ -203,6 +203,10 @@ sap.ui.define(
         if (!oRow.canDecline && oRow.declineHint && oRow.status !== "DECLINED") {
           return oRow.declineHint;
         }
+        // Pode desistir, mas com consequência (#35): conta como falta.
+        if (oRow.status === "CONFIRMED" && oRow.declineHint) {
+          return oRow.declineHint;
+        }
         return "";
       },
 
@@ -260,7 +264,7 @@ sap.ui.define(
         if (oRow.status === "CONFIRMED") {
           var sAction = oController.getText("presence.withdraw");
           pAsk = new Promise(function (resolve) {
-            MessageBox.confirm(oController.getText("presence.confirmWithdraw", [oRow.title]), {
+            MessageBox.confirm([oController.getText("presence.confirmWithdraw", [oRow.title]), oRow.declineHint].filter(Boolean).join("\n\n"), {
               title: sAction,
               actions: [sAction, MessageBox.Action.CANCEL],
               emphasizedAction: sAction,

@@ -113,6 +113,7 @@ service PlayerService {
             virtual null as canConfirm           : Boolean,
             virtual null as confirmGoesToWaitlist : Boolean,
             virtual null as confirmHint          : String(200),
+            virtual null as paymentBlocked       : Boolean, // bloqueado por pendência: mostra o link do Financeiro (#35)
             virtual null as canDecline           : Boolean,
             virtual null as declineHint          : String(200),
             // Convidados (#27): quantos ainda cabem, o motivo de não poder e as regras.
@@ -399,7 +400,8 @@ service PlayerService {
             event.votingOpenUntil as votingOpenUntil,
             event.votingClosedAt  as votingClosedAt,
             submittedAt,
-            virtual null as isOpen : Boolean,
+            virtual null as isOpen      : Boolean,
+            virtual null as blockedHint : String(200), // pendência que impede votar (#35)
     };
 
     // O rascunho da cédula: um colega por linha, com nota e craque editáveis
@@ -507,6 +509,18 @@ service PlayerService {
         goalId     : UUID;
         status     : String(10);
         needsAdmin : Boolean;
+    }
+
+    // Pendências do grupo (#35): quem tem cobrança vencida. Vazio enquanto o
+    // parâmetro showGroupPendingCharges estiver desligado (o padrão).
+    @readonly
+    @cds.persistence.skip
+    entity GroupPendingCharges {
+        key player_ID : UUID;
+            name      : String(120);
+            amount    : Decimal(9, 2);
+            charges   : Integer;
+            oldest    : Date; // vencimento mais antigo
     }
 
     // Rankings (#33; seção 7.0.3): uma linha por jogador no quadro escolhido,
