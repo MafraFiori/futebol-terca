@@ -1,0 +1,19 @@
+<!-- Um registro da auditoria (#44): quem, quando, em quê e o que mudou. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+  <Dialog id="auditDialog" title="{action_text}" contentWidth="32rem" draggable="true"
+    stretch="{device>/system/phone}">
+    <form:SimpleForm editable="false" layout="ColumnLayout">
+      <Label text="{i18n>audit.who}"/>
+      <Text text="{authorName}"/>
+      <Label text="{i18n>audit.when}"/>
+      <Text text="{path: 'createdAt', type: 'sap.ui.model.type.DateTime', formatOptions: {pattern: 'dd/MM/yyyy HH:mm:ss'}}"/>
+      <Label text="{i18n>audit.record}"/>
+      <Text text="{recordName}"/>
+      <Label text="{i18n>audit.details}"/>
+      <Text id="auditDetails" text="{= ${detailsText} || ${i18n>audit.noDetails} }" renderWhitespace="true"/>
+    </form:SimpleForm>
+    <endButton>
+      <Button text="{i18n>action.close}" press=".onCloseDetail"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

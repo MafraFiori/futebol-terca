@@ -362,8 +362,8 @@
           "level": 1
         },
         "audit": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.admin.view",
+          "name": "Audit",
           "id": "audit",
           "level": 1
         },

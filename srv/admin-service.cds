@@ -7,6 +7,7 @@ using from './annotations/voting';
 using from './annotations/notification-settings';
 using from './annotations/settings';
 using from './annotations/dashboard';
+using from './annotations/audit';
 
 @requires: 'Admin'
 service AdminService {
@@ -321,6 +322,31 @@ service AdminService {
             oldValue  : String(200);
             newValue  : String(200);
     }
+
+    // Auditoria (#44; seção 7): quem fez o quê e quando. Só leitura. O registro e os
+    // detalhes em texto legível são montados no servidor (srv/lib/audit-log.js).
+    @readonly
+    entity AuditEntries as select from futebol.AuditLog
+        mixin {
+            author : Association to futebol.Players on author.ID = $projection.createdBy;
+        }
+        into {
+            key ID,
+                createdAt,
+                createdBy,
+                // Sem jogador por trás (jobs, comandos): foi o sistema.
+                coalesce(author.fullName, 'Sistema') as authorName : String(120),
+                action,
+                entityName,
+                entityKey,
+                virtual null as action_text : String(60),
+                virtual null as recordName  : String(200),
+                virtual null as detailsText : LargeString, // uma informação por linha
+        };
+
+    // Quem já aparece na auditoria, para o filtro.
+    @readonly
+    entity AuditAuthors as select from AuditEntries distinct { key authorName };
 
     // Restrições do sorteio (#34; seção 7.0.2): pares que jogam juntos ou separados.
     entity DrawConstraints as projection on futebol.DrawConstraints {

@@ -170,13 +170,66 @@ type RankingPeriods : String(10) enum {
     @title: 'Todos os jogos' ![ALL];
 }
 
+// Ações da auditoria (#44): o texto aparece no filtro e na tabela do admin.
+// Código novo em audit() precisa entrar aqui (test/audit.test.js confere).
+type AuditActions : String(40) enum {
+    @title: 'Aprovou pagamento' APPROVE_PAYMENT;
+    @title: 'Rejeitou pagamento' REJECT_PAYMENT;
+    @title: 'Cancelou cobrança' CANCEL_CHARGE;
+    @title: 'Criou cobrança avulsa' CREATE_CHARGE;
+    @title: 'Gerou mensalidades' GENERATE_MONTHLY_FEES;
+    @title: 'Lançou despesa' CREATE_EXPENSE;
+    @title: 'Editou despesa' UPDATE_EXPENSE;
+    @title: 'Apagou despesa' DELETE_EXPENSE;
+    @title: 'Anexou nota da despesa' ATTACH_EXPENSE_FILE;
+    @title: 'Criou chave PIX' CREATE_PIX_KEY;
+    @title: 'Editou chave PIX' UPDATE_PIX_KEY;
+    @title: 'Apagou chave PIX' DELETE_PIX_KEY;
+    @title: 'Convidou jogador' INVITE_PLAYER;
+    @title: 'Reenviou convite' RESEND_INVITATION;
+    @title: 'Redefiniu senha' RESET_PASSWORD;
+    @title: 'Tornou administrador' MAKE_ADMIN;
+    @title: 'Removeu administrador' REMOVE_ADMIN;
+    @title: 'Inativou jogador' DEACTIVATE_PLAYER;
+    @title: 'Reativou jogador' REACTIVATE_PLAYER;
+    @title: 'Registrou falta' RECORD_ABSENCE;
+    @title: 'Abonou falta' EXCUSE_ABSENCE;
+    @title: 'Publicou evento' PUBLISH_EVENT;
+    @title: 'Cancelou evento' CANCEL_EVENT;
+    @title: 'Duplicou evento' DUPLICATE_EVENT;
+    @title: 'Criou evento vinculado' CREATE_LINKED_EVENT;
+    @title: 'Fechou lista' CLOSE_EVENT_LIST;
+    @title: 'Rateou custo' SPLIT_EVENT_COST;
+    @title: 'Trocou capa do evento' SET_EVENT_COVER;
+    @title: 'Removeu capa do evento' REMOVE_EVENT_COVER;
+    @title: 'Adicionou participante' ADD_PARTICIPANT;
+    @title: 'Removeu convidado' REMOVE_GUEST;
+    @title: 'Definiu organizador' SET_ORGANIZER;
+    @title: 'Marcou chegada' CHECK_IN;
+    @title: 'Incluiu atrasado no time' ADD_LATECOMER;
+    @title: 'Sorteou times' DRAW_TEAMS;
+    @title: 'Trocou jogadores de time' SWAP_PLAYERS;
+    @title: 'Publicou times' PUBLISH_TEAMS;
+    @title: 'Corrigiu gol' CORRECT_GOAL;
+    @title: 'Removeu gol' REMOVE_GOAL;
+    @title: 'Abriu votação' OPEN_VOTING;
+    @title: 'Encerrou votação' CLOSE_VOTING;
+    @title: 'Criou tipo de evento' CREATE_EVENT_TYPE;
+    @title: 'Editou tipo de evento' UPDATE_EVENT_TYPE;
+    @title: 'Apagou tipo de evento' DELETE_EVENT_TYPE;
+    @title: 'Alterou configurações' UPDATE_SETTINGS;
+    @title: 'Alterou regra de aviso' UPDATE_NOTIFICATION_RULE;
+    @title: 'Editou modelo de e-mail' UPDATE_EMAIL_TEMPLATE;
+    @title: 'Restaurou modelo de e-mail' RESTORE_EMAIL_TEMPLATE;
+}
+
 // Lista de valores dos enums para os smart controls (seção 4.0). Não tem
 // tabela: srv/lib/fixed-values.js monta as linhas a partir do próprio modelo.
 // list = nome do tipo (ex.: PlayerStatus) ou Entidade.campo para enum direto no campo.
 @cds.persistence.skip
 entity FixedValues {
     key list : String(60);
-    key code : String(20);
+    key code : String(40);
         text : String(60);
 }
 
@@ -924,7 +977,7 @@ entity JobRuns {
 }
 
 entity AuditLog : cuid, managed {
-    action     : String(40); // APPROVE_PAYMENT, RESET_PASSWORD, MAKE_ADMIN...
+    action     : AuditActions;
     entityName : String(40);
     entityKey  : String(36);
     details    : LargeString;

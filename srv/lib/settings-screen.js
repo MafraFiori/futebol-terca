@@ -36,7 +36,7 @@ async function restoreDefaults(req) {
 }
 
 /** Valor gravado no histórico → texto da tela. */
-function formatter(entity, pixNames) {
+function formatter(pixNames) {
   const { elements } = cds.model.definitions[settings.ENTITY];
   const lists = new Map(allValues().map((v) => [`${v.list}|${v.code}`, v.text]));
   return (field, value) => {
@@ -52,17 +52,24 @@ function formatter(entity, pixNames) {
   };
 }
 
+/** Rótulo e valor legíveis de um parâmetro: histórico (#34) e auditoria (#44). */
+export async function settingsTexts(srv) {
+  const { Settings } = srv.entities;
+  const pixNames = new Map((await SELECT.from('futebol.PixKeys').columns('ID', 'description')).map((k) => [k.ID, k.description]));
+  return {
+    format: formatter(pixNames),
+    title: (field) => (field === 'logo' ? 'Logo' : (Settings.elements[field]?.['@title'] ?? field).replace(/ · ainda sem efeito$/, '')),
+  };
+}
+
 async function readHistory(req) {
-  const { Settings } = this.entities;
   const logs = await SELECT.from('futebol.AuditLog')
     .columns('ID', 'createdAt', 'createdBy', 'details')
     .where({ action: 'UPDATE_SETTINGS' })
     .orderBy('createdAt desc', 'ID')
     .limit(HISTORY_LIMIT);
   const people = new Map((await SELECT.from('futebol.Players').columns('ID', 'fullName')).map((p) => [p.ID, p.fullName]));
-  const pixNames = new Map((await SELECT.from('futebol.PixKeys').columns('ID', 'description')).map((k) => [k.ID, k.description]));
-  const format = formatter(Settings, pixNames);
-  const title = (field) => (field === 'logo' ? 'Logo' : (Settings.elements[field]?.['@title'] ?? field).replace(/ · ainda sem efeito$/, ''));
+  const { title, format } = await settingsTexts(this);
 
   let rows = logs.flatMap((log) =>
     JSON.parse(log.details ?? '[]').map((c) => ({

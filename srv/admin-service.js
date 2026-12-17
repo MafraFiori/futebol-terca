@@ -21,6 +21,7 @@ import { weeklyAdoption } from './lib/adoption.js';
 import { register as registerEventTypes } from './lib/event-types.js';
 import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
 import { register as registerSettingsScreen } from './lib/settings-screen.js';
+import { register as registerAuditLog } from './lib/audit-log.js';
 import { localDate } from './lib/time.js';
 import { audit } from './lib/audit.js';
 
@@ -57,6 +58,7 @@ export default class AdminService extends cds.ApplicationService {
     this.on('READ', 'WeeklyAdoption', weeklyAdoption); // #38
     registerEventTypes(this);
     registerSettingsScreen(this); // #34
+    registerAuditLog(this); // #44
 
     this.on('generateMonthlyFees', async (req) => {
       try {
