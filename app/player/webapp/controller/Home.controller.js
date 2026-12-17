@@ -20,6 +20,7 @@ sap.ui.define(
     // Um jogo que já começou continua no card até 3 h depois do início.
     var SHOW_AFTER_START_MS = 3 * 60 * 60 * 1000;
     var DAY_FORMAT = DateFormat.getDateInstance({ pattern: "EEEE, dd/MM", UTC: true });
+    var DUE_FORMAT = DateFormat.getDateInstance({ pattern: "dd/MM/yyyy", UTC: true });
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
 
     return BaseController.extend("futebol.player.controller.Home", {
@@ -44,6 +45,8 @@ sap.ui.define(
             this.getView().getElementBinding().refresh(true);
             this._loadNextGame();
             this._loadEvolution();
+            // Pagou ou informou um pagamento em outra tela: a lista muda (#47).
+            this.byId("homeCharges").getBinding("items").refresh(true);
           }.bind(this)
         );
       },
@@ -223,6 +226,10 @@ sap.ui.define(
         this.navTo("charges");
       },
 
+      onOpenCharge: function (oEvent) {
+        this.navTo("chargeDetail", { chargeId: oEvent.getParameter("listItem").getBindingContext().getProperty("ID") });
+      },
+
       onGoAgenda: function () {
         this.navTo("agenda");
       },
@@ -263,6 +270,10 @@ sap.ui.define(
 
       money: function (vAmount) {
         return MONEY.format(Number(vAmount) || 0);
+      },
+
+      dueText: function (oDate, bOverdue) {
+        return oDate ? this.getText(bOverdue ? "home.chargeOverdue" : "home.chargeDue", [DUE_FORMAT.format(oDate)]) : "";
       },
 
       ratingText: function (vRating, iGames) {

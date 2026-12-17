@@ -1,7 +1,7 @@
 <!-- Início do jogador (issue #16; seção 6.3). Cabeçalho com o cartão de perfil
      (/Me), e uma grade de cards: próximo jogo com Vou / Não vou, KPIs
-     (pendências, presença, votação), "Minha evolução" (#46) e o espaço
-     de "Pendências financeiras" (#47). 1 coluna no celular, 3 no desktop. -->
+     (pendências, presença, votação), "Minha evolução" (#46) e "Pendências
+     financeiras" (#47). 1 coluna no celular, 3 no desktop. -->
 <mvc:View controllerName="futebol.player.controller.Home"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:card="sap.f.cards"
   xmlns:core="sap.ui.core"
@@ -167,11 +167,26 @@
             </VBox>
           </f:content>
         </f:Card>
+        <!-- Pendências (#47): até 3 cobranças para pagar, as que vencem antes primeiro. -->
         <f:Card id="chargesCard">
           <f:layoutData><f:GridContainerItemLayoutData minRows="3"/></f:layoutData>
           <f:header><card:Header title="{i18n>home.charges}" iconSrc="sap-icon://money-bills" press=".onGoCharges"/></f:header>
           <f:content>
-            <Text text="{i18n>home.chargesSoon}" class="sapUiSmallMargin ftHint" wrapping="true"/>
+            <VBox width="100%">
+              <List id="homeCharges" showSeparators="Inner" itemPress=".onOpenCharge"
+                noDataText="{= ${openCharges} > 0 ? ${i18n>home.chargesInReview} : ${i18n>home.chargesPaid} }"
+                items="{path: '/MyCharges', length: 3, sorter: [{path: 'dueDate'}, {path: 'createdAt'}], templateShareable: false,
+                  parameters: {select: 'ID,description,amount,dueDate,status,overdue'},
+                  filters: [{path: 'status', operator: 'EQ', value1: 'PENDING'}, {path: 'status', operator: 'EQ', value1: 'REJECTED'}]}">
+                <ObjectListItem type="Navigation" title="{description}" number="{path: 'amount', formatter: '.money'}" numberUnit="R$"
+                  numberState="{= ${overdue} ? 'Error' : 'None' }">
+                  <firstStatus>
+                    <ObjectStatus text="{parts: ['dueDate', 'overdue'], formatter: '.dueText'}" state="{= ${overdue} ? 'Error' : 'None' }"/>
+                  </firstStatus>
+                </ObjectListItem>
+              </List>
+              <Link id="homeAllCharges" text="{i18n>home.chargesAll}" press=".onGoCharges" class="sapUiSmallMargin"/>
+            </VBox>
           </f:content>
         </f:Card>
       </f:GridContainer>

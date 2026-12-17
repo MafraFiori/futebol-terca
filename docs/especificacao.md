@@ -772,6 +772,7 @@ Página `f.DynamicPage` com `f.GridContainer` de cards (layout responsivo: 1 col
 - **Card "Minha evolução":** `SmartChart` de linha sobre `MyMatchRatings`.
   - **Como ficou (#46):** `MyMatchRatings` é uma projeção de `GameRatings` filtrada por `$user`: só votação encerrada, sem quantos votaram nem quem. Enquanto o jogador está em avaliação, vem vazia, como o rating: as notas por jogo revelariam a média que o app ainda esconde. As bibliotecas de gráfico só são baixadas se há nota. Escala fixa de 0 a 5 e a nota escrita em cada ponto, para funcionar com um jogo só. `ratingVisibility` continua sem efeito: ele é sobre ver o rating **dos outros**, e aqui cada um só vê o seu.
 - **Card "Pendências financeiras":** `SmartTable` compacta (até 3 linhas) de `MyCharges` pendentes, com link "Ver todas".
+  - **Como ficou (#47):** uma `List` no lugar da `SmartTable`, que é pesada para três linhas num card. Mostra cobranças `PENDING` e `REJECTED`, a que vence antes primeiro, com a vencida em vermelho. Em análise não entra na lista: o card diz que o pagamento está sendo conferido.
 - Estado vazio: `IllustratedMessage` "Nenhum jogo marcado ainda".
 
 ### 6.4 Agenda e presença

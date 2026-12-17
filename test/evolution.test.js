@@ -1,4 +1,4 @@
-// Minha evolução (#46).
+// Minha evolução (#46) e lista de pendências do Início (#47).
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
@@ -65,4 +65,15 @@ test("em avaliação não mostra as notas, como o rating; com o mínimo atingido
 
 test("ninguém grava notas por aqui", async () => {
   expect((await axios.post(`${V4}/MyMatchRatings`, { average: 5 }, S.ana)).status).toBe(405);
+});
+
+test("pendências do Início: só pendente e rejeitada, por vencimento, com a vencida marcada", async () => {
+  const charge = (description, status, dueDate) => ({ ID: id(), player_ID: ids.ana, chargeType: "EXTRA", description, amount: 10, status, dueDate });
+  await cds.db.run(INSERT.into("futebol.Charges").entries([
+    charge("futura", "PENDING", "2099-03-01"), charge("rejeitada", "REJECTED", "2099-02-01"), charge("vencida", "PENDING", "2020-01-01"), charge("depois", "PENDING", "2099-04-01"),
+    charge("análise", "REPORTED", "2020-01-01"), charge("paga", "APPROVED", "2020-01-01"), charge("cancelada", "CANCELLED", "2020-01-01"),
+    { ...charge("de outra pessoa", "PENDING", "2020-01-01"), player_ID: ids.bia },
+  ]));
+  const { data } = await axios.get(`${V2}/MyCharges?$filter=status eq 'PENDING' or status eq 'REJECTED'&$orderby=dueDate,createdAt&$top=3&$select=ID,description,overdue&$format=json`, S.ana);
+  expect(data.d.results.map((c) => [c.description, c.overdue])).toEqual([["vencida", true], ["rejeitada", false], ["futura", false]]);
 });
