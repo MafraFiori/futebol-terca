@@ -17,6 +17,7 @@ import { register as registerCashflow } from './lib/cashflow.js';
 import { register as registerVoting } from './lib/voting.js';
 import { register as registerNotificationSettings } from './lib/notification-settings.js';
 import { register as registerDashboard } from './lib/dashboard.js';
+import { weeklyAdoption } from './lib/adoption.js';
 import { register as registerEventTypes } from './lib/event-types.js';
 import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
 import { register as registerSettingsScreen } from './lib/settings-screen.js';
@@ -53,6 +54,7 @@ export default class AdminService extends cds.ApplicationService {
     registerVoting(this);
     registerNotificationSettings(this);
     registerDashboard(this);
+    this.on('READ', 'WeeklyAdoption', weeklyAdoption); // #38
     registerEventTypes(this);
     registerSettingsScreen(this); // #34
 

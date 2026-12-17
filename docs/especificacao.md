@@ -1458,6 +1458,11 @@ Como só pode existir **um** banco free ativo por workspace, a troca é sequenci
 | 4 | Votação + rating, notificações no app, painel admin |
 | 5 | Extras da Fase 1, testes de ponta a ponta, piloto com o grupo |
 
+**Como ficou (#38): piloto**
+- Roteiro, mensagens prontas e acompanhamento em [piloto.md](piloto.md).
+- **Adoção** (`srv/lib/adoption.js`, card "Uso do app" no Painel): últimas 4 semanas, de segunda a domingo. Resposta só conta quando o próprio jogador confirmou ou recusou no app (`Attendances.answeredInApp`); quem o admin incluiu à mão não conta. Vale a partir desta versão.
+- **Retorno:** menu do avatar → "Problema ou ideia" (`sendFeedback`) grava em `Feedbacks`, com a tela e o aparelho, e avisa os admins. Fica no Painel até ser marcado como resolvido. Limite de 10 por dia por jogador.
+
 ### 10.4 Riscos
 | Risco | Mitigação |
 |---|---|

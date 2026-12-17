@@ -360,6 +360,36 @@ service AdminService {
             totalGames : Integer;
     }
 
+    // Piloto (#38): adoção do app por semana (segunda a domingo), da mais nova para
+    // a mais antiga. Calculada em srv/lib/adoption.js.
+    @readonly
+    @cds.persistence.skip
+    entity WeeklyAdoption {
+        key weekStart    : Date;
+            weekEnd      : Date;
+            invited      : Integer; // jogadores chamados para os jogos da semana
+            answered     : Integer; // responderam eles mesmos, no app
+            answeredRate : Integer; // %
+            payments     : Integer; // pagamentos informados na semana
+            receipts     : Integer; // desses, com comprovante
+            voters       : Integer; // podiam votar nos jogos da semana
+            votes        : Integer;
+            votesRate    : Integer; // %
+            majority     : Boolean; // mais da metade respondeu pelo app
+    }
+
+    // Retorno dos jogadores sobre o app (#38). O admin só marca como resolvido.
+    @Capabilities: { InsertRestrictions.Insertable: false, DeleteRestrictions.Deletable: false }
+    entity Feedbacks as projection on futebol.Feedbacks {
+        key ID,
+            @readonly player.fullName as playerName : String(120),
+            @readonly text,
+            @readonly screen,
+            @readonly device,
+            resolved,
+            @readonly createdAt,
+    };
+
     // Fatos dos gráficos (agregáveis): presença por jogo e inadimplência por mês.
     // redirection.target false: as associações para Attendances e Charges continuam
     // indo para as entidades de verdade, não para estes recortes.

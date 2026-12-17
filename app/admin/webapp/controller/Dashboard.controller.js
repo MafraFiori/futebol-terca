@@ -17,6 +17,7 @@ sap.ui.define(
 
     var MONEY = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 });
     var DAY = DateFormat.getDateInstance({ pattern: "EEE dd/MM", UTC: true });
+    var WEEK_DAY = DateFormat.getDateInstance({ pattern: "dd/MM", UTC: true });
     var DAY_MS = 24 * 3600 * 1000;
 
     /** Hoje (meia-noite UTC), como o Edm.DateTime de data pura. */
@@ -43,7 +44,11 @@ sap.ui.define(
 
       onRefresh: function () {
         this._load();
-        this.byId("topList").getBinding("items").refresh();
+        ["topList", "adoptionList", "feedbackList"].forEach(
+          function (sId) {
+            this.byId(sId).getBinding("items").refresh();
+          }.bind(this)
+        );
         ["scAttendance", "scOverdue", "scCashflowDash"].forEach(
           function (sId) {
             var oChart = this.byId(sId);
@@ -131,6 +136,34 @@ sap.ui.define(
 
       moneyText: function (vAmount) {
         return vAmount === null || vAmount === undefined ? "" : "R$ " + MONEY.format(Number(vAmount) || 0);
+      },
+
+      // Piloto (#38)
+      weekText: function (oStart, oEnd) {
+        return oStart && oEnd ? this.getText("adoption.week", [WEEK_DAY.format(oStart), WEEK_DAY.format(oEnd)]) : "";
+      },
+
+      answeredText: function (iAnswered, iInvited, iRate) {
+        return iInvited ? this.getText("adoption.answered", [iAnswered, iInvited, iRate]) : this.getText("adoption.noGame");
+      },
+
+      adoptionText: function (iPayments, iReceipts, iVotes, iVoters) {
+        return this.getText("adoption.rest", [iPayments, iReceipts, iVotes, iVoters]);
+      },
+
+      feedbackWhen: function (oDate) {
+        return oDate ? DateFormat.getDateTimeInstance({ pattern: "dd/MM HH:mm" }).format(oDate) : "";
+      },
+
+      onResolveFeedback: function (oEvent) {
+        var sPath = oEvent.getSource().getParent().getBindingContext().getPath();
+        this.getModel().update(sPath, { resolved: true }, {
+          groupId: "actions",
+          success: function () {
+            this.byId("feedbackList").getBinding("items").refresh();
+          }.bind(this),
+          error: this.showError.bind(this)
+        });
       },
 
       // ---------------------------------------------------------------- navegação (tela filtrada)

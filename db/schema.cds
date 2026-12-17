@@ -119,6 +119,7 @@ type NotificationTypes : String(30) enum {
     @title: 'Falta registrada' ABSENCE;
     @title: 'Lembrete de vencimento' PAYMENT_REMINDER;
     @title: 'Banco de dados vai expirar' DB_EXPIRING;
+    @title: 'Retorno de jogador' FEEDBACK;
     @title: 'Votação aberta' VOTING_OPEN;
     @title: 'Times publicados' TEAMS_PUBLISHED;
     @title: 'Assistência registrada' ASSIST_CREDITED;
@@ -580,6 +581,7 @@ entity Attendances : cuid, managed {
     position           : Positions; // goleiro/linha (para vagas)
     waitlistPosition   : Integer; // lista de espera
     respondedAt        : Timestamp;
+    answeredInApp      : Boolean; // o próprio jogador respondeu no app (adoção, #38)
     present            : Boolean; // check-in no dia (opcional, só estatística)
     arrivalOrder       : Integer; // check-in no dia
     checkedInAt        : Timestamp;
@@ -891,6 +893,15 @@ entity Notifications : cuid, managed {
     text   : String(300);
     link   : String(200); // rota interna do app (hash do router)
     isRead : Boolean default false;
+}
+
+// Retorno do grupo sobre o app (#38): problema ou ideia, enviado pelo jogador.
+entity Feedbacks : cuid, managed {
+    player   : Association to Players not null;
+    text     : String(1000) not null;
+    screen   : String(100); // tela em que estava
+    device   : String(200); // celular e navegador (para achar o problema)
+    resolved : Boolean default false;
 }
 
 // Última execução de cada job do tick (#36; srv/lib/jobs.js).

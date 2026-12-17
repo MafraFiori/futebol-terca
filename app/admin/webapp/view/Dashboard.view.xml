@@ -85,6 +85,43 @@
               </TileContent>
             </GenericTile>
 
+            <!-- Adoção do app por semana (#38) -->
+            <f:Card id="cardAdoption">
+              <f:layoutData><f:GridContainerItemLayoutData columns="4" minRows="4"/></f:layoutData>
+              <f:header>
+                <card:Header title="{i18n>adoption.title}" subtitle="{i18n>adoption.hint}" iconSrc="sap-icon://trend-up"/>
+              </f:header>
+              <f:content>
+                <List id="adoptionList" items="{path: '/WeeklyAdoption'}" showSeparators="Inner" width="100%">
+                  <CustomListItem>
+                    <VBox class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+                      <Text text="{parts: ['weekStart', 'weekEnd'], formatter: '.weekText'}" class="ftDashName"/>
+                      <ObjectStatus text="{parts: ['answered', 'invited', 'answeredRate'], formatter: '.answeredText'}"
+                        state="{= ${invited} === 0 ? 'None' : ${majority} ? 'Success' : 'Warning' }"/>
+                      <Text text="{parts: ['payments', 'receipts', 'votes', 'voters'], formatter: '.adoptionText'}" wrapping="true"/>
+                    </VBox>
+                  </CustomListItem>
+                </List>
+              </f:content>
+            </f:Card>
+
+            <!-- Retorno dos jogadores sobre o app (#38): some ao resolver -->
+            <f:Card id="cardFeedback">
+              <f:layoutData><f:GridContainerItemLayoutData columns="4" minRows="4"/></f:layoutData>
+              <f:header>
+                <card:Header title="{i18n>feedback.card}" subtitle="{i18n>feedback.cardHint}" iconSrc="sap-icon://comment"/>
+              </f:header>
+              <f:content>
+                <List id="feedbackList" showSeparators="Inner" noDataText="{i18n>feedback.empty}" width="100%" growing="true" growingThreshold="5"
+                  items="{path: '/Feedbacks', filters: [{path: 'resolved', operator: 'EQ', value1: false}], sorter: {path: 'createdAt', descending: true}}">
+                  <FeedListItem sender="{playerName}" text="{text}" info="{screen}" showIcon="false" senderActive="false" maxCharacters="200"
+                    timestamp="{path: 'createdAt', formatter: '.feedbackWhen'}">
+                    <FeedListItemAction text="{i18n>feedback.resolve}" icon="sap-icon://accept" press=".onResolveFeedback"/>
+                  </FeedListItem>
+                </List>
+              </f:content>
+            </f:Card>
+
             <!-- Top 5 do rating -->
             <f:Card id="cardTop">
               <f:layoutData><f:GridContainerItemLayoutData columns="4" minRows="4"/></f:layoutData>

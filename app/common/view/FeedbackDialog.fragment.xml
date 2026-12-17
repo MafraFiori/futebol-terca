@@ -1,0 +1,18 @@
+<!-- Problema ou ideia sobre o app (issue #38), pelo menu do avatar. Modelo "appView". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="feedbackDialog" title="{i18n>feedback.title}" contentWidth="26rem">
+    <VBox class="sapUiSmallMargin">
+      <Text text="{i18n>feedback.intro}" wrapping="true" class="sapUiTinyMarginBottom"/>
+      <Label text="{i18n>feedback.label}" required="true" labelFor="feedbackText"/>
+      <TextArea id="feedbackText" value="{appView>/feedback}" valueLiveUpdate="true" maxLength="1000" showExceededText="true" rows="5" width="100%"
+        placeholder="{i18n>feedback.placeholder}"/>
+    </VBox>
+    <beginButton>
+      <Button id="btnFeedbackSend" text="{i18n>feedback.send}" type="Emphasized" press=".onFeedbackSend"
+        enabled="{= (${appView>/feedback} || '').trim().length > 0 &amp;&amp; ${appView>/feedback}.length &lt;= 1000 }"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onFeedbackCancel"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

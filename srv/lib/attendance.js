@@ -175,7 +175,7 @@ export async function confirm(req, attendanceId) {
   if (!rule.confirm) return req.reject(409, rule.confirmHint);
 
   const position = positionOf(current);
-  const data = { status: rule.confirm, position, respondedAt: new Date().toISOString(), waitlistPosition: null, lateWithdrawal: null };
+  const data = { status: rule.confirm, position, respondedAt: new Date().toISOString(), answeredInApp: true, waitlistPosition: null, lateWithdrawal: null };
   // Evento social por pessoa (#26): a faixa escolhida (ou a de jogador) define o valor.
   if (chargesPerPerson(event)) {
     const tier = await playerTier(event.ID, req.data?.priceTierId);
@@ -238,6 +238,7 @@ export async function decline(req, attendanceId) {
   if (!rule.canDecline) return req.reject(409, rule.declineHint);
 
   const promoted = await leave(event, current, s, current.status === 'CONFIRMED' && isLateWithdrawal(event, s));
+  await UPDATE(ATTENDANCES, attendanceId).set({ answeredInApp: true });
   return { status: 'DECLINED', waitlistPosition: null, promoted: !!promoted, chargeId: null, chargeAmount: null };
 }
 

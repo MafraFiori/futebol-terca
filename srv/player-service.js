@@ -18,6 +18,7 @@ import {
 } from './lib/goals.js';
 import { register as registerRankings } from './lib/rankings.js';
 import { groupPending, standingOf, votingBlock } from './lib/standing.js';
+import { sendFeedback } from './lib/feedback.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -156,6 +157,7 @@ export default class PlayerService extends cds.ApplicationService {
     this.on('markAsRead', MyNotifications, async (req) => {
       await UPDATE('futebol.Notifications').set({ isRead: true }).where({ ID: keyOf(req), player_ID: req.user.id });
     });
+    this.on('sendFeedback', sendFeedback); // #38
     this.on('markAllAsRead', (req) =>
       UPDATE('futebol.Notifications').set({ isRead: true }).where({ player_ID: req.user.id, isRead: false }),
     );

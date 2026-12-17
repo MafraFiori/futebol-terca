@@ -571,6 +571,9 @@ service PlayerService {
         action markAsRead();
     };
 
+    // Retorno sobre o app (#38): vai para o painel e as notificações dos admins.
+    action sendFeedback(text : String(1000), screen : String(100));
+
     // Marca todas as não lidas do jogador; devolve quantas eram.
     action markAllAsRead() returns Integer;
 

@@ -128,6 +128,11 @@ export const DEFAULT_TEMPLATES = {
       'Faça a renovação antes: o passo a passo está no README do projeto, em "Renovação do banco".',
     ),
   },
+  FEEDBACK: {
+    subject: 'Retorno sobre o app: {{quem}}',
+    buttonText: 'Abrir o painel',
+    body: P('Olá, {{nome}}!', '{{quem}} escreveu sobre o app:', '{{motivo}}'),
+  },
   VOTING_OPEN: {
     subject: 'Votação aberta: {{titulo}}',
     buttonText: 'Votar agora',

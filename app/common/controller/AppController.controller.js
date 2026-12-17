@@ -1,8 +1,8 @@
 // Controller do App.view.xml dos dois apps (issue #8): ToolPage, menu lateral
 // e menu do avatar. O menu e o cabeçalho somem nas rotas públicas (login...).
 sap.ui.define(
-  ["./BaseController", "sap/ui/Device", "sap/ui/model/json/JSONModel", "sap/ui/model/Filter", "sap/ui/model/FilterOperator"],
-  function (BaseController, Device, JSONModel, Filter, FilterOperator) {
+  ["./BaseController", "sap/ui/Device", "sap/ui/model/json/JSONModel", "sap/ui/model/Filter", "sap/ui/model/FilterOperator", "sap/m/MessageToast"],
+  function (BaseController, Device, JSONModel, Filter, FilterOperator, MessageToast) {
     "use strict";
 
     return BaseController.extend("futebol.common.controller.AppController", {
@@ -145,9 +145,37 @@ sap.ui.define(
           window.location.assign("/admin/");
         } else if (sAction === "player") {
           window.location.assign("/player/");
+        } else if (sAction === "feedback") {
+          this._openFeedback();
         } else {
           this.navTo(sAction);
         }
+      },
+
+      // ---------------------------------------------------------------- retorno sobre o app (#38)
+
+      _openFeedback: function () {
+        this._oAppView.setProperty("/feedback", "");
+        this._pFeedback = this._pFeedback || this.loadFragment({ name: "futebol.common.view.FeedbackDialog" });
+        this._pFeedback.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      onFeedbackSend: function () {
+        // A rota ajuda a achar o problema: "#/agenda/..." sem o ID.
+        var sScreen = window.location.hash.replace(/[0-9a-f-]{36}/gi, "…").slice(0, 100);
+        this.callAction("sendFeedback", { text: this._oAppView.getProperty("/feedback").trim(), screen: sScreen }).then(
+          function () {
+            this.onFeedbackCancel();
+            MessageToast.show(this.getText("feedback.sent"));
+          }.bind(this),
+          function () {} // o callAction já mostrou o erro; o texto continua no diálogo
+        );
+      },
+
+      onFeedbackCancel: function () {
+        this.byId("feedbackDialog").close();
       }
     });
   }
