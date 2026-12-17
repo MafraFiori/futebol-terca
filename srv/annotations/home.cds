@@ -1,6 +1,31 @@
 // Anotações do Início do jogador (issue #16; seção 6.3).
 using { PlayerService } from '../player-service';
 
+// Gráfico "Minha evolução" (#46): uma nota por jogo, em ordem de data.
+annotate PlayerService.MyMatchRatings with @(
+    Aggregation.ApplySupported: {
+        Transformations       : [ 'aggregate', 'groupby', 'filter' ],
+        PropertyRestrictions  : true,
+        GroupableProperties   : [ eventDate, eventTitle, event_ID, player_ID ],
+        AggregatableProperties: [ { Property: average } ],
+    },
+    UI.Chart                  : {
+        Title              : 'Minha evolução',
+        ChartType          : #Line,
+        Dimensions         : [ eventDate ],
+        Measures           : [ average ],
+        DimensionAttributes: [ { Dimension: eventDate, Role: #Category } ],
+        MeasureAttributes  : [ { Measure: average, Role: #Axis1 } ],
+    },
+    UI.PresentationVariant    : { SortOrder: [ { Property: eventDate } ], Visualizations: [ '@UI.Chart' ] },
+) {
+    event_ID   @UI.Hidden  @Analytics.Dimension;
+    player_ID  @UI.Hidden  @Analytics.Dimension;
+    eventTitle @title: 'Jogo'  @Analytics.Dimension  @UI.HiddenFilter;
+    eventDate  @title: 'Data do jogo'  @Analytics.Dimension;
+    average    @title: 'Nota'  @Analytics.Measure  @Aggregation.default: #AVG;
+}
+
 annotate PlayerService.Me with @(
     UI.FieldGroup #Profile : { Data: [ { Value: nickname }, { Value: phone }, { Value: position } ] },
     UI.FieldGroup #Fixed   : { Data: [ { Value: fullName }, { Value: email }, { Value: maskedCpf } ] },

@@ -1,7 +1,7 @@
 <!-- Início do jogador (issue #16; seção 6.3). Cabeçalho com o cartão de perfil
      (/Me), e uma grade de cards: próximo jogo com Vou / Não vou, KPIs
-     (pendências, presença, votação) e os espaços de "Minha evolução" (#22) e
-     "Pendências financeiras" (#19). 1 coluna no celular, 3 no desktop. -->
+     (pendências, presença, votação), "Minha evolução" (#46) e o espaço
+     de "Pendências financeiras" (#47). 1 coluna no celular, 3 no desktop. -->
 <mvc:View controllerName="futebol.player.controller.Home"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:card="sap.f.cards"
   xmlns:core="sap.ui.core"
@@ -152,12 +152,19 @@
           </f:content>
         </f:Card>
 
-        <!-- Espaços reservados: dependem da votação (#22) e do financeiro (#19). -->
+        <!-- Minha evolução (#46): nota de cada jogo com a votação encerrada. O SmartChart
+             entra em evolutionBox só quando há nota: sap.viz e sap.chart são pesadas. -->
         <f:Card id="evolutionCard">
-          <f:layoutData><f:GridContainerItemLayoutData minRows="3"/></f:layoutData>
-          <f:header><card:Header title="{i18n>home.evolution}" iconSrc="sap-icon://line-chart"/></f:header>
+          <f:layoutData><f:GridContainerItemLayoutData columns="2" minRows="3"/></f:layoutData>
+          <f:header><card:Header title="{i18n>home.evolution}" subtitle="{= ${homeView>/rated} ? ${i18n>home.evolutionHint} : '' }" iconSrc="sap-icon://line-chart"/></f:header>
           <f:content>
-            <Text text="{i18n>home.evolutionSoon}" class="sapUiSmallMargin ftHint" wrapping="true"/>
+            <VBox width="100%">
+              <Text id="evolutionEmpty" class="sapUiSmallMargin ftHint" wrapping="true" visible="{= !${homeView>/rated} }"
+                text="{= ${inEvaluation} ? ${i18n>home.evolutionSoon} : ${i18n>home.evolutionNone} }"/>
+              <VBox id="evolutionBox" class="sapUiTinyMargin" width="auto" visible="{homeView>/rated}"
+                busy="{= !!${homeView>/rated} &amp;&amp; !${homeView>/chartReady} }" busyIndicatorDelay="0"
+                height="{= ${homeView>/chartReady} ? 'auto' : '15rem' }"/>
+            </VBox>
           </f:content>
         </f:Card>
         <f:Card id="chargesCard">

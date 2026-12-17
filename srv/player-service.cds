@@ -440,6 +440,19 @@ service PlayerService {
         resultsAt   : Timestamp; // quando a votação fecha e o rating sai
     }
 
+    // Minha evolução (#46; seção 6.3): a média do próprio jogador em cada jogo com a
+    // votação encerrada. Nunca quantos votaram nem quem. Enquanto ele está "em
+    // avaliação", vem vazia, como o rating (srv/lib/me.js).
+    @readonly
+    @restrict: [{ grant: 'READ', where: 'player_ID = $user' }]
+    entity MyMatchRatings as projection on futebol.GameRatings {
+        key event_ID,
+        key player_ID,
+            event.title     as eventTitle,
+            event.eventDate as eventDate,
+            average,
+    };
+
     // Gols e assistências (#32; seção 7.0.3; regras em srv/lib/goals.js).
     // O jogo e se dá para lançar agora. Vê quem foi chamado, o organizador e os admins.
     @readonly

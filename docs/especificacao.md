@@ -770,6 +770,7 @@ Página `f.DynamicPage` com `f.GridContainer` de cards (layout responsivo: 1 col
 - **Card "Próximo jogo"** (`f.Card`) — se o próximo evento for só churrasco, o mesmo card aparece com o tema do churrasco: data por extenso ("Terça, 18/11 · 20h"), local com link para mapa, contagem regressiva, `ProgressIndicator` de vagas, `AvatarGroup` dos confirmados e `SegmentedButton` **Vou / Não vou**. Se houver churrasco no dia, uma faixa no rodapé do card com o mesmo botão para o churrasco.
 - **Cards de KPI** (`GenericTile` + `NumericContent`): **Pendências** (R$, vermelho se > 0, navega para Financeiro), **Presença** (% no ano), **Votação** (badge "Vote agora!" quando aberta).
 - **Card "Minha evolução":** `SmartChart` de linha sobre `MyMatchRatings`.
+  - **Como ficou (#46):** `MyMatchRatings` é uma projeção de `GameRatings` filtrada por `$user`: só votação encerrada, sem quantos votaram nem quem. Enquanto o jogador está em avaliação, vem vazia, como o rating: as notas por jogo revelariam a média que o app ainda esconde. As bibliotecas de gráfico só são baixadas se há nota. Escala fixa de 0 a 5 e a nota escrita em cada ponto, para funcionar com um jogo só. `ratingVisibility` continua sem efeito: ele é sobre ver o rating **dos outros**, e aqui cada um só vê o seu.
 - **Card "Pendências financeiras":** `SmartTable` compacta (até 3 linhas) de `MyCharges` pendentes, com link "Ver todas".
 - Estado vazio: `IllustratedMessage` "Nenhum jogo marcado ainda".
 

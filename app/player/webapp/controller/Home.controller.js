@@ -10,10 +10,11 @@ sap.ui.define(
     "sap/ui/core/format/DateFormat",
     "sap/ui/core/format/NumberFormat",
     "sap/f/AvatarGroupItem",
+    "sap/ui/core/Lib",
     "./presence",
     "futebol/common/model/teams"
   ],
-  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, AvatarGroupItem, presence, teams) {
+  function (BaseController, JSONModel, Filter, FilterOperator, Sorter, DateFormat, NumberFormat, AvatarGroupItem, Lib, presence, teams) {
     "use strict";
 
     // Um jogo que já começou continua no card até 3 h depois do início.
@@ -23,7 +24,7 @@ sap.ui.define(
 
     return BaseController.extend("futebol.player.controller.Home", {
       onInit: function () {
-        this._oViewModel = new JSONModel({ hasNext: false, countdown: "", people: 0 });
+        this._oViewModel = new JSONModel({ hasNext: false, countdown: "", people: 0, rated: false, chartReady: false });
         this.setModel(this._oViewModel, "homeView");
         this.setModel(new JSONModel({ teams: [] }), "teams");
         this.getRouter().getRoute("home").attachPatternMatched(this._onMatched, this);
@@ -42,8 +43,52 @@ sap.ui.define(
             // Voltou de outra tela: pendências, presença e votação podem ter mudado.
             this.getView().getElementBinding().refresh(true);
             this._loadNextGame();
+            this._loadEvolution();
           }.bind(this)
         );
+      },
+
+      /** Minha evolução (#46): só carrega as bibliotecas de gráfico se há nota. */
+      _loadEvolution: function () {
+        this.getModel().read("/MyMatchRatings/$count", {
+          success: function (vCount) {
+            this._oViewModel.setProperty("/rated", Number(vCount) > 0);
+            if (!(Number(vCount) > 0)) {
+              return;
+            }
+            if (!this._pChart) {
+              this._pChart = this._createChart();
+            } else {
+              var oChart = this.byId("scEvolution");
+              if (oChart && oChart.isInitialised && oChart.isInitialised()) {
+                oChart.rebindChart();
+              }
+            }
+          }.bind(this)
+        });
+      },
+
+      _createChart: function () {
+        return Lib.load({ name: "sap.viz" })
+          .then(function () {
+            return Lib.load({ name: "sap.chart" });
+          })
+          .then(
+            function () {
+              return this.loadFragment({ name: "futebol.player.view.EvolutionChart" });
+            }.bind(this)
+          )
+          .then(
+            function (oSmartChart) {
+              this.byId("evolutionBox").addItem(oSmartChart);
+            }.bind(this)
+          )
+          .catch(this.showError.bind(this))
+          .finally(
+            function () {
+              this._oViewModel.setProperty("/chartReady", true);
+            }.bind(this)
+          );
       },
 
       /** Próximo evento aberto para o qual o jogador foi chamado. */
@@ -116,6 +161,22 @@ sap.ui.define(
             this._oViewModel.setProperty("/people", oData.results.length);
           }.bind(this)
         });
+      },
+
+      /** Nota em cada ponto e escala fixa de 0 a 5: a linha não exagera uma diferença pequena. */
+      onChartInitialized: function () {
+        this._shortChartDates(this.byId("scEvolution"), "eventDate").then(function (oChart) {
+          oChart.setVizProperties({
+            legend: { visible: false },
+            valueAxis: { title: { visible: false } },
+            categoryAxis: { title: { visible: false } },
+            plotArea: { dataLabel: { visible: true }, primaryScale: { fixedRange: true, minValue: 0, maxValue: 5 } }
+          });
+        });
+      },
+
+      onBeforeRebindEvolution: function (oEvent) {
+        oEvent.getParameter("bindingParams").sorter = [new Sorter("eventDate")];
       },
 
       /** "Começa em 2 dias e 3 h", "Começa em 45 min", "Começou". */

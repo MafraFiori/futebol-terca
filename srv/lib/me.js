@@ -18,6 +18,19 @@ export function maskCpf(cpf) {
   return `***.${digits.slice(3, 6)}.${digits.slice(6, 9)}-**`;
 }
 
+/** Menos jogos avaliados que o mínimo: nem o rating nem as notas por jogo aparecem. */
+const isInEvaluation = (totalGames, s) => (totalGames ?? 0) < (s.minGamesForRating ?? 3);
+
+/** on READ de MyMatchRatings (#46): vazia para quem ainda está em avaliação. */
+export async function readMatchRatings(req, next) {
+  const s = await settings.getAll();
+  const player = await SELECT.one.from('futebol.Players').columns('totalGames').where({ ID: req.user.id });
+  if (!isInEvaluation(player?.totalGames, s)) return next();
+  const { SELECT: q } = req.query;
+  if (q.columns?.some((c) => c.as === '$count')) return [{ $count: 0 }];
+  return q.one ? null : Object.assign([], { $count: 0 });
+}
+
 /** after READ de Me: busca no banco o que precisa, sem depender do $select. */
 export async function addMeFigures(result, req) {
   const me = [result].flat().find((r) => r?.ID);
@@ -26,7 +39,7 @@ export async function addMeFigures(result, req) {
 
   const player = await SELECT.one.from('futebol.Players').columns('cpf', 'totalGames', 'position').where({ ID: me.ID });
   me.maskedCpf = maskCpf(player?.cpf);
-  me.inEvaluation = (player?.totalGames ?? 0) < (s.minGamesForRating ?? 3);
+  me.inEvaluation = isInEvaluation(player?.totalGames, s);
   // Antes do mínimo de jogos avaliados, o rating não sai nem pela API (#22).
   if (me.inEvaluation && 'rating' in me) me.rating = null;
 
