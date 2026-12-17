@@ -39,7 +39,7 @@ values (gen_random_uuid(), 'Seu Nome', 'seu@email.com', '00000000000', '1990-01-
 
 **Manter acordado (opcional):** o serviço gratuito dorme depois de 15 min sem uso e leva ~1 min para acordar. Um ping em `https://<seu-serviço>.onrender.com/health` a cada 14 min (cron-job.org ou UptimeRobot, gratuitos) evita a espera. Sempre ligado, ele usa ~744 h das 750 h gratuitas do mês, então mantenha só este serviço gratuito no workspace.
 
-**Limites do plano gratuito** (seção 9.5 da especificação): o banco **expira 30 dias depois de criado** (a data fica em `Settings.dbCreatedAt`; a renovação é a #37), o disco do serviço é apagado a cada deploy e o SMTP é bloqueado (por isso o e-mail sai pela API do Gmail).
+**Limites do plano gratuito** (seção 9.5 da especificação): o banco **expira 30 dias depois de criado** (a data fica em `Settings.dbCreatedAt`; veja "Renovação do banco" abaixo), o disco do serviço é apagado a cada deploy e o SMTP é bloqueado (por isso o e-mail sai pela API do Gmail).
 
 **Como o start funciona:** `npm run start:prod` (`srv/start.js`) converte a `DATABASE_URL` nas credenciais do CAP, atualiza o schema do banco (`schema_evolution: auto`) e sobe o servidor. Se o schema falhar, o servidor não sobe e o deploy anterior continua no ar.
 
@@ -73,3 +73,60 @@ Para testar no computador, com `JOB_SECRET=teste` no `.env`:
 ```bash
 curl -X POST -H "X-Job-Secret: teste" http://localhost:4004/jobs/tick
 ```
+
+## Backup e renovação do banco
+
+O banco gratuito do Render **expira 30 dias depois de criado** e não tem backup próprio. Dois workflows cuidam disso:
+
+| Workflow | O que faz |
+|---|---|
+| [backup.yml](.github/workflows/backup.yml) | Todo dia às 05h23: copia o banco, **restaura a cópia num Postgres de teste** para provar que funciona, criptografa e guarda por 30 dias |
+| [rotate-db.yml](.github/workflows/rotate-db.yml) | Renova o banco: manutenção → cópia testada → **apaga** o antigo → cria o novo → restaura → confere → app de volta |
+
+**Configurar uma vez** (GitHub → Settings → Secrets and variables → Actions):
+
+1. `RENDER_API_KEY`: Render → Account Settings → API Keys → Create API Key.
+2. `BACKUP_PASSPHRASE`: a senha dos backups. Gere com `openssl rand -base64 32` e **guarde também num gerenciador de senhas**: sem ela, nenhum backup abre.
+3. Em **Actions → Backup → Run workflow**, rode uma vez e confira se o artifact apareceu.
+
+> **Atenção:** este repositório é público, então qualquer conta do GitHub consegue baixar os artifacts. A única proteção dos dados (CPF, e-mail) é a `BACKUP_PASSPHRASE`. Não use uma senha inventada. Se ela vazar, troque o secret e apague os artifacts antigos. Tornar o repositório privado elimina esse risco.
+
+### Renovação do banco
+
+A partir do dia 20 o painel do admin mostra o aviso, e os admins recebem e-mail nos dias 20, 23 e 25.
+
+1. Escolha um horário longe de terça. O app fica fora do ar de 5 a 10 minutos.
+2. **Actions → Renovar banco → Run workflow**, digite `RENOVAR` e confirme.
+3. Verde: abra o app e confira. Vermelho: veja a última mensagem do log.
+   - *"App de volta ao ar, com o banco antigo"*: nada foi apagado. Corrija a causa e rode de novo.
+   - *"O banco antigo já foi apagado"*: o app fica em manutenção. Siga "Restaurar um backup".
+
+Para renovar sozinho, crie a **variável** (não secret) `AUTO_ROTATE_DB` com `true`. Ele roda de madrugada a partir do 22º dia, pulando segunda, terça e quarta. Sugestão: faça a primeira renovação à mão.
+
+### Restaurar um backup
+
+Precisa de Docker, `gpg` e Node 24 no computador.
+
+1. Em **Actions**, abra a execução (Backup ou Renovar banco), baixe o artifact e descompacte: sai um `.dump.gpg`.
+2. Se o banco `futebol-db` ainda existe **com dados** e você quer trocá-los pelos do backup, apague-o antes no painel do Render. O script só grava em banco vazio.
+3. Na pasta do projeto:
+
+   ```bash
+   read -rsp 'API key: ' RENDER_API_KEY && export RENDER_API_KEY && echo
+   read -rsp 'Senha do backup: ' BACKUP_PASSPHRASE && export BACKUP_PASSPHRASE && echo
+   node scripts/render-db.js restore caminho/do/arquivo.dump.gpg
+   ```
+
+   Ele testa o backup, cria o banco se não existir, restaura, confere, aponta o app para ele e tira da manutenção. Se o banco antigo era de outra versão do Postgres, informe com `PG_VERSION=16` antes do comando (o padrão é 18).
+
+**Só olhar um backup**, sem mexer em produção:
+
+```bash
+gpg -o backup.dump -d arquivo.dump.gpg
+docker run -d --name futebol-olhar -e POSTGRES_PASSWORD=local -p 127.0.0.1:5433:5432 postgres:18-alpine
+docker exec -i futebol-olhar pg_restore -U postgres -d postgres --no-owner --no-acl < backup.dump
+docker exec -it futebol-olhar psql -U postgres
+docker rm -f futebol-olhar && rm backup.dump   # ao terminar: o arquivo aberto tem CPF
+```
+
+**Manutenção à mão:** com `MAINTENANCE=true` no Render, o app mostra só a página de manutenção e não toca no banco.

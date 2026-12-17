@@ -11,6 +11,16 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { credentialsFromUrl } from './lib/database-url.js';
+import { createMaintenanceServer, isMaintenance } from './lib/maintenance.js';
+
+// Renovação do banco (#37): só a página de manutenção, sem CAP e sem banco. Fica
+// parado aqui até o Render mandar o SIGTERM, no próximo deploy.
+if (isMaintenance()) {
+  const server = createMaintenanceServer().listen(process.env.PORT || 4004, () => console.log('[start] MODO MANUTENÇÃO'));
+  await new Promise((resolve) => process.on('SIGTERM', resolve).on('SIGINT', resolve));
+  server.close();
+  process.exit(0);
+}
 
 const root = join(import.meta.dirname, '..');
 const bin = (name) => join(root, 'node_modules', '.bin', name);

@@ -343,6 +343,9 @@ service AdminService {
             // Caixa e elenco
             balance            : Decimal(11, 2);
             activePlayers      : Integer;
+            // Banco gratuito perto de expirar (#37); vazio = ainda longe
+            dbDaysLeft         : Integer;
+            dbExpiresOn        : Date;
     }
 
     // Top 5 do rating, só de quem já tem o mínimo de jogos avaliados.

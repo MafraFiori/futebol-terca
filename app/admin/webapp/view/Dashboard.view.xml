@@ -21,6 +21,8 @@
     </f:title>
     <f:content>
       <VBox>
+        <MessageStrip id="dbExpiryStrip" visible="{= !!${dash>/dbExpiryText} }" text="{dash>/dbExpiryText}"
+          type="{= ${dash>/dbDaysLeft} > 5 ? 'Warning' : 'Error' }" showIcon="true" class="sapUiSmallMarginBottom"/>
         <f:GridContainer id="dashGrid" snapToRow="true">
           <f:layout>
             <f:GridContainerSettings rowSize="5rem" columnSize="5rem" gap="1rem"/>

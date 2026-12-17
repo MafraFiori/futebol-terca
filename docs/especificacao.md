@@ -1415,6 +1415,15 @@ Como só pode existir **um** banco free ativo por workspace, a troca é sequenci
 
 **Backup (grátis):** workflow `backup.yml` no GitHub Actions rodando `pg_dump` diário, **criptografado com GPG** (o dump tem CPF e dados pessoais) e guardado como artifact (retenção de 30 dias) ou num repositório privado.
 
+**Como ficou (#37): backup e renovação**
+- **Um script só**, `scripts/render-db.js` (`backup`, `prepare`, `swap`, `resume`, `restore`), usado pelos dois workflows e na restauração manual. As ferramentas do Postgres rodam pela imagem Docker da **mesma versão** do banco.
+- **O backup é testado sempre:** cada dump é restaurado num Postgres descartável. Na renovação, as contagens de **todas** as tabelas são comparadas antes de apagar e de novo no banco novo.
+- **Ponto sem volta:** o estado é gravado como "apagado" antes do pedido de exclusão. Falha antes dele religa o app com o banco antigo; falha depois mantém a manutenção, e o caminho é `restore`.
+- **Sem secret com a URL do banco:** ela muda a cada renovação, então o script pergunta à API do Render. Secrets: `RENDER_API_KEY` e `BACKUP_PASSPHRASE` (mínimo de 20 caracteres, porque o repositório é público).
+- **Agendamento opcional:** em vez de "a cada 25 dias" fixo, confere todo dia a idade do banco (a partir do 22º dia, sem segunda, terça e quarta; do 27º em diante, qualquer dia) e só com a variável `AUTO_ROTATE_DB=true`.
+- **Manutenção:** com `MAINTENANCE=true`, o `srv/start.js` nem carrega o CAP. `/health` responde 200 para o Render aceitar o deploy; o resto, 503.
+- `DB_LIFETIME_DAYS` (padrão 30) ajusta a validade; `0` desliga os avisos num plano pago.
+
 **Quando vale pagar:** se a espera para acordar incomodar o grupo, o Web Service pago de US$ 7/mês resolve, e ainda libera SMTP.
 - Ambientes: `main` → produção (auto-deploy); PRs → Preview Environments (opcional).
 

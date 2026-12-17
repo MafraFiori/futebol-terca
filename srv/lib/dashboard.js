@@ -5,6 +5,7 @@
 // OpenChargeFacts (db/schema.cds).
 import cds from '@sap/cds';
 import * as settings from './settings.js';
+import { dbExpiry } from './db-expiry.js';
 import { localDate, startInstant } from './time.js';
 import { confirmedCounts, totalSlots } from './attendance.js';
 
@@ -59,8 +60,12 @@ export async function kpis(now = Date.now()) {
   const balance = await SELECT.one.from('futebol.Balance').columns('balance');
   const active = await SELECT.one.from('futebol.Players').columns('count(1) as n').where({ status: 'ACTIVE' });
 
+  const expiry = dbExpiry(s.dbCreatedAt, today);
+
   return {
     ...row,
+    dbDaysLeft: expiry?.daysLeft ?? null,
+    dbExpiresOn: expiry?.expiresOn ?? null,
     awaitingCount: num(awaiting?.n),
     awaitingAmount: round2(awaiting?.total),
     overdueAmount: round2(overdue.reduce((sum, c) => sum + num(c.amount), 0)),

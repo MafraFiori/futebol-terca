@@ -1,6 +1,7 @@
 // Painel do admin (issue #24): números do topo (DashboardKpis), top 5 do rating
 // e os fatos agregáveis dos gráficos (presença por jogo, inadimplência por mês).
 import cds from "@sap/cds";
+import { invalidate } from "../srv/lib/settings.js";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 
@@ -120,6 +121,19 @@ describe("números do topo", () => {
     // Saldo = aprovadas − despesas.
     expect(Number(k.balance)).toBe(129.75);
     expect(k.activePlayers).toBe(7);
+  });
+
+  test("banco perto de expirar (#37): aviso a partir do dia 20", async () => {
+    const created = (days) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+    const read = async (days) => {
+      await cds.db.run(UPDATE("futebol.Settings", 1).set({ dbCreatedAt: created(days) }));
+      invalidate();
+      return (await GET(`${ADMIN}/DashboardKpis(1)`, S.adm)).data;
+    };
+    expect((await read(10)).dbDaysLeft).toBeNull();
+    const k = await read(25);
+    expect([4, 5, 6]).toContain(k.dbDaysLeft); // o dia local pode diferir do dia UTC
+    expect(k.dbExpiresOn).toBe(created(-5));
   });
 
   test("sem jogo marcado, o card fica vazio sem erro", async () => {

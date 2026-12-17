@@ -88,11 +88,20 @@ sap.ui.define(
             waitlistText: this.getText("dashboard.waitlist", [k.waitlistCount]),
             overdueText: k.overduePlayers ? this.getText("dashboard.overdueWho", [k.overduePlayers]) : this.getText("dashboard.overdueNone"),
             overdueFooter: this.getText("dashboard.overdueFooter", [k.overdueCharges]),
+            dbExpiryText: this._dbExpiryText(k),
             playersText: this.getText("dashboard.activePlayers", [k.activePlayers])
           }),
           true
         );
         this._bindAvatars(k.nextEventId);
+      },
+
+      /** Banco gratuito perto de expirar (#37); vazio = ainda longe. */
+      _dbExpiryText: function (k) {
+        if (k.dbDaysLeft === null || k.dbDaysLeft === undefined) {
+          return "";
+        }
+        return this.getText(k.dbDaysLeft > 0 ? "dashboard.dbExpires" : "dashboard.dbExpired", [k.dbDaysLeft, DAY.format(k.dbExpiresOn)]);
       },
 
       /** Quem confirmou no próximo jogo (AvatarGroup mostra os primeiros e "+N"). */
