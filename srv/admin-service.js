@@ -23,7 +23,8 @@ import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
 import { register as registerSettingsScreen } from './lib/settings-screen.js';
 import { register as registerAuditLog } from './lib/audit-log.js';
 import { localDate } from './lib/time.js';
-import { audit } from './lib/audit.js';
+import { audit, auditChanges } from './lib/audit.js';
+import { maskCpf } from './lib/me.js';
 
 const { SELECT, INSERT } = cds.ql;
 
@@ -40,6 +41,13 @@ const previous = new WeakMap();
 
 // Só controle: não entram no histórico.
 const NOT_AUDITED = new Set(['ID', 'createdAt', 'createdBy', 'modifiedAt', 'modifiedBy', 'logoMimeType']);
+
+// Cadastro do jogador na auditoria. O CPF vai mascarado.
+const PLAYER_AUDIT = {
+  actions: { CREATE: 'CREATE_PLAYER', UPDATE: 'UPDATE_PLAYER', DELETE: 'DELETE_PLAYER' },
+  fields: ['fullName', 'nickname', 'email', 'cpf', 'birthDate', 'phone', 'position', 'fieldRole', 'initialRating', 'playerType', 'suspendedUntil'],
+  mask: { cpf: (cpf) => maskCpf(cpf) ?? '***' },
+};
 
 const PIX_FIELDS = ['monthlyFeePix_ID', 'gameFeePix_ID', 'defaultBarbecuePix_ID'];
 
@@ -72,6 +80,7 @@ export default class AdminService extends cds.ApplicationService {
     });
 
     this.before(['CREATE', 'UPDATE'], Players, validatePlayer);
+    auditChanges(this, Players, 'Players', PLAYER_AUDIT);
     this.after('READ', Players, addPlayerFigures);
 
     this.on(['CREATE', 'DELETE'], Settings, (req) =>

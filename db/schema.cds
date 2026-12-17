@@ -185,6 +185,9 @@ type AuditActions : String(40) enum {
     @title: 'Criou chave PIX' CREATE_PIX_KEY;
     @title: 'Editou chave PIX' UPDATE_PIX_KEY;
     @title: 'Apagou chave PIX' DELETE_PIX_KEY;
+    @title: 'Cadastrou jogador' CREATE_PLAYER;
+    @title: 'Editou jogador' UPDATE_PLAYER;
+    @title: 'Apagou jogador' DELETE_PLAYER;
     @title: 'Convidou jogador' INVITE_PLAYER;
     @title: 'Reenviou convite' RESEND_INVITATION;
     @title: 'Redefiniu senha' RESET_PASSWORD;
@@ -195,6 +198,9 @@ type AuditActions : String(40) enum {
     @title: 'Mudou a própria posição' CHANGE_POSITION;
     @title: 'Registrou falta' RECORD_ABSENCE;
     @title: 'Abonou falta' EXCUSE_ABSENCE;
+    @title: 'Criou evento' CREATE_EVENT;
+    @title: 'Editou evento' UPDATE_EVENT;
+    @title: 'Excluiu rascunho de evento' DELETE_EVENT;
     @title: 'Publicou evento' PUBLISH_EVENT;
     @title: 'Cancelou evento' CANCEL_EVENT;
     @title: 'Duplicou evento' DUPLICATE_EVENT;

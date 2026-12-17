@@ -85,6 +85,53 @@ test("OData V2 com $select, como a tela pede, traz os textos e a contagem", asyn
   expect(res.data.d.results[1].detailsText).toContain("Bola nova");
 });
 
+describe("cadastro pelo admin", () => {
+  const last = async (action) => (await read(`$filter=action eq '${action}'&$orderby=createdAt desc&$top=1`)).data.value[0];
+  const count = async (action) => (await rows(`action eq '${action}'`)).length;
+
+  test("jogador: criar e editar, só com o que mudou e o CPF mascarado", async () => {
+    const { status, data } = await axios.post(`${A}/Players`, { fullName: "Novo Jogador", email: "novo@audit.com", cpf: "52998224725", birthDate: "1991-02-03", position: "OUTFIELD" }, S.admin);
+    expect(status).toBe(201);
+    const created = await last("CREATE_PLAYER");
+    expect(created).toMatchObject({ action_text: "Cadastrou jogador", authorName: "admin completo", recordName: "Novo Jogador" });
+    expect(created.detailsText).toContain("CPF: ***.982.247-**");
+    expect(JSON.stringify(await cds.db.run(cds.ql.SELECT.from("futebol.AuditLog").where({ entityKey: data.ID })))).not.toContain("52998224725");
+
+    expect((await axios.patch(`${A}/Players(${data.ID})`, { phone: "11 91234-5678", position: "GOALKEEPER", email: "novo@audit.com" }, S.admin)).status).toBe(200);
+    expect((await last("UPDATE_PLAYER")).detailsText).toBe("Telefone: — → 11 91234-5678\nPosição: Linha → Goleiro");
+    await axios.patch(`${A}/Players(${data.ID})`, { position: "GOALKEEPER" }, S.admin);
+    expect(await count("UPDATE_PLAYER")).toBe(1);
+    expect((await axios.patch(`${A}/Players(${data.ID})`, { email: "ana@audit.com" }, S.admin)).status).toBe(409);
+    expect(await count("UPDATE_PLAYER")).toBe(1); // recusado não vai para a auditoria
+
+    expect((await axios.delete(`${A}/Players(${data.ID})`, S.admin)).status).toBe(204);
+    expect((await last("DELETE_PLAYER")).recordName).toBe("Jogador: Novo Jogador");
+  });
+
+  test("evento: criar, editar com o prazo que anda junto, faixa de preço e excluir rascunho", async () => {
+    const { status, data } = await axios.post(`${A}/Events`, { eventType_ID: ids.type, title: "Amistoso", eventDate: "2099-03-10", startTime: "20:00:00" }, S.admin);
+    expect(status).toBe(201);
+    const created = await last("CREATE_EVENT");
+    expect(created).toMatchObject({ action_text: "Criou evento", recordName: "Amistoso 10/03/2099" });
+    expect(created.detailsText).toMatch(/^Título: Amistoso\nTipo: Futebol\nData: 10\/03\/2099\nInício: 20:00/);
+
+    expect((await axios.patch(`${A}/Events(${data.ID})`, { eventDate: "2099-03-17", location: "Arena" }, S.admin)).status).toBe(200);
+    const edited = (await last("UPDATE_EVENT")).detailsText;
+    expect(edited).toContain("Data: 10/03/2099 → 17/03/2099");
+    expect(edited).toMatch(/Local: .* → Arena/);
+    expect(edited).toMatch(/Confirmar até: 10\/03 .* → 17\/03/);
+    expect(edited).not.toContain("Título");
+
+    const price = await axios.post(`${A}/EventPrices`, { event_ID: data.ID, description: "Adulto", amount: 30 }, S.admin);
+    expect(price.status).toBe(201);
+    await axios.patch(`${A}/EventPrices(${price.data.ID})`, { amount: 40 }, S.admin);
+    expect((await last("UPDATE_EVENT")).detailsText.replace(/\u00a0/g, " ")).toBe("Faixa de preço: Adulto · R$ 30,00 → Adulto · R$ 40,00");
+
+    expect((await axios.delete(`${A}/Events(${data.ID})`, S.admin)).status).toBe(204);
+    expect(await last("DELETE_EVENT")).toMatchObject({ action_text: "Excluiu rascunho de evento", recordName: "Evento: Amistoso" });
+  });
+});
+
 test("toda ação gravada no código tem texto", () => {
   const known = Object.values(cds.model.definitions["futebol.AuditActions"].enum);
   const codes = Object.keys(cds.model.definitions["futebol.AuditActions"].enum);

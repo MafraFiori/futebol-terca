@@ -3,7 +3,7 @@
 // Registrado no AdminService por register(srv).
 import cds from '@sap/cds';
 import * as settings from './settings.js';
-import { audit } from './audit.js';
+import { audit, auditChanges } from './audit.js';
 import { notify } from './notify.js';
 import { loadEvent, fillSpots } from './attendance.js';
 import { setOrganizer } from './game-day.js';
@@ -32,6 +32,16 @@ const COPY_FIELDS = [
   'chargeMode', 'paymentTiming', 'totalCost', 'pixKey_ID', 'maxGuests', 'audience',
 ];
 
+// Dados do evento na auditoria; status, times e votação têm as suas próprias ações.
+const EVENT_AUDIT = {
+  actions: { CREATE: 'CREATE_EVENT', UPDATE: 'UPDATE_EVENT', DELETE: 'DELETE_EVENT' },
+  fields: [
+    'title', 'eventType_ID', 'eventDate', 'startTime', 'endTime', 'location', 'description', 'outfieldSlots', 'goalkeeperSlots', 'slots',
+    'confirmationDeadline', 'maxGuests', 'audience', 'chargeMode', 'paymentTiming', 'totalCost', 'pixKey_ID', 'paymentDeadline',
+    'linkedGame_ID', 'score', 'notes',
+  ],
+};
+
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 export function register(srv) {
@@ -45,6 +55,7 @@ export function register(srv) {
       req.reject(409, 'Só dá para excluir evento em rascunho. Depois de publicado, cancele');
     }
   });
+  auditChanges(srv, Events, 'Events', EVENT_AUDIT);
   srv.after('READ', Events, addEventFigures);
   srv.after('READ', Attendances, async (result, req) => {
     const rows = [result].flat().filter(Boolean);
@@ -136,6 +147,21 @@ export function register(srv) {
     if ('amount' in data && (data.amount == null || Number(data.amount) < 0)) {
       req.error(400, 'O valor da faixa não pode ser negativo (use 0 para grátis)', 'amount');
     }
+  });
+
+  // Mudar faixa é mudar o evento: fica na auditoria dele.
+  const tiers = new WeakMap();
+  const tierOf = (id) => SELECT.one.from('futebol.EventPrices').columns('event_ID', 'description', 'amount', 'forGuest').where({ ID: id });
+  const tierText = (t) => (t ? `${t.description} · ${money(t.amount)}${t.forGuest ? ' (convidado)' : ''}` : null);
+  const tierId = (req) => req.params?.at(-1)?.ID ?? req.params?.at(-1) ?? req.data.ID;
+  srv.before(['UPDATE', 'DELETE'], EventPrices, async (req) => {
+    tiers.set(req, await tierOf(tierId(req)));
+  });
+  srv.after(['CREATE', 'UPDATE', 'DELETE'], EventPrices, async (_result, req) => {
+    const old = tiers.get(req);
+    const now = req.event === 'DELETE' ? null : await tierOf(req.event === 'CREATE' ? req.data.ID : tierId(req));
+    const price = { old: tierText(old), new: tierText(now) };
+    if (price.old !== price.new) await audit('UPDATE_EVENT', 'Events', (now ?? old).event_ID, { price });
   });
 }
 

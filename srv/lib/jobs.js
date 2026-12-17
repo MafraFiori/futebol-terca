@@ -11,6 +11,7 @@
 // desfaz nem impede o resto. Se algum falhar, a resposta é 500 e o workflow acusa.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import cds from '@sap/cds';
+import { audit } from './audit.js';
 import * as settings from './settings.js';
 import { fillSpots, loadEvent, lockEvent } from './attendance.js';
 import { generateMonthlyFees, money } from './charges.js';
@@ -57,6 +58,7 @@ async function generateSchedule(now, s) {
     const data = await applyTypeDefaults({ ID: cds.utils.uuid(), eventDate, status: 'DRAFT', audience: 'ALL' }, type, s);
     if (new Date(data.confirmationDeadline) <= now) continue; // em cima da hora: ninguém teria como responder
     await INSERT.into(EVENTS).entries(data);
+    await audit('CREATE_EVENT', 'Events', data.ID, { title: data.title, eventDate, startTime: data.startTime });
     const ids = [data.ID];
     if (barbecue) ids.push(await insertLinkedEvent(await SELECT.one.from(EVENTS, data.ID), barbecue, s));
     if (s.autoPublish) for (const id of ids) await publishEvent(await SELECT.one.from(EVENTS, id));

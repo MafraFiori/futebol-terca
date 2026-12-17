@@ -11,6 +11,7 @@ const { SELECT } = cds.ql;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{2}:\d{2}:\d{2}$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const MAX_VALUE = 300;
 
@@ -25,7 +26,7 @@ const LABELS = {
   from: 'De', game: 'Jogo', host: 'Convidado de', inApp: 'No app', included: 'Incluído na lista', body: 'Texto',
   invited: 'Convidados', isAdmin: 'Administrador', keyType: 'Tipo de chave', mode: 'Modo do sorteio', name: 'Nome',
   notified: 'Avisados', openUntil: 'Aberta até', organizer: 'Organizador', ownGoal: 'Gol contra', payers: 'Pagantes',
-  player_ID: 'Jogador', position: 'Posição', reason: 'Motivo', referenceMonth: 'Mês', scorer: 'Gol de', skipped: 'Já existiam',
+  player_ID: 'Jogador', position: 'Posição', price: 'Faixa de preço', reason: 'Motivo', referenceMonth: 'Mês', scorer: 'Gol de', skipped: 'Já existiam',
   splitAmount: 'Valor por pessoa', status: 'Situação', subject: 'Assunto', submitted: 'Votaram', suspendedUntil: 'Suspenso até',
   suspensionLifted: 'Suspensão retirada', team: 'Time', to: 'Para', totalCost: 'Custo total', type: 'Tipo do arquivo',
   voters: 'Podiam votar',
@@ -43,9 +44,14 @@ const LISTS = {
   chargeType: ['ChargeTypes'],
   keyType: ['PixKeyTypes'],
   defaultChargeMode: ['ChargeModes'],
+  chargeMode: ['ChargeModes'],
+  paymentTiming: ['PaymentTimings'],
+  playerType: ['PlayerTypes'],
+  fieldRole: ['FieldRoles'],
   category: ['EventCategories', 'ExpenseCategories'],
 };
 const STATUS_LIST = { Players: ['PlayerStatus'], Goals: ['GoalStatus'], Attendances: ['AttendanceStatus'] };
+const AUDIENCE = { ALL: 'Todos', MONTHLY: 'Só mensalistas', SELECTED: 'Escolhidos' };
 const REMOVED_BY = { HOST: 'Quem convidou', ADMIN: 'Administrador' };
 
 // Nome da entidade quando o registro não existe mais (ou nunca teve nome).
@@ -99,18 +105,25 @@ function collectIds(value, into) {
 
 function describer(names, { title, format }, timeZone) {
   const texts = new Map(allValues().map((v) => [`${v.list}|${v.code}`, v.text]));
-  const label = (key) => LABELS[key] ?? key;
+  // Sem rótulo próprio: o título do campo no modelo (ex.: Players.phone → Telefone).
+  const titleOf = (key, entityName) => {
+    const elements = cds.model.definitions[`futebol.${entityName}`]?.elements;
+    return elements?.[key.replace(/_ID$/, '')]?.['@title'];
+  };
+  const label = (key, entityName) => LABELS[key] || titleOf(key, entityName) || key;
 
   const valueOf = (key, value, entityName) => {
     if (value == null || value === '') return '—';
     if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
-    if (Array.isArray(value)) return value.map((v) => (key === 'fields' ? label(v) : valueOf(key, v, entityName))).join(', ') || '—';
+    if (Array.isArray(value)) return value.map((v) => (key === 'fields' ? label(v, entityName) : valueOf(key, v, entityName))).join(', ') || '—';
     if (MONEY.has(key)) return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     if (key === 'by') return REMOVED_BY[value] ?? value;
     if (key === 'referenceMonth') return brMonth(value);
     if (typeof value === 'number') return value.toLocaleString('pt-BR');
     const text = String(value);
     if (UUID.test(text)) return names.get(text) ?? '(registro excluído)';
+    if (key === 'audience') return AUDIENCE[text] ?? text;
+    if (TIME.test(text)) return text.slice(0, 5);
     if (DATE.test(text)) return brDate(text);
     if (INSTANT.test(text)) return formatInstant(new Date(text), timeZone);
     for (const list of (key === 'status' && STATUS_LIST[entityName]) || LISTS[key] || []) {
@@ -124,10 +137,10 @@ function describer(names, { title, format }, timeZone) {
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         const isChange = 'old' in value && 'new' in value;
         return isChange
-          ? [`${prefix}${label(key)}: ${valueOf(key, value.old, entityName)} → ${valueOf(key, value.new, entityName)}`]
-          : lines(value, entityName, `${prefix}${label(key)} · `);
+          ? [`${prefix}${label(key, entityName)}: ${valueOf(key, value.old, entityName)} → ${valueOf(key, value.new, entityName)}`]
+          : lines(value, entityName, `${prefix}${label(key, entityName)} · `);
       }
-      return [`${prefix}${label(key)}: ${valueOf(key, value, entityName)}`];
+      return [`${prefix}${label(key, entityName)}: ${valueOf(key, value, entityName)}`];
     });
 
   return {
@@ -142,7 +155,9 @@ function describer(names, { title, format }, timeZone) {
       if (name) return name;
       if (entityName === 'Charges' && /^\d{4}-\d{2}$/.test(key ?? '')) return `Mensalidades de ${brMonth(key)}`;
       const kind = RECORDS[entityName] ?? entityName ?? '—';
-      const was = details.description ?? details.name; // excluído: o nome que ficou gravado
+      // Excluído: o nome que ficou gravado (numa edição, { old, new }).
+      const saved = details.title ?? details.fullName ?? details.name ?? details.description;
+      const was = saved && typeof saved === 'object' ? (saved.new ?? saved.old) : saved;
       return was ? `${kind}: ${was}` : kind;
     },
   };
