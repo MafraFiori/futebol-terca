@@ -293,3 +293,32 @@ html.sapUiTheme-sap_horizon .ftAppTitle {
   border-color: var(--sapPositiveElementColor);
   background: var(--sapSuccessBackground);
 }
+
+/* Rankings (#33): pódio com o campeão no meio e mais alto. */
+.ftNumber {
+  min-width: 5rem;
+}
+.ftPodium {
+  gap: 0.5rem;
+  padding: 1rem 0;
+}
+.ftPodium > .sapMFlexItem {
+  flex: 1 1 0;
+  max-width: 13rem;
+  min-width: 0;
+  margin: 0;
+}
+.ftPodiumCard {
+  --ftMedal: #B87333;
+  box-sizing: border-box;
+  padding: 0.75rem 0.5rem;
+  background: var(--sapTile_Background);
+  border: 1px solid var(--sapGroup_ContentBorderColor);
+  border-top: 0.375rem solid var(--ftMedal);
+  border-radius: 0.5rem;
+}
+.ftPodiumCard[data-place="1"] { --ftMedal: #D4A017; padding: 1.25rem 0.5rem; }
+.ftPodiumCard[data-place="2"] { --ftMedal: #9AA3AB; }
+.ftPodiumCard .sapMTitle {
+  max-width: 100%;
+}

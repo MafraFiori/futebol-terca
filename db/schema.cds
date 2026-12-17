@@ -132,6 +132,26 @@ type ExpenseCategories : String(30) enum {
     @title: 'Outros' OTHER;
 }
 
+// Quadros e períodos dos rankings (#33): só filtro de tela, sem coluna no banco.
+@assert.range
+type RankingBoards : String(15) enum {
+    @title: 'Artilharia' GOALS;
+    @title: 'Assistências' ASSISTS;
+    @title: 'Participações em gol' CONTRIBUTIONS;
+    @title: 'Craque' MVP;
+    @title: 'Presença' ATTENDANCE;
+}
+
+@assert.range
+type RankingPeriods : String(10) enum {
+    @title: 'Temporada' SEASON;
+    @title: 'Este mês' MONTH;
+    @title: 'Mês passado' LAST_MONTH;
+    @title: 'Este ano' YEAR;
+    @title: 'Ano passado' LAST_YEAR;
+    @title: 'Todos os jogos' ![ALL];
+}
+
 // Lista de valores dos enums para os smart controls (seção 4.0). Não tem
 // tabela: srv/lib/fixed-values.js monta as linhas a partir do próprio modelo.
 // list = nome do tipo (ex.: PlayerStatus) ou Entidade.campo para enum direto no campo.
@@ -552,7 +572,7 @@ entity Attendances : cuid, managed {
     team               : Association to Teams; // time do sorteio publicado
     rotatingGoalkeeper : Boolean default false;
     priceTier          : Association to EventPrices; // faixa escolhida ao confirmar (#26): Jogador, Convidado, Criança...
-// gols/assistências: calculados a partir de Goals (view PlayerStats)
+// gols/assistências: calculados a partir de Goals (srv/lib/rankings.js)
 }
 // unique (event, player) e (event, guest); exatamente um de player/guest preenchido
 
@@ -631,7 +651,7 @@ entity Goals : cuid, managed {
     reviewedAt    : Timestamp; // decidido: não pode mais ser contestado
     reviewedBy    : Association to Players;
 }
-// view PlayerStats: gols, assistências, G+A, jogos, média por jogo, por período/temporada
+// Rankings e médias (#33): calculados na leitura em srv/lib/rankings.js, só com gol VALID
 
 // ---------- Financeiro ----------
 entity Charges : cuid, managed {

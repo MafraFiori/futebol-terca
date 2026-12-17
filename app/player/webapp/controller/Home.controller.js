@@ -170,6 +170,10 @@ sap.ui.define(
         this.navTo("voting");
       },
 
+      onGoRankings: function () {
+        this.navTo("rankings");
+      },
+
       onGoProfile: function () {
         this.navTo("profile");
       },

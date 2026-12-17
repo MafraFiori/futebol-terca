@@ -16,6 +16,7 @@ import { drawFigures, drawTeams, publishTeams, swapPlayers, visibleTeamEvents } 
 import {
   addGoalFigures, addPostGameFigures, addPostGamePeopleFigures, confirmGoal, correctGoal, disputeGoal, lastGame, recordGoal, removeGoal,
 } from './lib/goals.js';
+import { register as registerRankings } from './lib/rankings.js';
 import { addGuest, removeGuest, guestRule, guestRulesText } from './lib/guests.js';
 import {
   ATTENDANCE_CRITICALITY,
@@ -40,6 +41,7 @@ export default class PlayerService extends cds.ApplicationService {
     const { Me, MyEvents, MyGuests, MyCharges, EventAttendees, MyBallots, BallotItems, MyNotifications, GameDays, GameDayPeople, GameDayPlayers, GameDayTeams, GameDayTeamMembers, PostGames, PostGamePeople, GameGoals } = this.entities;
 
     registerFixedValues(this);
+    registerRankings(this); // #33
 
     this.after('READ', Me, addMeFigures);
 

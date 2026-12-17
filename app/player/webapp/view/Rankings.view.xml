@@ -1,0 +1,62 @@
+<!-- Rankings (issue #33; seção 7.0.3). Abas escolhem o quadro, o SmartFilterBar
+     escolhe período e tipo de jogo, o pódio mostra os três primeiros e a
+     SmartTable, todos. Quadros desligados na configuração não aparecem. -->
+<mvc:View controllerName="futebol.player.controller.Rankings"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading><Title text="{i18n>route.rankings}" level="H2"/></f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbRankings" entitySet="Rankings"
+          persistencyKey="futebol.player.rankings.filter" useToolbar="false" liveMode="true"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <IconTabBar id="tabs" selectedKey="{rankingsView>/board}" select=".onTabSelect"
+        expandable="false" applyContentPadding="false" headerBackgroundDesign="Transparent">
+        <items>
+          <IconTabFilter key="GOALS" text="{i18n>rankings.tab.GOALS}" visible="{rankingsView>/stats}"/>
+          <IconTabFilter key="ASSISTS" text="{i18n>rankings.tab.ASSISTS}" visible="{rankingsView>/stats}"/>
+          <IconTabFilter key="CONTRIBUTIONS" text="{i18n>rankings.tab.CONTRIBUTIONS}" visible="{rankingsView>/stats}"/>
+          <IconTabFilter key="MVP" text="{i18n>rankings.tab.MVP}" visible="{rankingsView>/mvp}"/>
+          <IconTabFilter key="ATTENDANCE" text="{i18n>rankings.tab.ATTENDANCE}"/>
+        </items>
+        <content>
+          <FlexBox id="podium" items="{rankingsView>/podium}"
+            justifyContent="Center" alignItems="End" class="ftPodium"
+            visible="{= ${rankingsView>/podium}.length > 0 }">
+            <VBox alignItems="Center" class="ftPodiumCard">
+              <customData>
+                <core:CustomData key="place" value="{= String(${rankingsView>position}) }" writeToDom="true"/>
+              </customData>
+              <Text text="{= ${rankingsView>position} + 'º' }"/>
+              <Avatar initials="{path: 'rankingsView>fullName', formatter: '.formatter.initials'}" class="sapUiTinyMarginTop"
+                displaySize="{= ${rankingsView>position} === 1 ? 'M' : 'S' }"/>
+              <Title text="{rankingsView>name}" level="H3" wrapping="true" textAlign="Center" class="sapUiTinyMarginTop"/>
+              <Text text="{parts: ['rankingsView>board', 'rankingsView>total'], formatter: '.totalText'}"/>
+              <Text text="{rankingsView>detail}" class="ftHint"/>
+            </VBox>
+          </FlexBox>
+          <smartTable:SmartTable id="stRankings" entitySet="Rankings" smartFilterId="sfbRankings"
+            tableType="ResponsiveTable" useVariantManagement="false" useTablePersonalisation="false" useExportToExcel="false"
+            enableAutoBinding="true" showRowCount="false" demandPopin="true" header=" " useInfoToolbar="Off"
+            beforeRebindTable=".onBeforeRebind" requestAtLeastFields="mine">
+            <Table id="tblRankings" growing="true" growingThreshold="30" updateFinished=".onUpdateFinished">
+              <noData>
+                <IllustratedMessage illustrationType="sapIllus-NoData" title="{i18n>rankings.empty}"
+                  description="{i18n>rankings.emptyHint}" enableVerticalResponsiveness="true"/>
+              </noData>
+            </Table>
+          </smartTable:SmartTable>
+        </content>
+      </IconTabBar>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

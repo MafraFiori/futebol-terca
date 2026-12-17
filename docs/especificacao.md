@@ -1159,6 +1159,17 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 - **Tela:** `PostGame` em `app/common`, a mesma nos dois apps. No do jogador, **Votação** e **Gols** são as abas de Pós-jogo, cada uma com sua rota.
 - **O que conta:** só gol `VALID` entra na força do sorteio e nos rankings (#33). Partidas e placares (`trackMatches`) ficaram de fora.
 
+**Como ficou (#33): rankings e "Meus números"**
+- **Cálculo na leitura:** `srv/lib/rankings.js` responde a entidade virtual `PlayerService.Rankings`, em vez da view `PlayerStats` no banco. A regra de jogo iniciado, o desempate configurável e a posição empatada não cabem bem numa view, e um gol corrigido muda o ranking na hora.
+- **Filtros:** quadro (aba), período (temporada, este mês, mês passado, este ano, ano passado, todos) e tipo de jogo, sempre por igualdade.
+- **Temporada:** começa em `seasonStart`; sem ela, em 1º de janeiro do ano corrente.
+- **O que conta:** só gol `VALID` e que não seja contra; craque só de votação encerrada; convidado não entra. Jogo é a partida que já começou, com presença confirmada e sem falta no check-in. Quem está zerado no quadro não aparece.
+- **Presença:** ordena pelos jogos e depois pela % dos jogos para os quais foi chamado.
+- **Desempate:** `rankingTiebreaker` aceita `FEWER_GAMES`, `MORE_GAMES`, `MORE_GOALS`, `MORE_ASSISTS` e `MORE_MVP`, separados por vírgula e validados ao salvar. Quem continua empatado divide a posição (1º, 1º, 3º).
+- **Desligados:** sem `statsEnabled` somem os três quadros de gols; sem `votingEnabled` ou `mvpEnabled`, o do craque.
+- **Meus números:** um card na Início com gols, assistências, jogos e posição na artilharia da temporada, em vez de quatro tiles (no celular, quatro tiles ocupariam a tela toda).
+- **Ficaram de fora:** encerrar temporada com histórico de campeões e o gráfico de gols por mês no perfil, opcionais da issue. O período "Ano passado" mostra os campeões do ano anterior.
+
 ### 7.1 Anotações que alimentam os smart controls (exemplo)
 ```cds
 annotate AdminService.Charges with @(

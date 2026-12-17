@@ -137,6 +137,20 @@
           </TileContent>
         </GenericTile>
 
+        <!-- Meus números na temporada (#33) -->
+        <f:Card id="numbersCard" visible="{= ${seasonGoals} !== undefined &amp;&amp; ${seasonGoals} !== null }">
+          <f:layoutData><f:GridContainerItemLayoutData columns="3" minRows="2"/></f:layoutData>
+          <f:header><card:Header title="{i18n>home.numbers}" subtitle="{i18n>home.numbersHint}" iconSrc="sap-icon://competitor" press=".onGoRankings"/></f:header>
+          <f:content>
+            <HBox id="myNumbers" wrap="Wrap" justifyContent="SpaceAround" class="sapUiSmallMargin">
+              <VBox alignItems="Center" class="ftNumber"><Title text="{seasonGoals}" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.goals}" class="ftHint"/></VBox>
+              <VBox alignItems="Center" class="ftNumber"><Title text="{seasonAssists}" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.assists}" class="ftHint"/></VBox>
+              <VBox alignItems="Center" class="ftNumber"><Title text="{seasonGames}" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.games}" class="ftHint"/></VBox>
+              <VBox alignItems="Center" class="ftNumber"><Title text="{= ${scorerPosition} ? ${scorerPosition} + 'º' : '—' }" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.position}" class="ftHint"/></VBox>
+            </HBox>
+          </f:content>
+        </f:Card>
+
         <!-- Espaços reservados: dependem da votação (#22) e do financeiro (#19). -->
         <f:Card id="evolutionCard">
           <f:layoutData><f:GridContainerItemLayoutData minRows="3"/></f:layoutData>

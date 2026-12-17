@@ -3,6 +3,7 @@
 import cds from '@sap/cds';
 import * as settings from './settings.js';
 import { localDate, zonedToUtc } from './time.js';
+import { myNumbers } from './rankings.js';
 
 const { SELECT } = cds.ql;
 
@@ -73,4 +74,5 @@ export async function addMeFigures(result) {
       'event.votingOpenUntil': { '>': new Date().toISOString() },
     });
   me.votingOpen = s.votingEnabled !== false && !!pending;
+  Object.assign(me, await myNumbers(me.ID)); // #33
 }

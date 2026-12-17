@@ -258,8 +258,8 @@
           "level": 2
         },
         "rankings": {
-          "path": "futebol.common.view",
-          "name": "Placeholder",
+          "path": "futebol.player.view",
+          "name": "Rankings",
           "id": "rankings",
           "level": 1
         },

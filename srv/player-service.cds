@@ -3,6 +3,7 @@ using from './annotations/agenda';
 using from './annotations/home';
 using from './annotations/charges';
 using from './annotations/notifications';
+using from './annotations/rankings';
 
 // Serviço do app do Jogador (seção 5.2), servido em /odata/v2/player pelo adapter.
 // As próximas issues completam (#23 notificações, #32 gols...).
@@ -25,6 +26,11 @@ service PlayerService {
         virtual null as attendanceRate : Integer, // % dos jogos realizados no ano em que confirmou
         virtual null as gamesThisYear  : Integer,
         virtual null as votingOpen     : Boolean, // há votação aberta esperando o voto dele
+        // Meus números na temporada (#33; srv/lib/rankings.js)
+        virtual null as seasonGoals    : Integer,
+        virtual null as seasonAssists  : Integer,
+        virtual null as seasonGames    : Integer,
+        virtual null as scorerPosition : Integer, // posição na artilharia; nulo = sem gol
     };
 
     // Regras que o jogador vê na tela (#11; seção 7.0): "confirmação até 16h",
@@ -502,6 +508,37 @@ service PlayerService {
         status     : String(10);
         needsAdmin : Boolean;
     }
+
+    // Rankings (#33; seção 7.0.3): uma linha por jogador no quadro escolhido,
+    // calculada na leitura (srv/lib/rankings.js). Quadro, período e tipo de
+    // evento são filtros por igualdade; sem eles, artilharia da temporada.
+    @readonly
+    @cds.persistence.skip
+    entity Rankings {
+        key board          : futebol.RankingBoards;
+        key player_ID      : UUID;
+            period         : futebol.RankingPeriods;
+            eventType_ID   : UUID;
+            position       : Integer;
+            name           : String(120); // apelido, ou o nome
+            fullName       : String(120);
+            nickname       : String(40);
+            total          : Integer;       // o número do quadro
+            average        : Decimal(5, 2); // por jogo
+            detail         : String(40);    // "1,25 por jogo" ou "83% dos jogos"
+            goals          : Integer;
+            assists        : Integer;
+            contributions  : Integer;
+            mvpVotes       : Integer;
+            games          : Integer;
+            attendanceRate : Integer;
+            mine           : Boolean;
+            virtual period_text : String(60);
+    }
+
+    // Tipos de jogo, para o filtro dos rankings.
+    @readonly
+    entity MatchTypes as projection on futebol.EventTypes { key ID, name } where category = 'MATCH';
 
     // Notificações (#23; seção 6.7): os avisos do próprio jogador, gravados por
     // srv/lib/notify.js. O sino conta as não lidas ($count com isRead eq false).

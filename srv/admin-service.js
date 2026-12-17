@@ -18,6 +18,7 @@ import { register as registerVoting } from './lib/voting.js';
 import { register as registerNotificationSettings } from './lib/notification-settings.js';
 import { register as registerDashboard } from './lib/dashboard.js';
 import { register as registerEventTypes } from './lib/event-types.js';
+import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
 import { audit } from './lib/audit.js';
 
 const { SELECT, INSERT } = cds.ql;
@@ -216,6 +217,10 @@ async function validateSettings(req, old) {
   }
   if ('timeZone' in data && data.timeZone != null && !isTimeZone(data.timeZone)) {
     req.error(400, 'Fuso horário inválido. Use o nome IANA, ex.: America/Sao_Paulo', 'timeZone');
+  }
+  const criteria = String(data.rankingTiebreaker ?? '').split(',').filter((c) => c.trim());
+  if (criteria.length && criteria.length !== tiebreakers(data.rankingTiebreaker).length) {
+    req.error(400, `Critério de desempate inválido. Use ${Object.keys(TIEBREAKERS).join(', ')}`, 'rankingTiebreaker');
   }
   if (value('termsVersion') < old.termsVersion) {
     req.error(400, 'A versão dos termos só pode aumentar', 'termsVersion');
