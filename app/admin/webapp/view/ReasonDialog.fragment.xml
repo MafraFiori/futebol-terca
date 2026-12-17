@@ -1,0 +1,21 @@
+<!-- Motivo da rejeição (obrigatório) ou do cancelamento (opcional) — issue #20.
+     O texto vai para o jogador no aviso. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="reasonDialog" title="{reason>/title}" contentWidth="28rem" escapeHandler=".onReasonCancel" afterClose=".onReasonClosed">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Text text="{reason>/text}" wrapping="true" class="sapUiSmallMarginBottom"/>
+        <Label text="{reason>/label}" labelFor="reasonInput" required="{reason>/required}"/>
+        <TextArea id="reasonInput" value="{reason>/value}" maxLength="200" rows="3" width="100%" growing="true"
+          liveChange=".onReasonChange" valueLiveUpdate="true" placeholder="{reason>/placeholder}"/>
+      </VBox>
+    </content>
+    <beginButton>
+      <Button id="reasonOk" text="{reason>/action}" type="{= ${reason>/required} ? 'Reject' : 'Emphasized' }"
+        enabled="{reason>/valid}" press=".onReasonConfirm"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>payments.back}" press=".onReasonCancel"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

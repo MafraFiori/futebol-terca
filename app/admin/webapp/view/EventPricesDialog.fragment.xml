@@ -1,0 +1,37 @@
+<!-- Faixas de preço do evento (issue #26): mudar o valor vale para quem confirmar
+     daqui em diante; faixa que alguém já escolheu não se apaga (o servidor recusa). -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="eventPricesDialog" title="{i18n>event.editPrices}" contentWidth="36rem" stretch="{device>/system/phone}"
+    escapeHandler=".onCancelPrices">
+    <MessageStrip text="{i18n>event.pricesHint}" showIcon="true" class="sapUiSmallMargin"/>
+    <Table id="tblEventPrices" items="{pricesDialog>/prices}" noDataText="{i18n>wizard.pricesEmpty}">
+      <headerToolbar>
+        <OverflowToolbar>
+          <ToolbarSpacer/>
+          <Button id="btnAddEventPrice" text="{i18n>prices.add}" icon="sap-icon://add" press=".onAddEventPrice"/>
+        </OverflowToolbar>
+      </headerToolbar>
+      <columns>
+        <Column><Text text="{i18n>prices.description}"/></Column>
+        <Column width="9rem" hAlign="End"><Text text="{i18n>prices.amount}"/></Column>
+        <Column width="7rem" hAlign="Center"><Text text="{i18n>prices.forGuest}"/></Column>
+        <Column width="3rem"/>
+      </columns>
+      <items>
+        <ColumnListItem>
+          <Input value="{pricesDialog>description}" maxLength="40"/>
+          <Input value="{path: 'pricesDialog>amount', type: 'sap.ui.model.type.Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}, constraints: {minimum: 0}}"
+            textAlign="End" description="R$" fieldWidth="70%"/>
+          <CheckBox selected="{pricesDialog>forGuest}"/>
+          <Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>prices.remove}" press=".onRemoveEventPrice"/>
+        </ColumnListItem>
+      </items>
+    </Table>
+    <beginButton>
+      <Button id="btnSavePrices" text="{i18n>action.save}" type="Emphasized" press=".onSavePrices"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelPrices"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

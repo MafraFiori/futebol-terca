@@ -1,0 +1,107 @@
+<!-- Detalhe do pagamento (issue #20; seção 7). Comprovante em destaque (foto
+     com zoom no LightBox, ou link do PDF), dados da cobrança (SmartForm pelas
+     FieldGroups de srv/annotations/payments.cds) e, no rodapé, botões grandes
+     Aprovar / Rejeitar (e Cancelar). -->
+<mvc:View controllerName="futebol.admin.controller.PaymentDetail"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core"
+  xmlns:smartForm="sap.ui.comp.smartform"
+  height="100%">
+  <uxap:ObjectPageLayout id="page" upperCaseAnchorBar="false" useIconTabBar="false"
+    showTitleInHeaderContent="false" showFooter="{= ${status} === 'REPORTED' || ${status} === 'PENDING' || ${status} === 'REJECTED' }"
+    busyIndicatorDelay="200">
+    <uxap:headerTitle>
+      <uxap:ObjectPageDynamicHeaderTitle>
+        <uxap:breadcrumbs>
+          <Breadcrumbs>
+            <Link text="{i18n>route.payments}" press=".onGoPayments"/>
+          </Breadcrumbs>
+        </uxap:breadcrumbs>
+        <uxap:expandedHeading>
+          <Title text="{playerName}" wrapping="true"/>
+        </uxap:expandedHeading>
+        <uxap:snappedHeading>
+          <Title text="{playerName} · {description}" wrapping="true"/>
+        </uxap:snappedHeading>
+        <uxap:expandedContent>
+          <Text text="{description}"/>
+        </uxap:expandedContent>
+        <uxap:snappedContent>
+          <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+        </uxap:snappedContent>
+      </uxap:ObjectPageDynamicHeaderTitle>
+    </uxap:headerTitle>
+    <uxap:headerContent>
+      <FlexBox wrap="Wrap" alignItems="Start">
+        <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>payments.amount}"/>
+          <Title id="amountHeader" text="{path: 'amount', formatter: '.moneyText'}" level="H3" titleStyle="H2"/>
+        </VBox>
+        <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>payments.status}"/>
+          <ObjectStatus id="statusHeader" text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+          <ObjectStatus text="{i18n>payments.overdueTag}" state="Error" icon="sap-icon://alert" visible="{= !!${overdue} }" class="sapUiTinyMarginTop"/>
+        </VBox>
+        <VBox class="sapUiSmallMarginBottom">
+          <Label text="{i18n>payments.dueDate}"/>
+          <Text text="{path: 'dueDate', type: 'sap.ui.model.odata.type.DateTime', formatOptions: {pattern: 'dd/MM/yyyy', UTC: true}, constraints: {displayFormat: 'Date'}}"/>
+        </VBox>
+      </FlexBox>
+    </uxap:headerContent>
+    <uxap:sections>
+      <uxap:ObjectPageSection id="secReceipt" titleUppercase="false" title="{i18n>payments.section.receipt}">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <MessageStrip text="{i18n>payments.noReceipt}" type="Information" showIcon="true" visible="{= !${hasReceipt} }"/>
+              <MessageStrip text="{parts: ['i18n>payments.rejectedWith', 'rejectionReason'], formatter: '.formatMessage'}"
+                type="Warning" showIcon="true" visible="{= ${status} === 'REJECTED' }" class="sapUiSmallMarginBottom"/>
+              <Image id="receiptImage" visible="{= !!${hasReceipt} &amp;&amp; ${receiptMimeType} !== 'application/pdf' }"
+                src="{parts: ['ID', 'hasReceipt'], formatter: '.receiptUrl'}" width="100%" height="28rem" mode="Image" press=".onZoom"
+                class="ftReceipt" alt="{i18n>payments.receiptAlt}"/>
+              <Text text="{i18n>payments.zoomHint}" class="ftHint sapUiTinyMarginTop"
+                visible="{= !!${hasReceipt} &amp;&amp; ${receiptMimeType} !== 'application/pdf' }"/>
+              <Link id="receiptPdf" text="{i18n>payments.openPdf}" href="{parts: ['ID', 'hasReceipt'], formatter: '.receiptUrl'}" target="_blank"
+                visible="{= !!${hasReceipt} &amp;&amp; ${receiptMimeType} === 'application/pdf' }"/>
+              <LightBox id="lightBox">
+                <imageContent>
+                  <LightBoxItem imageSrc="{parts: ['ID', 'hasReceipt'], formatter: '.receiptUrl'}" title="{playerName} · {description}"
+                    subtitle="{path: 'amount', formatter: '.moneyText'}"/>
+                </imageContent>
+              </LightBox>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <uxap:ObjectPageSection id="secData" titleUppercase="false" title="{i18n>payments.section.data}">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartForm:SmartForm id="formPayment" editable="false">
+              <smartForm:layout>
+                <smartForm:ColumnLayout columnsM="2" columnsL="2" columnsXL="2"/>
+              </smartForm:layout>
+              <smartForm:Group annotationQualifier="Dados"/>
+              <smartForm:Group annotationQualifier="Pagamento"/>
+            </smartForm:SmartForm>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+    </uxap:sections>
+    <uxap:footer>
+      <OverflowToolbar>
+        <ToolbarSpacer/>
+        <!-- No celular, Aprovar e Rejeitar ficam sempre à vista; Cancelar vai para o menu. -->
+        <Button id="btnDetailCancel" text="{i18n>payments.cancel}" icon="sap-icon://cancel" press=".onCancel">
+          <layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData>
+        </Button>
+        <Button id="btnDetailReject" text="{i18n>payments.reject}" icon="sap-icon://decline" type="Reject"
+          visible="{= ${status} === 'REPORTED' }" press=".onReject" class="ftBigButton">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Button>
+        <Button id="btnDetailApprove" text="{i18n>payments.approve}" icon="sap-icon://accept" type="Accept"
+          press=".onApprove" class="ftBigButton">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+        </Button>
+      </OverflowToolbar>
+    </uxap:footer>
+  </uxap:ObjectPageLayout>
+</mvc:View>

@@ -1,0 +1,8 @@
+# Build do app do administrador (ui5 build no CI). O UI5 vem da CDN, então não há "framework" aqui.
+specVersion: "4.0"
+metadata:
+  name: futebol.admin
+type: application
+resources:
+  configuration:
+    propertiesFileSourceEncoding: UTF-8

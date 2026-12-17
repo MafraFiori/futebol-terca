@@ -1,0 +1,61 @@
+<!-- Tipos de evento (issue #25; seção 7.0.1): Configurações → Tipos de evento.
+     Lista com SmartTable; tocar na linha abre o tipo para editar (campos e faixas
+     de preço padrão); Novo tipo e Excluir na barra. Tipo já usado não se apaga:
+     desative (srv/lib/event-types.js). -->
+<mvc:View controllerName="futebol.admin.controller.EventTypes"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.eventTypes}" level="H2"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnNewType" text="{i18n>eventTypes.new}" icon="sap-icon://add" type="Emphasized" press=".onNew"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <VBox fitContainer="true">
+        <MessageStrip text="{i18n>eventTypes.hint}" showIcon="true" class="sapUiSmallMarginBottom"/>
+        <smartTable:SmartTable id="stEventTypes" entitySet="EventTypes"
+          tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+          enableAutoBinding="true" header=" " showRowCount="false" demandPopin="true" useInfoToolbar="Off"
+          requestAtLeastFields="ID,name,icon,color,active"
+          ignoredFields="icon,color">
+          <smartTable:layoutData><FlexItemData growFactor="1" baseSize="0"/></smartTable:layoutData>
+          <smartTable:customToolbar>
+            <OverflowToolbar design="Transparent">
+              <ToolbarSpacer/>
+              <Button id="btnDeleteType" text="{i18n>eventTypes.delete}" icon="sap-icon://delete"
+                enabled="{= ${eventTypesView>/selected} }" press=".onDelete"/>
+            </OverflowToolbar>
+          </smartTable:customToolbar>
+          <Table id="tblEventTypes" mode="SingleSelectLeft" growing="true" sticky="ColumnHeaders,HeaderToolbar"
+            itemPress=".onItemPress" selectionChange=".onSelectionChange" updateFinished=".onUpdateFinished">
+            <columns>
+              <!-- Ícone na cor do tipo, como aparece na agenda do jogador. -->
+              <Column width="4rem">
+                <customData>
+                  <core:CustomData key="p13nData" value='\{"columnKey": "look", "columnIndex": 0}'/>
+                </customData>
+                <Text text="{i18n>eventTypes.look}"/>
+              </Column>
+            </columns>
+            <items>
+              <ColumnListItem>
+                <core:Icon src="{= ${icon} || 'sap-icon://appointment' }" color="{= ${color} || 'Default' }" size="1.5rem"/>
+              </ColumnListItem>
+            </items>
+            <noData>
+              <IllustratedMessage illustrationType="sapIllus-NoEntries" title="{i18n>eventTypes.empty}"
+                enableVerticalResponsiveness="true"/>
+            </noData>
+          </Table>
+        </smartTable:SmartTable>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

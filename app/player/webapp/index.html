@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1B8A3A">
+  <title>Futebol de Terça</title>
+  <!-- Escolhe o tema claro/escuro antes do UI5 carregar (sem script embutido, por causa do CSP). -->
+  <script src="../common/bootstrap.js"></script>
+  <!-- UI5 1.148 (manutenção de longo prazo até 2027) da CDN da SAP; seção 9.2. -->
+  <script id="sap-ui-bootstrap"
+    src="https://ui5.sap.com/1.148.13/resources/sap-ui-core.js"
+    data-sap-ui-resource-roots='{"futebol.player": "./", "futebol.common": "../common/"}'
+    data-sap-ui-on-init="module:sap/ui/core/ComponentSupport"
+    data-sap-ui-async="true"
+    data-sap-ui-compat-version="edge"
+    data-sap-ui-language="pt-BR"></script>
+</head>
+<body class="sapUiBody">
+  <div data-sap-ui-component data-name="futebol.player" data-id="container"
+    data-settings='{"id": "player"}' data-height="100%"></div>
+</body>
+</html>

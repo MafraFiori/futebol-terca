@@ -1,0 +1,195 @@
+<!-- Início do jogador (issue #16; seção 6.3). Cabeçalho com o cartão de perfil
+     (/Me), e uma grade de cards: próximo jogo com Vou / Não vou, KPIs
+     (pendências, presença, votação), "Minha evolução" (#46) e "Pendências
+     financeiras" (#47). 1 coluna no celular, 3 no desktop. -->
+<mvc:View controllerName="futebol.player.controller.Home"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:card="sap.f.cards"
+  xmlns:core="sap.ui.core"
+  height="100%">
+  <f:DynamicPage id="page" headerExpanded="true" toggleHeaderOnTitleClick="false" busyIndicatorDelay="200">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{= ${i18n>home.hello} + ', ' + (${nickname} || ${fullName} || '') }" level="H2" wrapping="true"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <!-- Cartão de perfil -->
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <HBox alignItems="Center" wrap="Wrap">
+          <Avatar src="{photoUrl}" initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="L"
+            class="sapUiMediumMarginEnd sapUiSmallMarginBottom" press=".onGoProfile"/>
+          <VBox class="sapUiSmallMarginBottom">
+            <Title id="profileName" text="{fullName}" level="H3" wrapping="true"/>
+            <Text text="{= (${nickname} ? ${nickname} + ' · ' : '') + (${position_text} || '') }"/>
+            <Text id="profileCpf" text="{i18n>home.cpf} {maskedCpf}" visible="{= !!${maskedCpf} }" class="ftHint"/>
+            <HBox alignItems="Center" class="sapUiTinyMarginTop">
+              <RatingIndicator id="profileRating" value="{= Number(${rating}) || 0 }" maxValue="5" displayOnly="true"
+                visualMode="Half" iconSize="1.25rem" visible="{= !${inEvaluation} }"/>
+              <Text text="{parts: ['rating', 'totalGames'], formatter: '.ratingText'}" visible="{= !${inEvaluation} }"
+                class="sapUiTinyMarginBegin"/>
+              <GenericTag id="inEvaluation" text="{i18n>home.inEvaluation}" status="Information" design="StatusIconHidden"
+                visible="{= !!${inEvaluation} }"/>
+            </HBox>
+          </VBox>
+        </HBox>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <f:GridContainer id="grid" snapToRow="true" allowDenseFill="true" class="sapUiSmallMarginTop">
+        <f:layout>
+          <!-- Colunas que dividem a largura: calc() desconta os espaços entre elas. -->
+          <f:GridContainerSettings columns="3" columnSize="calc((100% - 2rem) / 3)" rowSize="5rem" gap="1rem"/>
+        </f:layout>
+        <f:layoutM>
+          <f:GridContainerSettings columns="2" columnSize="calc((100% - 1rem) / 2)" rowSize="5rem" gap="1rem"/>
+        </f:layoutM>
+        <f:layoutS>
+          <f:GridContainerSettings columns="1" columnSize="100%" rowSize="5rem" gap="0.75rem"/>
+        </f:layoutS>
+        <f:layoutXS>
+          <f:GridContainerSettings columns="1" columnSize="100%" rowSize="5rem" gap="0.75rem"/>
+        </f:layoutXS>
+
+        <!-- Próximo jogo -->
+        <f:Card id="nextGameCard">
+          <f:layoutData><f:GridContainerItemLayoutData columns="2" minRows="4"/></f:layoutData>
+          <f:header>
+            <card:Header title="{i18n>home.nextGame}" subtitle="{= ${homeView>/hasNext} ? ${title} : '' }"
+              iconSrc="sap-icon://soccer" press=".onOpenNextGame"/>
+          </f:header>
+          <f:content>
+            <VBox class="sapUiSmallMargin" width="auto">
+              <IllustratedMessage id="noGame" class="ftNoGame" visible="{= !${homeView>/hasNext} }" illustrationType="sapIllus-NoActivities"
+                illustrationSize="Spot" title="{i18n>home.noGame}" description="{i18n>home.noGameHint}"
+                enableVerticalResponsiveness="true"/>
+              <VBox visible="{= !!${homeView>/hasNext} }">
+                <Title id="nextWhen" level="H3" wrapping="true" text="{parts: ['eventDate', 'startTime'], formatter: '.whenText'}"/>
+                <Link id="nextLocation" text="{location}" visible="{= !!${location} }" target="_blank" wrapping="true"
+                  href="{path: 'location', formatter: '.mapUrl'}"/>
+                <ObjectStatus id="countdown" text="{homeView>/countdown}" icon="sap-icon://lateness"
+                  state="Information" class="sapUiTinyMarginTop"/>
+                <HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop">
+                  <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}"
+                    inverted="true" class="sapUiSmallMarginEnd"/>
+                  <Text text="{i18n>event.queuePosition} {waitlistPosition}" visible="{= ${status} === 'WAITLIST' }"/>
+                </HBox>
+                <ProgressIndicator visible="{= ${totalSlots} !== null }" percentValue="{slotsPercent}"
+                  displayValue="{confirmedCount} / {totalSlots}" displayOnly="true" class="sapUiSmallMarginTop"
+                  state="{= ${confirmGoesToWaitlist} || ${spotsLeft} === 0 ? 'Warning' : 'None' }"/>
+                <Text text="{parts: ['eventCategory', 'confirmedCount', 'totalSlots', 'spotsLeft', 'outfieldConfirmed', 'outfieldSlots', 'goalkeeperConfirmed', 'goalkeeperSlots'], formatter: '.spotsText'}"/>
+                <f:AvatarGroup id="nextAvatars" groupType="Individual" avatarDisplaySize="XS" class="sapUiTinyMarginTop"
+                  visible="{= ${homeView>/people} > 0 }"/>
+                <Button id="homeGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer" type="Emphasized"
+                  visible="{= !!${isGameDay} }" press=".onGameDay" class="sapUiSmallMarginTop"/>
+                <HBox wrap="Wrap" class="sapUiSmallMarginTop">
+                  <Button id="homeGoing" icon="sap-icon://accept" type="Accept" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+                    text="{= ${confirmGoesToWaitlist} ? ${i18n>agenda.joinWaitlist} : ${i18n>agenda.confirm} }"
+                    enabled="{= !!${canConfirm} }" press=".onConfirm"/>
+                  <Button id="homeNotGoing" icon="sap-icon://decline" type="Reject" text="{i18n>agenda.decline}"
+                    enabled="{= !!${canDecline} }" press=".onDecline" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/>
+                  <Button text="{i18n>home.details}" type="Transparent" press=".onOpenNextGame" class="sapUiTinyMarginBottom"/>
+                </HBox>
+                <Text id="homeHint" wrapping="true" class="ftHint"
+                  text="{parts: ['status', 'canConfirm', 'confirmHint', 'confirmGoesToWaitlist', 'canDecline', 'declineHint'], formatter: '.hint'}"/>
+                <Link id="homeGoCharges" text="{i18n>presence.goCharges}" visible="{= !!${paymentBlocked} }" press=".onGoCharges"/>
+              </VBox>
+            </VBox>
+          </f:content>
+        </f:Card>
+
+        <!-- Times de hoje (#31): depois de publicados, no dia do jogo. -->
+        <f:Card id="teamsCard" visible="{= ${teams>/teams}.length > 0 }">
+          <f:layoutData><f:GridContainerItemLayoutData columns="3" minRows="3"/></f:layoutData>
+          <f:header><card:Header title="{i18n>teams.today}" iconSrc="sap-icon://group" press=".onGameDay"/></f:header>
+          <f:content>
+            <VBox class="sapUiSmallMargin">
+              <core:Fragment fragmentName="futebol.common.view.Teams" type="XML"/>
+            </VBox>
+          </f:content>
+        </f:Card>
+
+        <!-- KPIs -->
+        <GenericTile id="tilePending" header="{i18n>home.kpi.pending}" width="100%" press=".onGoCharges"
+          subheader="{= ${openCharges} > 0 ? ${openCharges} + ' ' + ${i18n>home.kpi.openCharges} : ${i18n>home.kpi.allPaid} }">
+          <layoutData><f:GridContainerItemLayoutData minRows="2"/></layoutData>
+          <TileContent unit="R$">
+            <NumericContent value="{path: 'openAmount', formatter: '.money'}" withMargin="false" truncateValueTo="12" icon="sap-icon://money-bills"
+              valueColor="{= Number(${openAmount}) > 0 ? 'Error' : 'Good' }"/>
+          </TileContent>
+        </GenericTile>
+        <GenericTile id="tileAttendance" header="{i18n>home.kpi.attendance}" width="100%" press=".onGoAgenda"
+          subheader="{= ${attendanceRate} === null ? ${i18n>home.kpi.noGames} : ${gamesThisYear} + ' ' + ${i18n>home.kpi.gamesThisYear} }">
+          <layoutData><f:GridContainerItemLayoutData minRows="2"/></layoutData>
+          <TileContent unit="%">
+            <NumericContent value="{= ${attendanceRate} === null ? '—' : String(${attendanceRate}) }" withMargin="false"
+              icon="sap-icon://appointment-2" valueColor="{= ${attendanceRate} >= 75 ? 'Good' : 'Neutral' }"/>
+          </TileContent>
+        </GenericTile>
+        <!-- "Badge" da votação: o selo fica laranja quando há votação esperando o voto. -->
+        <GenericTile id="tileVoting" header="{i18n>home.kpi.voting}" width="100%" press=".onGoVoting"
+          subheader="{i18n>home.kpi.votingHint}">
+          <layoutData><f:GridContainerItemLayoutData minRows="2"/></layoutData>
+          <TileContent>
+            <ObjectStatus id="votingBadge" icon="sap-icon://favorite" inverted="{= !!${votingOpen} }"
+              text="{= ${votingOpen} ? ${i18n>home.kpi.voteNow} : ${i18n>home.kpi.noVoting} }"
+              state="{= ${votingOpen} ? 'Warning' : 'None' }"/>
+          </TileContent>
+        </GenericTile>
+
+        <!-- Meus números na temporada (#33) -->
+        <f:Card id="numbersCard" visible="{= ${seasonGoals} !== undefined &amp;&amp; ${seasonGoals} !== null }">
+          <f:layoutData><f:GridContainerItemLayoutData columns="3" minRows="2"/></f:layoutData>
+          <f:header><card:Header title="{i18n>home.numbers}" subtitle="{i18n>home.numbersHint}" iconSrc="sap-icon://competitor" press=".onGoRankings"/></f:header>
+          <f:content>
+            <HBox id="myNumbers" wrap="Wrap" justifyContent="SpaceAround" class="sapUiSmallMargin">
+              <VBox alignItems="Center" class="ftNumber"><Title text="{seasonGoals}" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.goals}" class="ftHint"/></VBox>
+              <VBox alignItems="Center" class="ftNumber"><Title text="{seasonAssists}" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.assists}" class="ftHint"/></VBox>
+              <VBox alignItems="Center" class="ftNumber"><Title text="{seasonGames}" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.games}" class="ftHint"/></VBox>
+              <VBox alignItems="Center" class="ftNumber"><Title text="{= ${scorerPosition} ? ${scorerPosition} + 'º' : '—' }" level="H3" titleStyle="H2"/><Text text="{i18n>home.numbers.position}" class="ftHint"/></VBox>
+            </HBox>
+          </f:content>
+        </f:Card>
+
+        <!-- Minha evolução (#46): nota de cada jogo com a votação encerrada. O SmartChart
+             entra em evolutionBox só quando há nota: sap.viz e sap.chart são pesadas. -->
+        <f:Card id="evolutionCard">
+          <f:layoutData><f:GridContainerItemLayoutData columns="2" minRows="3"/></f:layoutData>
+          <f:header><card:Header title="{i18n>home.evolution}" subtitle="{= ${homeView>/rated} ? ${i18n>home.evolutionHint} : '' }" iconSrc="sap-icon://line-chart"/></f:header>
+          <f:content>
+            <VBox width="100%">
+              <Text id="evolutionEmpty" class="sapUiSmallMargin ftHint" wrapping="true" visible="{= !${homeView>/rated} }"
+                text="{= ${inEvaluation} ? ${i18n>home.evolutionSoon} : ${i18n>home.evolutionNone} }"/>
+              <VBox id="evolutionBox" class="sapUiTinyMargin" width="auto" visible="{homeView>/rated}"
+                busy="{= !!${homeView>/rated} &amp;&amp; !${homeView>/chartReady} }" busyIndicatorDelay="0"
+                height="{= ${homeView>/chartReady} ? 'auto' : '15rem' }"/>
+            </VBox>
+          </f:content>
+        </f:Card>
+        <!-- Pendências (#47): até 3 cobranças para pagar, as que vencem antes primeiro. -->
+        <f:Card id="chargesCard">
+          <f:layoutData><f:GridContainerItemLayoutData minRows="3"/></f:layoutData>
+          <f:header><card:Header title="{i18n>home.charges}" iconSrc="sap-icon://money-bills" press=".onGoCharges"/></f:header>
+          <f:content>
+            <VBox width="100%">
+              <List id="homeCharges" showSeparators="Inner" itemPress=".onOpenCharge"
+                noDataText="{= ${openCharges} > 0 ? ${i18n>home.chargesInReview} : ${i18n>home.chargesPaid} }"
+                items="{path: '/MyCharges', length: 3, sorter: [{path: 'dueDate'}, {path: 'createdAt'}], templateShareable: false,
+                  parameters: {select: 'ID,description,amount,dueDate,status,overdue'},
+                  filters: [{path: 'status', operator: 'EQ', value1: 'PENDING'}, {path: 'status', operator: 'EQ', value1: 'REJECTED'}]}">
+                <ObjectListItem type="Navigation" title="{description}" number="{path: 'amount', formatter: '.money'}" numberUnit="R$"
+                  numberState="{= ${overdue} ? 'Error' : 'None' }">
+                  <firstStatus>
+                    <ObjectStatus text="{parts: ['dueDate', 'overdue'], formatter: '.dueText'}" state="{= ${overdue} ? 'Error' : 'None' }"/>
+                  </firstStatus>
+                </ObjectListItem>
+              </List>
+              <Link id="homeAllCharges" text="{i18n>home.chargesAll}" press=".onGoCharges" class="sapUiSmallMargin"/>
+            </VBox>
+          </f:content>
+        </f:Card>
+      </f:GridContainer>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

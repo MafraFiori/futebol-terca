@@ -19,7 +19,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # 24: o Jest só faz require() de arquivo ESM (srv/lib/auth.js, que o CAP
+          # carrega com require) a partir do Node 24.9. Produção roda bem em 22.12+.
+          node-version: 24
           cache: npm
 
       - name: Instalar dependências

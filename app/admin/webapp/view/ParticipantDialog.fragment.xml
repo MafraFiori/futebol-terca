@@ -1,0 +1,40 @@
+<!-- Adicionar participante (issue #27; seção 6.8): convidado ou avulso sem login,
+     incluído pelo admin. O responsável recebe a cobrança; "Sem cobrança" não
+     cobra ninguém. Não conta no limite por jogador nem espera o prazo: entra se
+     há vaga, senão vai para a fila. Campos num modelo JSON ("participant"),
+     gravados pela action addParticipant (por isso não é SmartForm). -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+  <Dialog id="participantDialog" title="{i18n>participant.title}" contentWidth="26rem" stretch="{device>/system/phone}">
+    <form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12"
+      singleContainerFullSize="false">
+      <Label text="{i18n>participant.name}" required="true" labelFor="participantName"/>
+      <Input id="participantName" value="{participant>/name}" maxLength="120" valueState="{participant>/nameState}"
+        valueStateText="{i18n>participant.nameRequired}" liveChange=".onParticipantNameChange"/>
+      <Label text="{i18n>participant.phone}" labelFor="participantPhone"/>
+      <Input id="participantPhone" value="{participant>/phone}" type="Tel" maxLength="20"/>
+      <Label text="{i18n>participant.position}" visible="{participant>/isMatch}"/>
+      <SegmentedButton id="participantPosition" selectedKey="{participant>/position}" visible="{participant>/isMatch}">
+        <items>
+          <SegmentedButtonItem key="OUTFIELD" text="{i18n>participant.outfield}"/>
+          <SegmentedButtonItem key="GOALKEEPER" text="{i18n>participant.goalkeeper}"/>
+        </items>
+      </SegmentedButton>
+      <Label text="{i18n>participant.host}" labelFor="participantHost"/>
+      <Select id="participantHost" items="{participant>/hosts}" selectedKey="{participant>/hostId}" forceSelection="true" width="100%">
+        <core:Item key="{participant>ID}" text="{participant>label}"/>
+      </Select>
+      <Label text="{i18n>participant.tier}" visible="{participant>/showTiers}" labelFor="participantTier"/>
+      <Select id="participantTier" items="{participant>/tiers}" selectedKey="{participant>/tierId}" visible="{participant>/showTiers}"
+        forceSelection="true" width="100%">
+        <core:Item key="{participant>ID}" text="{participant>label}"/>
+      </Select>
+    </form:SimpleForm>
+    <Text text="{i18n>participant.hint}" wrapping="true" class="sapUiSmallMarginBeginEnd sapUiSmallMarginBottom"/>
+    <beginButton>
+      <Button id="btnParticipantSave" text="{i18n>participant.save}" type="Emphasized" press=".onSaveParticipant"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCloseParticipant"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

@@ -1,0 +1,54 @@
+# Renovação do banco gratuito do Render (issue #37; seção 9.5): APAGA o banco e
+# cria outro com os mesmos dados. O app fica em manutenção de 5 a 10 minutos.
+#
+# Manual: Actions → Renovar banco → Run workflow → digite RENOVAR.
+# Sozinho: só se a variável de repositório AUTO_ROTATE_DB for "true"; aí renova de
+# madrugada, a partir do 22º dia de vida do banco e longe de terça.
+name: Renovar banco
+
+on:
+  schedule:
+    - cron: '23 6 * * *' # 03h23 em Brasília
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'O banco atual será apagado e recriado. Digite RENOVAR'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banco # nunca junto com o backup
+
+jobs:
+  rotate:
+    if: (github.event_name == 'schedule' && vars.AUTO_ROTATE_DB == 'true') || inputs.confirmar == 'RENOVAR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Manutenção, dump e teste de restauração
+        id: prepare
+        run: node scripts/render-db.js prepare "futebol-renovacao-$(date -u +%Y%m%d-%H%M).dump.gpg"
+      - name: Guardar o dump criptografado
+        if: steps.prepare.outputs.due == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: renovacao-${{ github.run_id }}-${{ github.run_attempt }}
+          path: '*.dump.gpg'
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Trocar o banco
+        if: steps.prepare.outputs.due == 'true'
+        run: node scripts/render-db.js swap
+      - name: Tirar da manutenção se falhou antes de apagar
+        if: failure() || cancelled()
+        run: node scripts/render-db.js resume

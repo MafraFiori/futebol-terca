@@ -1,0 +1,9 @@
+<!-- Criar evento vinculado (issue #25): escolhe o tipo social (ex.: Churrasco);
+     o evento nasce no mesmo dia e local, começando quando o jogo termina. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <SelectDialog id="linkedEventDialog" title="{i18n>event.createLinked}" noDataText="{i18n>event.noSocialTypes}"
+    items="{path: '/EventTypes', filters: [{path: 'category', operator: 'EQ', value1: 'SOCIAL'}, {path: 'active', operator: 'EQ', value1: true}], sorter: {path: 'name'}, parameters: {select: 'ID,name,icon,color'}}"
+    confirm=".onConfirmLinked" growing="false">
+    <StandardListItem title="{name}" icon="{= ${icon} || 'sap-icon://appointment' }" iconInset="false"/>
+  </SelectDialog>
+</core:FragmentDefinition>

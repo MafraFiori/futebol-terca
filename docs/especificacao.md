@@ -1,7 +1,7 @@
 # Especificação Técnica — App "Futebol de Terça"
 
 - **Stack:** SAP CAP (Node.js) · SAPUI5 Fiori **freestyle** com **Smart Controls** (OData V2) · PostgreSQL · Render · GitHub
-- **Versão:** 1.4 (versão para início do desenvolvimento) · **Data:** 13/11/2026
+- **Versão:** 1.5 (versão para início do desenvolvimento) · **Data:** 13/11/2026
 - **Mudança da v0.2:** frontend deixa de usar Fiori Elements e passa a ser Fiori freestyle (XML views + controllers próprios), com smart controls para toda exibição e entrada de dados.
 - **Mudança da v0.3:** onde não há smart control adequado, a interface usa controles visuais do SAPUI5 (cards, tiles, avatares, estrelas, barras de progresso, ilustrações) para ficar mais amigável, principalmente no celular. Ver decisão D2 e seção 6.0.1.
 - **Mudança da v1.0:** decisões fechadas (seção 1.5): plano gratuito, e-mail via API do Gmail, jogo e churrasco independentes, **convidados** trazidos por jogadores, jogador avulso com diária, votação só de quem confirmou, inadimplência só com lembrete.
@@ -9,6 +9,7 @@
 - **Mudança da v1.2:** banco definido como **Render Postgres Free**, com rotina de renovação a cada 30 dias (seção 9.5).
 - **Mudança da v1.3:** **cadastro de eventos genérico** (seção 7.0.1): tipos configuráveis (jogo, churrasco, confraternização de fim de ano, outros), valor por pessoa com faixas de preço (jogador, convidado, criança), rateio de custo total ou gratuito, eventos independentes ou vinculados ao jogo.
 - **Mudança da v1.4:** **dia do jogo** com check-in e **sorteio de times** equilibrado e configurável (seção 7.0.2); **artilharia e assistências** lançadas pelos jogadores, com rankings (seção 7.0.3).
+- **Mudança da v1.5:** **sem arquivos CSV**: opções de status/tipo **prefixadas no campo** com `enum` (como valores fixos de domínio no ABAP); padrões de configuração como `default` no campo; dados iniciais e de exemplo por seed em código (seção 4.0).
 
 ---
 
@@ -68,6 +69,7 @@ Senhas serão armazenadas com **hash (bcrypt)**, então é impossível (e insegu
 | 10 | Eventos | Tipos de evento cadastráveis pelo admin; cobrança por pessoa (com faixas), rateio ou gratuita; evento social independente ou vinculado ao jogo (seção 7.0.1) |
 | 11 | Sorteio de times | No dia do jogo, só entre quem fez check-in; modo equilibrado por padrão (força = rating), jogadores por time configuráveis, variedade e transparência (seção 7.0.2) |
 | 12 | Artilharia/assistências | Lançadas pelo próprio jogador, assistência creditada a quem foi indicado, contestação em 24h; rankings por temporada (seção 7.0.3) |
+| 13 | Listas de valores | `enum` no próprio campo (sem tabela, sem CSV); dropdown via entidade genérica `FixedValues` lida do modelo; mudar opções = PR + deploy (seção 4.0) |
 | 9 | Configurabilidade | Toda regra que pode variar é parâmetro na Central de Configurações (seção 7.0), sem valor fixo no código |
 
 ---
@@ -141,9 +143,24 @@ Sem SAP Launchpad, não existe o Notification Center do Fiori. Proposta em camad
 3. **(Fase 2) Web Push** com os apps instaláveis como PWA (service worker + VAPID, lib `web-push`).
 4. Botão "Compartilhar no WhatsApp" com texto pronto (deep link `wa.me`), sem integração paga.
 
+- **Como ficou (#23):**
+  - **`notify()`:** todo aviso passa por `notify(jogadores, tipo, { title, text, link, vars })` em `srv/lib/notify.js`. A regra do tipo (`NotificationRules`, uma linha por tipo, chave = tipo) decide entre o sino do app (`Notifications`, agora com `type`), o e-mail, ou os dois.
+  - **Fila de e-mails:** o e-mail entra na fila `EmailOutbox` dentro da transação da ação e só sai depois que ela grava: a ação não espera o provedor, e se ela falhar ninguém recebe aviso falso. A fila é esvaziada ao fim da ação, por um timer de 5 min e, depois, pelo job da #36.
+  - **Horário silencioso:** dentro dele (`quietHoursStart`/`quietHoursEnd`, no fuso do grupo, podendo virar a meia-noite), o e-mail espera o fim; o aviso no app sai na hora.
+  - **Falha no envio:** tenta de novo (até 5 vezes, com intervalo crescente). Os enviados ficam 30 dias na fila e saem.
+  - **Quem recebe e-mail:** só jogador ativo.
+  - **Convite e redefinição de senha:** não passam pela fila nem pela matriz. Saem na hora, porque o link tem token e prazo, mas usam os modelos editáveis.
+  - **Modelos (`EmailTemplates`, chave = tipo):** o corpo é texto simples, com parágrafos separados por linha em branco e as variáveis `{{nome}}`, `{{grupo}}`, `{{titulo}}`, `{{data}}`, `{{local}}`, `{{prazo}}`, `{{valor}}`, `{{motivo}}`, `{{quem}}`, `{{validade}}` e `{{link}}`, e não HTML. O layout (cores, botão) é do app. Variável desconhecida é recusada ao salvar. Parágrafo cujas variáveis vieram vazias some (ex.: "Motivo: {{motivo}}" sem motivo).
+  - **Padrões:** o seed cria 10 regras e 12 modelos, sem sobrescrever o que o admin mudou. Tudo vai para o app; e-mail para novo jogo, cobrança, pagamento aprovado e rejeitado (a rejeição pede ação do jogador). O tipo `CONFIRMATION_REMINDER` já tem regra e modelo; quem o dispara é o job da #36.
+  - **Admin:** Configurações → **Notificações** tem a matriz editável na tabela e os modelos, com **Enviar teste para mim** e **Restaurar padrão**. Toda mudança vai para a auditoria.
+  - **Jogador:** o sino no cabeçalho mostra as não lidas (`$count`), atualizado a cada troca de tela e a cada minuto. A tela Notificações tem **Marcar como lida**, **Marcar todas**, e tocar na linha marca como lida e abre o link.
+
 ### 3.5 PIX
 - O admin cadastra chaves PIX (`PixKeys`) e escolhe qual chave usar para **mensalidade** (configuração geral) e para **cada churrasco** (no evento).
 - Para cada cobrança, o backend gera o **BR Code estático "copia e cola"** (padrão EMV do Banco Central: chave, valor, nome do recebedor, cidade, txid e CRC16) em `srv/lib/pix.js`, e uma imagem de **QR Code** (lib `qrcode`) exposta por endpoint `GET /pix/qrcode/:chargeId.png`.
+  - O código é gerado uma vez (`chargePix` ao criar a cobrança, ou no primeiro pedido do QR) e **gravado** em `Charges.txid`, `pixCopyPaste` e `qrCodeUrl`: mudar depois a chave, o nome ou a cidade não altera um PIX já enviado (mesma regra de "sem efeito retroativo" da seção 7.0).
+  - Nome e cidade vão sem acento, em maiúsculas e só com letras, números e espaço. A chave vai no formato do DICT (CPF/CNPJ só números, telefone `+55…`, e-mail e aleatória em minúsculas). `txid` = `FT` + 23 caracteres do ID da cobrança.
+  - O QR só é servido ao dono da cobrança ou a um admin (outros recebem 404) e só enquanto ela pode ser paga (`PENDING`, `REPORTED`, `REJECTED`).
 - Fluxo: jogador paga no app do banco → anexa o **comprovante** → status `INFORMADO` → admin aprova/rejeita.
 - **Fase 2 (opcional):** integrar um PSP com PIX dinâmico e webhook (ex.: Mercado Pago, Efí, Asaas) para baixa automática, eliminando a aprovação manual.
 
@@ -155,38 +172,112 @@ O Web Service gratuito do Render dorme após 15 min sem tráfego e leva cerca de
 | Job | Quando roda (configurável) | O que faz |
 |---|---|---|
 | `gerarAgenda` | Diário | Cria/publica os próximos jogos (e churrascos) conforme a recorrência configurada |
-| `gerarMensalidades` | Dia configurado do mês | Cria cobranças `MENSALIDADE` para mensalistas ativos |
+| `gerarMensalidades` | Dia configurado do mês | Cria cobranças `MENSALIDADE` para mensalistas ativos. Idempotente: quem já tem cobrança da competência, em qualquer status, não ganha outra (cancelar = dispensar do mês). Mesma função da action do admin `generateMonthlyFees(referenceMonth)` (#18) |
 | `lembretesVencimento` | Diário, respeitando dias antes/depois e horário silencioso | Avisa cobranças vencendo / vencidas |
 | `lembreteConfirmacao` | X horas antes do prazo | Lembra quem não respondeu ao jogo de terça |
 | `fecharConfirmacoes` | No prazo do evento | Fecha lista, promove lista de espera (jogadores do grupo primeiro, depois convidados) e gera as cobranças dos convidados promovidos |
-| `abrirVotacao` / `encerrarVotacao` | X horas após o jogo / fim da janela |
+| `abrirVotacao` / `encerrarVotacao` | X horas após o jogo / fim da janela | Controla a janela de votação e recalcula ratings |
+| `encerrarEventosSociais` | Dia seguinte ao evento | Marca o churrasco como realizado |
 | `aplicarRegrasInadimplencia` | Diário (só se o bloqueio ou a multa estiverem ligados) | Marca bloqueios e gera multas conforme os parâmetros |
-| `limparComprovantes` | Mensal | Apaga comprovantes além da retenção configurada | Controla a janela de votação e recalcula ratings |
+| `limparComprovantes` | Mensal | Apaga comprovantes além da retenção configurada |
+| `avisarExpiracaoBanco` | Dias 20, 23 e 25 de vida do banco | Avisa os admins (seção 9.5) |
+
+**Como ficou (#36): jobs**
+- **Uma chamada só:** `.github/workflows/jobs.yml` chama `POST /jobs/tick` de hora em hora (no minuto 7, porque o minuto 0 é o mais disputado do GitHub), com `X-Job-Secret` comparado em tempo constante. Sem o segredo, 401. A resposta traz só os nomes dos jobs, porque o log do workflow é público; o erro completo fica no log do Render e em `JobRuns`.
+- **Não duplica:** jobs diários e mensais guardam em `JobRuns` o dia ou mês já feito; os de evento têm a marca no próprio evento (`reminderSentAt`, `deadlineHandledAt`, `votingOpenUntil`, `votingClosedAt`). Mudar o prazo para o futuro libera de novo o lembrete e o fechamento.
+- **Falha isolada:** cada job (e cada evento) tem a própria transação. Um erro não para os outros, mas a resposta vira 500 e o workflow fica vermelho.
+- **Horário silencioso:** os jobs diários esperam o primeiro tick depois dele. Nos de evento, só o e-mail espera.
+- **gerarAgenda:** cria `weeksAhead` jogos a partir do próximo dia padrão. Pula a data que já tem jogo, **inclusive cancelado** (cancelar é dizer que não tem jogo), e a que já passou do prazo de confirmação. Se o jogo for **excluído**, ele é criado de novo: para não ter jogo numa semana, cancele.
+- **gerarMensalidades:** não gera sem valor definido nem quando o vencimento do mês já passou (a cobrança nasceria vencida); nesse caso o admin gera pela tela. Se o dia de gerar é depois do dia de vencer, a mensalidade é a do mês seguinte.
+- **lembretesVencimento:** um aviso por jogador, somando as cobranças. Cobrança já informada (esperando aprovação) não é lembrada.
+- **fecharConfirmacoes:** no prazo, a fila ocupa as vagas. A lista só **fecha** se "permitir confirmar após o prazo" estiver desligado ou se o evento for rateio (para cobrar a parte de cada um).
+- **abrirVotacao:** com votação desligada, menos de 2 jogadores confirmados ou jogo terminado há mais de 3 dias, o jogo só passa a realizado.
+- `aplicarRegrasInadimplencia` virou `aplicarMultas` e `registrarFaltas` (#35); o bloqueio é calculado na hora, sem job.
 
 ---
 
 ## 4. Modelo de dados (CDS)
 
+### 4.0 Valores fixos nos campos (enum) e carga inicial (sem CSV)
+
+**Decisão:** as opções de cada campo de status/tipo ficam **prefixadas na definição do campo** com `enum`, como os valores fixos de um domínio no ABAP. Não há tabela de valores nem arquivo CSV.
+
+**Como funciona (validado no CAP com `@sap/cds` 10)**
+- **Definição:** cada lista é um `type ... enum` (bloco abaixo), com o texto de exibição em `@title`. O campo usa o tipo: `status : PlayerStatus default 'CONVIDADO' @assert.range;`. No banco é uma coluna texto comum (`status`).
+- **Validação automática:** com `@assert.range`, o CAP recusa valores fora da lista (erro `ASSERT_ENUM`, informando os valores permitidos).
+- **Dropdown nos smart controls:** o SmartField precisa de uma lista de valores OData. Cada serviço expõe uma entidade genérica **`FixedValues`** (`@cds.persistence.skip`, somente leitura), cujo handler lê os enums do próprio modelo (`cds.model`). Não existe tabela física. No campo:
+  ```cds
+  annotate AdminService.Players with {
+    status @Common: { Text: status_text, TextArrangement: #TextOnly, ValueListWithFixedValues,
+      ValueList: { CollectionPath: 'FixedValues', Parameters: [
+        { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'PlayerStatus' },
+        { $Type: 'Common.ValueListParameterInOut',    LocalDataProperty: status, ValueListProperty: 'code' },
+        { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'text' } ] } };
+  };
+  ```
+- **Texto na tela:** a projeção do serviço declara `virtual null as status_text : String(60)`, e um handler genérico `after READ` preenche `<campo>_text` com o `@title` do enum. A tela mostra "Confirmado" em vez de `CONFIRMADO`.
+- **Código reutilizável:** `srv/lib/fixed-values.js` concentra os dois handlers (lista de valores e textos). Cada serviço só registra o helper.
+- **Mudar as opções** (incluir um status, trocar um texto) é alteração de código, com PR e deploy. Faz sentido porque a lógica depende desses códigos. O que precisa ser mutável pelo admin continua em tabelas próprias: tipos de evento, faixas de preço, chaves PIX e configurações.
+
+**Carga inicial sem CSV**
+- **Configurações (`Settings`):** os padrões da seção 7.0 ficam como `default` **no próprio campo** (ex.: `vagasLinhaPadrao : Integer default 14;`). O seed só cria a linha `ID = 1`, e o banco preenche o resto.
+- **Dados iniciais de negócio** (tipos de evento padrão, regras de notificação, modelos de e-mail): `srv/lib/seed.js`, em `cds.on('served')`. É idempotente: insere só o que falta e nunca sobrescreve alterações do admin.
+- **Dados de exemplo para desenvolvimento:** `npm run seed:demo` (`scripts/seed-demo.js`), via CQL, bloqueado com `NODE_ENV=production`.
+
 Namespace `futebol`. Todas as entidades usam `cuid` e `managed` (`createdAt`, `createdBy`, `modifiedAt`, `modifiedBy`).
 
 ```cds
 namespace futebol;
-using { cuid, managed, sap.common.CodeList } from '@sap/cds/common';
+using { cuid, managed } from '@sap/cds/common';
 
-// ---------- Code lists ----------
-entity PlayerStatus     : CodeList { key code : String(10); } // CONVIDADO (convite pendente), ATIVO, INATIVO
-entity PlayerTypes      : CodeList { key code : String(10); } // MENSALISTA, AVULSO
-entity Positions        : CodeList { key code : String(10); } // GOLEIRO, LINHA
-entity FieldRoles       : CodeList { key code : String(10); } // DEFESA, MEIO, ATAQUE (posição preferida na linha, opcional)
-entity DrawModes        : CodeList { key code : String(12); } // EQUILIBRADO, ALEATORIO, ORDEM_CHEGADA, CAPITAES
-entity GoalStatus       : CodeList { key code : String(10); } // VALIDO, PENDENTE, CONTESTADO, REJEITADO
-entity EventCategories  : CodeList { key code : String(10); } // JOGO, SOCIAL
-entity ChargeModes      : CodeList { key code : String(12); } // POR_PESSOA, RATEIO, GRATUITO
-entity EventStatus      : CodeList { key code : String(10); } // RASCUNHO, ABERTO, FECHADO, REALIZADO, CANCELADO
-entity AttendanceStatus : CodeList { key code : String(10); } // PENDENTE, CONFIRMADO, RECUSADO, ESPERA
-entity ChargeTypes      : CodeList { key code : String(12); } // MENSALIDADE, DIARIA, EVENTO (churrasco, fim de ano...), OUTRO
-entity ChargeStatus     : CodeList { key code : String(10); } // PENDENTE, INFORMADO, APROVADO, REJEITADO, CANCELADO
-entity PixKeyTypes      : CodeList { key code : String(10); } // CPF, CNPJ, EMAIL, TELEFONE, ALEATORIA
+// ---------- Valores fixos (enum no próprio campo, sem tabela e sem CSV) ----------
+// Como os valores fixos de um domínio no ABAP: as opções ficam na definição do tipo.
+// @title = texto exibido. Validação automática com @assert.range no campo.
+
+type PlayerStatus : String(10) enum {
+  @title: 'Convidado' CONVIDADO; @title: 'Ativo' ATIVO; @title: 'Inativo' INATIVO;
+};
+type PlayerType : String(10) enum {
+  @title: 'Mensalista' MENSALISTA; @title: 'Avulso' AVULSO;
+};
+type Position : String(10) enum {
+  @title: 'Goleiro' GOLEIRO; @title: 'Linha' LINHA;
+};
+type FieldRole : String(10) enum {
+  @title: 'Defesa' DEFESA; @title: 'Meio' MEIO; @title: 'Ataque' ATAQUE;
+};
+type DrawMode : String(15) enum {
+  @title: 'Equilibrado' EQUILIBRADO; @title: 'Aleatório' ALEATORIO;
+  @title: 'Ordem de chegada' ORDEM_CHEGADA; @title: 'Capitães' CAPITAES;
+};
+type GoalStatus : String(10) enum {
+  @title: 'Válido' VALIDO; @title: 'Pendente' PENDENTE; @title: 'Contestado' CONTESTADO; @title: 'Rejeitado' REJEITADO;
+};
+type EventCategory : String(10) enum {
+  @title: 'Jogo' JOGO; @title: 'Social' SOCIAL;
+};
+type ChargeMode : String(12) enum {
+  @title: 'Por pessoa' POR_PESSOA; @title: 'Rateio' RATEIO; @title: 'Gratuito' GRATUITO;
+};
+type EventStatus : String(10) enum {
+  @title: 'Rascunho' RASCUNHO; @title: 'Aberto' ABERTO; @title: 'Fechado' FECHADO;
+  @title: 'Realizado' REALIZADO; @title: 'Cancelado' CANCELADO;
+};
+type AttendanceStatus : String(10) enum {
+  @title: 'Pendente' PENDENTE; @title: 'Confirmado' CONFIRMADO; @title: 'Recusado' RECUSADO; @title: 'Lista de espera' ESPERA;
+};
+type ChargeType : String(12) enum {
+  @title: 'Mensalidade' MENSALIDADE; @title: 'Diária' DIARIA; @title: 'Evento' EVENTO; @title: 'Outro' OUTRO;
+};
+type ChargeStatus : String(10) enum {
+  @title: 'Pendente' PENDENTE; @title: 'Em análise' INFORMADO; @title: 'Aprovado' APROVADO;
+  @title: 'Rejeitado' REJEITADO; @title: 'Cancelado' CANCELADO;
+};
+type PixKeyType : String(10) enum {
+  @title: 'CPF' CPF; @title: 'CNPJ' CNPJ; @title: 'E-mail' EMAIL; @title: 'Telefone' TELEFONE; @title: 'Aleatória' ALEATORIA;
+};
+// Uso nos campos (vale para todos):  status : PlayerStatus default 'CONVIDADO' @assert.range;
+// Onde o modelo abaixo diz "Association to PlayerStatus", leia "PlayerStatus @assert.range" (coluna simples, ex.: status).
 
 // ---------- Jogadores ----------
 entity Players : cuid, managed {
@@ -299,7 +390,7 @@ entity Settings : managed {
   // Infra (somente leitura na tela)
   dbCriadoEm : Date;
 }
-// Os padrões ficam em db/data/futebol-Settings.csv (seção 7.0), não no código.
+// Os padrões da seção 7.0 vão como `default` em cada campo; o seed só cria a linha ID = 1 (seção 4.0).
 
 entity NotificationRules : cuid {   // matriz tipo de aviso x canal
   tipo   : String(30);   // NOVO_EVENTO, LEMBRETE_CONFIRMACAO, COBRANCA, PAGAMENTO_APROVADO, VOTACAO_ABERTA, PROMOVIDO_ESPERA...
@@ -542,12 +633,12 @@ entity AuditLog : cuid, managed {
 ### 5.2 `PlayerService` (`@requires: 'Player'`) — `/odata/v2/player`
 | Entidade / ação | Detalhe |
 |---|---|
-| `Me` (projeção de `Players` filtrada por `$user`) | Somente leitura, exceto telefone/foto/apelido. CPF mascarado (`***.456.789-**`) |
+| `Me` (projeção de `Players` filtrada por `$user`) | Somente leitura, exceto telefone, foto, apelido e posição (a posição, até 2 horas antes de cada jogo; seção 6.7). CPF mascarado (`***.456.789-**`) |
 | `action alterarSenha(atual, nova)` | |
 | `MyEvents` (projeção de `Attendances` + evento) | Próximos eventos e respostas |
 | `action confirmar()` / `recusar()` (bound em `MyEvents`) | Respeita prazo e vagas; sem vaga → `ESPERA` com posição na fila. Recusar libera vaga e promove o 1º da fila (com notificação) |
 | `action confirmar(priceTierId)` em evento `SOCIAL` (churrasco, fim de ano...) | Independente do jogo. `POR_PESSOA`: cria `Charge` tipo `EVENTO` com o valor da faixa e o PIX do evento e devolve a cobrança. `RATEIO`: só registra; as cobranças nascem no `fecharLista()`. `GRATUITO`: sem cobrança. Recusar antes do evento cancela a cobrança pendente |
-| `action confirmar()` em `JOGO` por jogador **avulso** | Cria `Charge` tipo `DIARIA` (valor `Settings.valorDiariaAvulso`, PIX `pixDiaria`). Recusar antes do prazo cancela a cobrança |
+| `action confirmar()` em `JOGO` por jogador **avulso** | Cria `Charge` tipo `DIARIA` (valor `Settings.valorDiariaAvulso`, PIX `pixDiaria`). Recusar antes do prazo cancela a cobrança. Detalhes (#18): a diária nasce só com a vaga garantida (na fila não; ao ser promovido, sim), usa a chave e o prazo de pagamento copiados para o evento, não é criada em jogo `GRATUITO` nem com a diária "a definir", e reconfirmar com uma diária ainda aberta não cria outra. Depois do prazo, desistir mantém a cobrança. A resposta traz `chargeId` e `chargeAmount` para o app oferecer o pagamento |
 | `MyGuests` + `action adicionarConvidado(eventId, nome, telefone, posicao)` / `removerConvidado()` | Até `maxConvidadosPorJogador` por evento. Se `convidadosSoAposPrazo`, o convidado entra em `ESPERA` e só é promovido depois do prazo, se sobrar vaga (jogadores do grupo têm prioridade). Gera cobrança `DIARIA_CONVIDADO` ou `CHURRASCO_CONVIDADO` **no nome de quem convidou** quando a vaga é garantida |
 | `MyCharges` | Cobranças do jogador, com `pixCopiaECola` e `qrCodeUrl` |
 | `action informarPagamento(comprovante)` | `PENDENTE/REJEITADO → INFORMADO`; notifica admins |
@@ -564,6 +655,23 @@ entity AuditLog : cuid, managed {
 - `confirmar()`: se `bloquearInadimplente` estiver ligado e o jogador tiver cobrança vencida há mais de `toleranciaBloqueioDias` e acima de `valorMinimoBloqueio`, a confirmação é recusada com a mensagem "Regularize suas pendências para confirmar" e um link para o Financeiro. O mesmo vale para churrasco/votação se `bloquearChurrasco`/`bloquearVotacao` estiverem ligados. Também é recusada se o jogador estiver com `suspensoAte` futuro (faltas).
 - Prazo, vagas, lista de espera, convidados, só-churrasco e desistência seguem os switches do grupo **Presença/Convidados**.
 - O app mostra antes do clique o motivo de um botão estar desabilitado (ex.: "Confirmação encerrada às 16h"), usando `PublicSettings` e campos calculados do evento.
+
+- **Como ficou (#27): convidados**
+  - **Levar convidado** (`PlayerService.addGuest`, regras em `srv/lib/guests.js`):
+    - Só quem confirmou presença no evento leva convidado: a cobrança sai no nome dele.
+    - Limite: o `maxGuests` do evento (copiado da configuração ou do tipo ao criar; 0 = não aceita), contando os convidados confirmados ou na fila. Os switches `guestsInGames` / `guestsInBarbecue` valem na hora.
+    - Vaga: as mesmas regras do **Vou** (prazo, vagas por posição, fila). Com `guestsOnlyAfterDeadline` ligado e o evento com vagas limitadas, o convidado entra na fila até o prazo, mesmo com vaga livre.
+    - O mesmo convidado (`Guests`) vale para mais de um evento: no **Ambos** o app chama `addGuest` no jogo e, com o `guestId` devolvido, no evento social vinculado.
+  - **Fila:** quando abre vaga, sobe primeiro o jogador do grupo e depois o convidado. Antes do prazo (com a regra ligada), o convidado não sobe. **Fechar lista** preenche as vagas que sobraram com a fila (grupo primeiro, depois convidados) antes de ratear; o job `fecharConfirmacoes` da #36 vai chamar a mesma função (`fillSpots`).
+  - **Cobrança no nome de quem convidou**, só quando a vaga é garantida:
+    - Jogo: diária do convidado (`guestGameFee`; vazia = a do avulso), uma cobrança `PER_GAME` por convidado, ligada à presença dele (`Charges.attendance`). Tirar o convidado até o prazo cancela; depois do prazo, fica (como a diária do avulso).
+    - Evento social por pessoa: a faixa de convidado escolhida entra na conta do anfitrião (`syncCharges`, #26). Sem escolha, vale a primeira faixa de convidado.
+    - Rateio: o convidado divide o custo ao fechar a lista.
+    - `chargeHost` desligado: o convidado não é cobrado e, no rateio, não entra na divisão.
+  - **Tirar convidado** (`MyGuests.removeGuest`): segue a regra de desistência do evento. A vaga vai para a fila. Quando o anfitrião desiste, os convidados dele saem junto.
+  - **Admin:** **Adicionar participante** (`Events.addParticipant`) com responsável pela cobrança ou **Sem cobrança** (`Guests.invitedBy` vazio). Não conta no limite por jogador nem espera o prazo: entra se há vaga, senão vai para a fila. Quem entra sem cobrança não divide o rateio. **Tirar convidado** fica na lista de presenças, que mostra "Fulano (convidado de Beltrano)". As duas ações vão para a auditoria.
+  - **Quem vai** mostra o convidado com a coluna **Convidado de**. A votação continua só com jogadores cadastrados.
+  - **Diálogo:** o "+ Levar convidado" usa `SimpleForm` com modelo JSON em vez de `SmartForm`, porque o convidado não é uma entidade editável do serviço: a gravação é a action. O `SegmentedButton` **Jogo / Churrasco / Ambos** só aparece quando o evento tem par vinculado, e a opção fica desabilitada (com o motivo) se o jogador não confirmou o outro evento.
 
 **Regras de votação**
 - Só vota e só é votado jogador cadastrado com `Attendance.status = CONFIRMADO` no jogo. Convidados não votam nem são votados.
@@ -662,7 +770,9 @@ Página `f.DynamicPage` com `f.GridContainer` de cards (layout responsivo: 1 col
 - **Card "Próximo jogo"** (`f.Card`) — se o próximo evento for só churrasco, o mesmo card aparece com o tema do churrasco: data por extenso ("Terça, 18/11 · 20h"), local com link para mapa, contagem regressiva, `ProgressIndicator` de vagas, `AvatarGroup` dos confirmados e `SegmentedButton` **Vou / Não vou**. Se houver churrasco no dia, uma faixa no rodapé do card com o mesmo botão para o churrasco.
 - **Cards de KPI** (`GenericTile` + `NumericContent`): **Pendências** (R$, vermelho se > 0, navega para Financeiro), **Presença** (% no ano), **Votação** (badge "Vote agora!" quando aberta).
 - **Card "Minha evolução":** `SmartChart` de linha sobre `MyMatchRatings`.
+  - **Como ficou (#46):** `MyMatchRatings` é uma projeção de `GameRatings` filtrada por `$user`: só votação encerrada, sem quantos votaram nem quem. Enquanto o jogador está em avaliação, vem vazia, como o rating: as notas por jogo revelariam a média que o app ainda esconde. As bibliotecas de gráfico só são baixadas se há nota. Escala fixa de 0 a 5 e a nota escrita em cada ponto, para funcionar com um jogo só. `ratingVisibility` continua sem efeito: ele é sobre ver o rating **dos outros**, e aqui cada um só vê o seu.
 - **Card "Pendências financeiras":** `SmartTable` compacta (até 3 linhas) de `MyCharges` pendentes, com link "Ver todas".
+  - **Como ficou (#47):** uma `List` no lugar da `SmartTable`, que é pesada para três linhas num card. Mostra cobranças `PENDING` e `REJECTED`, a que vence antes primeiro, com a vencida em vermelho. Em análise não entra na lista: o card diz que o pagamento está sendo conferido.
 - Estado vazio: `IllustratedMessage` "Nenhum jogo marcado ainda".
 
 ### 6.4 Agenda e presença
@@ -685,6 +795,7 @@ Pensada para ser rápida no celular, logo depois do jogo.
 - **Enviar votos** fica habilitado quando todos estiverem avaliados. Usa o grupo deferido + `callFunction('/enviarVotos')`, depois mostra `IllustratedMessage` "Votos enviados! Resultado em 48h".
 - Votação fechada ou já enviada: `IllustratedMessage` correspondente.
 - Exceção consciente à regra "dados → smart control": a cédula é uma interação, não uma tabela de dados, e uma SmartTable com estrelas fica pouco usável no celular.
+- **Como ficou (#22):** **Abrir votação** (admin, no detalhe do jogo, depois do horário de início) marca o jogo como Realizado, abre a janela de `votingWindowHours` e cria uma cédula (`Ballots`) para cada confirmado cadastrado, com um item por colega confirmado (sem ele mesmo), e avisa cada um por notificação. As notas ficam como rascunho em `BallotItems`, que só o dono lê e edita, e podem ser mudadas até o envio. **Enviar** confere se todos foram avaliados e se há no máximo um craque. Depois grava os votos em `Votes`, embaralhados, sem `createdAt` e, com `anonymousVotes` ligado, também sem o votante, e apaga o rascunho: nem o banco liga a nota a quem deu. **Encerrar votação** (admin) apaga os rascunhos não enviados e recalcula `Players.rating` e `totalGames` pelo método das configurações (média das médias por jogo, média simples ou últimos N jogos). As notas da partida só aparecem depois de encerrada, e só os agregados por jogador (média, votos, votos de craque). Quem ainda não tem o mínimo de jogos avaliados aparece "em avaliação", sem nota. Ficam para depois: abrir e encerrar sozinho no horário (job da #36) e o `blockVoting` de inadimplente, porque ainda não há regra de inadimplência.
 
 ### 6.5.1 Dia do jogo e pós-jogo (visão do jogador)
 - **Dia do jogo (`GameDay.view.xml`):** botão grande **Cheguei** (na janela de check-in), lista de quem já chegou em ordem de chegada (`Avatar` + número) e, depois de publicados, o card **Times de hoje**: uma coluna por time com a cor do colete, jogadores, goleiro e força média. O próprio time fica destacado. O organizador do dia vê na mesma tela os botões de check-in, **Sortear**, **Trocar** e **Publicar** (seção 7.0.2).
@@ -697,10 +808,15 @@ Pensada para ser rápida no celular, logo depois do jogo.
   - Seção **Dados:** `SmartForm` (descrição, tipo, competência/evento, vencimento, valor, status com criticality, motivo da rejeição).
   - Seção **Pagar com PIX** (card em destaque): valor grande, `Image` com o QR Code, campo com o **PIX copia e cola** e botão **Copiar** (`navigator.clipboard` + `MessageToast` "Código copiado, cole no app do seu banco"), favorecido e chave. Passo a passo em 3 etapas com ícones: *Copie → Pague no banco → Envie o comprovante*.
   - Seção **Comprovante:** `sap.m.upload.UploadSet` (exceção D2) enviando para a media stream `Charges(id)/comprovante` (PUT); depois `callFunction('/informarPagamento')`.
+  - **Como ficou (#19):** o comprovante usa rotas próprias em vez da media stream do OData: `PUT /charges/:id/receipt` (só o dono, só com a cobrança `PENDING`/`REJECTED`, até 1 MB, JPG/PNG/WebP/PDF conferidos pela assinatura do arquivo) e `GET /charges/:id/receipt` (dono e admins). Assim o limite de tamanho, a checagem do conteúdo e quem pode ver ficam num lugar só (`srv/lib/receipts.js`), reaproveitado pela tela de aprovação (#20). O `UploadSet` só escolhe o arquivo; o app reduz a foto no navegador (JPEG, lado maior até 1600 px, ~200 KB) e envia. `informPayment()` exige comprovante quando `requireReceipt` está ligado e avisa os admins ativos. A página abre direto em **Pagar com PIX** quando a cobrança está em aberto.
 
 ### 6.7 Notificações e perfil
 - **Notificações:** `SmartTable` de `Notifications` com botões **Marcar como lida** e **Marcar todas**; clique na linha navega para o `link` interno.
 - **Perfil:** `SmartForm` editável (apelido, telefone, posição) + foto via `UploadSet` + botão **Alterar senha** (`Dialog`).
+  - **Como ficou (#45):** `Me` aceita UPDATE só na própria linha e só em apelido, telefone e posição; os outros campos são `@readonly`, e o que vier neles é ignorado. Regras em `srv/lib/profile.js`.
+    - **Posição até 2 horas antes do jogo:** a mudança vale na hora para os próximos jogos que começam em mais de 2 horas e ainda não têm times. Vagas e fila do jogo são por posição: quem está **confirmado** só muda se há vaga na posição nova (a antiga vai para a fila); sem vaga, continua como estava naquele jogo e não perde o lugar. Quem está **na fila** sai da antiga e entra no fim da nova. O perfil mostra em quais jogos a posição não mudou e por quê (`Me.positionNote`), e a troca vai para a auditoria.
+    - **Foto:** `PUT`/`DELETE /me/photo` (a própria) e `GET /players/:id/photo` (quem está logado), só imagem e até 1 MB. O app reduz para cerca de 40 KB. `Players.photoUrl` guarda o endereço, novo a cada troca: o navegador pode guardar a imagem, e sem foto o campo fica vazio e o avatar mostra as iniciais. A foto aparece em todos os avatares dos dois apps.
+    - **Senha:** diálogo próprio que pede a senha atual (`AuthService.changePassword`).
 
 ---
 
@@ -720,6 +836,25 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 | **Caixa** | `Cashflow.view.xml` | `SmartTable` editável de `Expenses` + `SmartChart` entradas x saídas por mês + `SmartForm` com o saldo (view `Balance`). Filtro por churrasco para a prestação de contas |
 | **Configurações** | `Settings.view.xml`, `PixKeys.view.xml`, `EmailTemplates.view.xml` | **Central de Configurações** (seção 7.0): todos os parâmetros por grupo, chaves PIX, regras de notificação, modelos de e-mail e histórico de alterações |
 | **Auditoria** | `Audit.view.xml` | `SmartFilterBar` (ação, usuário, período) + `SmartTable` só leitura |
+
+- **Como ficou (#44):** a tela lê `AdminService.AuditEntries`, uma view só de leitura sobre o `AuditLog` com o nome de quem fez (sem jogador por trás, como nos jobs, aparece **Sistema**). O conteúdo cru de `details` não sai do servidor: `srv/lib/audit-log.js` monta o **Registro** (jogador, evento, cobrança...) e os detalhes em português, trocando IDs por nomes e códigos por textos. O texto de cada ação é o `@title` do tipo `AuditActions`; código novo sem texto quebra o teste. Filtros: ação, quem (só quem já aparece) e período, que é um `DateRangeSelection` próprio porque o filtro padrão de data e hora pediria também a hora. Tocar na linha abre os detalhes.
+  - **Cadastro de jogadores e eventos:** criar, editar e apagar pelo admin também gera registro (`auditChanges`, em `srv/lib/audit.js`). A edição grava só os campos que mudaram, com o antes e o depois, lidos do banco: entra também o que o servidor ajustou junto, como o prazo ao mudar a data. Salvar sem mudar nada não registra. O CPF vai mascarado. Mudar uma faixa de preço conta como edição do evento, e os jogos criados pelo job aparecem como "Sistema".
+
+- **Como ficou (#20):** as ações `approve()`, `reject(reason)` e `cancel(reason)` são do `AdminService.Charges` (`srv/lib/payment-actions.js`). Cada uma só muda a cobrança se ela ainda estiver no status esperado (update condicional); se outro admin mexeu antes, volta 409 e a tela avisa. Rejeitar exige motivo, porque o jogador vê o texto. Em massa, o app manda uma chamada por cobrança no mesmo `$batch`, cada uma no seu changeset: as que falham não desfazem as outras, e o resumo diz quais falharam e por quê. Aprovar também vale para cobrança `PENDING`/`REJECTED` (pagamento em dinheiro, sem comprovante). A nova cobrança avulsa e as mensalidades geradas já saem com o PIX copia e cola e avisam o jogador. Toda ação vai para a auditoria. Cobranças não se editam nem se apagam pelo OData (405): corrigir é cancelar e criar outra.
+
+- **Como ficou (#21):** o mês de cada entrada e saída é gravado como texto (`cashMonth`, AAAA-MM): na cobrança, o mês da aprovação no fuso do grupo; na despesa, o da data dela. As views `CashflowEntries` (cobranças aprovadas + despesas, uma linha cada, com mês e evento) e `Balance` (arrecadado − despesas) somam sem funções de data, que mudam entre SQLite e Postgres. `CashflowEntries` é agregável: o `SmartChart` e o resumo do filtro pedem só os totais e o banco soma (o adapter V2 traduz para `$apply`). O mesmo filtro (evento, mês) vale para o gráfico e para a tabela de despesas, e com filtro aparece o total só daquele evento (prestação de contas, #28). Chave PIX: o formato é conferido conforme o tipo (CPF e CNPJ com dígitos verificadores, telefone com DDD, e-mail, aleatória como UUID) e gravado como o DICT usa; chave usada em cobrança, evento ou tipo de evento não se apaga, só se desativa, e a padrão das configurações nem se desativa. O anexo da despesa usa as mesmas regras do comprovante (`PUT/GET /expenses/:id/attachment`, só admins). Menu: Configurações → Geral · Chaves PIX.
+
+- **Como ficou (#24):**
+  - **Números do topo:** `DashboardKpis` (uma linha, ID = 1) e o top 5 (`TopPlayers`) são calculados no servidor (`srv/lib/dashboard.js`), não numa view do banco. Dependem do "hoje" no fuso do grupo (vencidas) e do mínimo de jogos da Central de Configurações (quem está "em avaliação" fica fora do top 5).
+  - **Próximo jogo:** o jogo aberto ou com a lista fechada mais perto que ainda não começou.
+  - **Inadimplência:** cobrança pendente ou rejeitada com vencimento antes de hoje (R$, jogadores e cobranças).
+  - **Gráficos:** os `SmartChart`s usam as views agregáveis `AttendanceFacts` (um confirmado por linha, em jogo publicado) e `OpenChargeFacts` (cobranças em aberto com o mês do vencimento em texto, tirado da data com `substring`/`cast`, que valem no SQLite e no Postgres), mais o `CashflowEntries` da #21. O app manda o recorte de datas: jogos de 3 meses para trás a 2 semanas à frente, vencidas antes de hoje, caixa dos últimos 12 meses.
+  - **Cards que abrem a tela filtrada:**
+    - Aguardando aprovação → `#/pagamentos?aba=aguardando`
+    - Inadimplência → `#/pagamentos?aba=vencidas`
+    - Saldo → Caixa
+    - Próximo jogo → detalhe do evento
+    - Linha do top 5 → detalhe do jogador
 
 **Convite de jogador:** admin cadastra nome, e-mail, CPF, nascimento, tipo e posição → **Convidar** → e-mail com link `.../player/#/convite/{token}` (validade 7 dias) → jogador define a senha → status `ATIVO`.
 
@@ -813,11 +948,30 @@ Mesmos padrões da seção 6.0, com o modelo em `/odata/v2/admin`. Mesmo login (
 | | Exigir novo aceite quando a versão mudar | switch | Ligado |
 
 **Regras técnicas da configuração**
-- **Leitura centralizada:** `srv/lib/settings.js` com cache em memória, invalidado no `after('UPDATE', 'Settings')`. Nenhum handler lê constantes; todos chamam `settings.get('grupo.parametro')`.
+- **Leitura centralizada:** `srv/lib/settings.js` com cache em memória, invalidado no `after('UPDATE', 'Settings')`. Nenhum handler lê constantes; todos chamam `settings.get('<campo do Settings>')`, ex.: `settings.get('maxLoginAttempts')`. Campo com padrão nunca fica vazio (o seed completa e o AdminService recusa null).
 - **Validação no backend** (`before('UPDATE', 'Settings')`): faixas válidas (ex.: vencimento entre 1 e 28), dependências (bloqueio ligado exige tolerância definida) e chaves PIX ativas.
 - **Sem efeito retroativo:** ao criar um evento ou uma cobrança, os valores vigentes (vagas, prazo, valores, PIX) são **copiados** para o registro. Mudar a configuração afeta só o que for criado depois. O admin pode ajustar manualmente um evento já criado.
 - **Jogos e jobs seguem a configuração:** o GitHub Actions chama um único `POST /jobs/tick` **a cada hora**, e o backend decide o que rodar naquele momento com base nos parâmetros (dia de gerar mensalidade, horário de lembrete, horário silencioso etc.). Assim os horários também ficam configuráveis pelo app, sem mexer no workflow.
 - **Visibilidade para o jogador:** o app do jogador lê uma projeção somente leitura `PublicSettings` (valores, regras de convidados, prazo, se o bloqueio está ligado) para mostrar as regras na tela, como "confirmação até 16h" ou "você pode levar até 2 convidados".
+
+**Como ficou (#34): tela de Configurações**
+- **Uma fonte só:** os grupos e rótulos estão em `srv/annotations/settings.cds` (`@UI.FieldGroup`, na ordem das seções). A tela monta os formulários a partir deles; um teste garante que todo parâmetro está num grupo.
+- **Campos dependentes** aparecem só com o switch ligado; a regra fica na tela (`VISIBLE` em `Settings.controller.js`), e o servidor continua validando o que é obrigatório.
+- **Restaurar padrões:** ação `restoreDefaults(groupName)`, que grava pelo próprio `Settings` (valida e registra). Não mexe em valores em R$ sem padrão, chaves PIX, textos nem na versão dos termos.
+- **Histórico:** entidade virtual `SettingsHistory`, lida do `AuditLog`, com rótulos e valores legíveis.
+- **Tabelas:** `DrawConstraints` fica na seção do sorteio. `EventTypes`, `PixKeys`, `NotificationRules` e `EmailTemplates` já tinham tela própria e ganharam um link na seção, em vez de aparecerem em dois lugares.
+- **Identidade:** `GET /branding` (aberto, para o login) leva nome, cor e logo aos dois apps. O logo é enviado por `PUT /branding/logo`, só por admin.
+- **Ainda sem efeito**, e assim marcados na tela: `allowBarbecueOnly`, `guestBarbecueFee`, `defaultBarbecueFee`, `trackMatches`, `ratingVisibility`, `termsText` e `requireReacceptance`.
+
+**Como ficou (#35): inadimplência e faltas**
+- **Desligado por padrão:** sem ligar os parâmetros, nada bloqueia nem cobra. Regras em `srv/lib/standing.js`.
+- **Bloqueio:** conta cobrança pendente ou rejeitada, vencida há mais de `blockGraceDays`, somando `blockMinAmount` ou mais. Pagamento informado já libera. Vale para jogo; evento social e votação têm parâmetro próprio. O motivo aparece antes do clique, com link para o Financeiro. O organizador ainda pode marcar a chegada de quem apareceu.
+- **Multa por atraso:** uma por cobrança, em % ou R$, e só para o que vence a partir do dia em que foi ligada (`lateFeeSince`). Multa não gera multa; cancelar a cobrança cancela a multa em aberto, e multa cancelada não volta.
+- **Faltas:** conferidas uma vez por jogo, no dia seguinte. Falta quem confirmou e não fez check-in, ou desistiu a menos de `withdrawWithoutAbsenceHours` do início (a tela avisa antes). Jogo em que ninguém fez check-in não gera falta por ausência.
+- **Suspensão:** `suspendedUntil` é a data do último jogo perdido. O jogador sai dos jogos em que já estava, a vaga vai para a fila e a contagem recomeça. O admin pode mudar a data no cadastro.
+- **Abonar falta** (admin): desfaz a última falta, a multa dela em aberto e a suspensão em vigor.
+- **Pendências do grupo:** botão no Financeiro do jogador, só com `showGroupPendingCharges` ligado.
+- **Quando roda:** multas e faltas são aplicadas pelo job diário (#36).
 
 ### 7.0.1 Cadastro de eventos (jogo, churrasco, fim de ano e outros)
 
@@ -860,6 +1014,80 @@ O jogador confirma a si mesmo na faixa "Jogador" e, para cada convidado, escolhe
 Ações extras no detalhe do evento: **Duplicar** (ex.: copiar o fim de ano do ano passado), **Fechar lista** (no rateio, calcula e gera as cobranças), **Prestação de contas** (custo real x arrecadado, lançando despesas no Caixa), **Cancelar**.
 
 **Visão do jogador:** a Agenda lista todos os eventos com ícone/cor do tipo e capa. O detalhe mostra descrição, faixas de preço (ou estimativa do rateio), quem vai (`AvatarGroup`) e o botão **Vou / Não vou**. Ao confirmar um evento pago, o app oferece levar convidados (com escolha de faixa) e depois vai direto para o pagamento PIX com o total.
+
+- **Como ficou (#25):**
+  - **Seeds:** Jogo de terça, Churrasco (por pessoa, até 3 convidados, faixas 50 / 60 / 25 / 0) e Confraternização de fim de ano (por pessoa, prazo de 72 h, faixas 80 / 80 / 40 / 0). Só são criados se ainda não houver tipo daquela categoria.
+  - **Cadastro de tipos** (Configurações → Tipos de evento): `SmartTable` com o ícone na cor do tipo. Tocar na linha abre um diálogo com os campos do tipo e as faixas padrão; tudo grava num `$batch` só.
+    - Regras no servidor (`srv/lib/event-types.js`): cor `#RRGGBB`, ícone `sap-icon://`, valores não negativos.
+    - A categoria não muda depois que o tipo tem eventos.
+    - Tipo usado não se apaga: desative.
+    - O último tipo de jogo ativo não se apaga nem se desativa.
+  - **Assistente** (`#/eventos/novo`, que é o que o **Novo evento** da lista abre agora):
+    - Os padrões vêm da function `eventDefaults(tipo, data, hora)`, o mesmo cálculo do servidor ao gravar. Prazos que o admin não mexeu acompanham a data e a hora.
+    - O evento nasce num POST só, com as faixas e, na seleção manual, os chamados. A capa sobe logo depois. Por fim vem o **Publicar**, se for o caso.
+    - **Desvio:** controles `sap.m` simples num modelo JSON em vez de um `SmartForm` por passo. O evento ainda não existe, e as faixas e a seleção não cabem num `SmartForm`.
+    - A capa usa o `FileUploader` (o mesmo do comprovante e do anexo do caixa) em vez do `UploadSet`.
+  - **Público "seleção":** os escolhidos ficam como presenças pendentes no rascunho. **Publicar** avisa só eles e não chama mais ninguém. Sem ninguém escolhido, não publica.
+  - **Faixas:** só no modo por pessoa. O rateio e o gratuito não copiam as faixas do tipo. No detalhe do evento, as faixas aparecem só para leitura.
+  - **Capa:** rotas `PUT`/`DELETE`/`GET /events/:id/cover` (`srv/lib/event-cover.js`).
+    - Só imagem (JPG, PNG ou WebP), até 1 MB, conferida pela assinatura. O app reduz a foto antes de enviar.
+    - Só admins enviam e tiram a capa.
+    - Qualquer usuário logado vê a capa, menos a de rascunho, que só os admins veem.
+    - O campo `hasCover` diz se há capa.
+  - **Duplicar** (`duplicate(data)`): copia como rascunho, com as faixas. Os prazos andam junto e mantêm a mesma antecedência. A data sugerida é uma semana depois.
+  - **Criar evento vinculado** (`createLinkedEvent(tipo)`), só a partir de um jogo: mesmo dia, local e público. O evento começa no fim do jogo e dura 3 h, sem passar da meia-noite. O vínculo também pode ser escolhido no assistente: se houver jogo no mesmo dia, ele vem sugerido.
+  - **"Bora pro churrasco? 🍖":** o `confirm()` do jogo devolve o evento social vinculado e aberto em que o jogador ainda não respondeu, com o valor da faixa de jogador e quantos já vão. Isso respeita o switch "Sugerir churrasco ao confirmar o jogo".
+    - **Bora!** confirma o churrasco. Se a confirmação gerar cobrança, o app vai direto para `financeiro/{chargeId}`.
+    - A cobrança por faixa ao confirmar evento social é a #26; até lá, o app só mostra a confirmação.
+- **Como ficou (#26):**
+  - **Por pessoa:** `confirm(priceTierId)` grava a faixa em `Attendances.priceTier`.
+    - Sem faixa informada, vale a primeira que não é de convidado. Faixa de convidado ou de outro evento é recusada.
+    - No app, o jogador só escolhe quando há mais de uma faixa de jogador.
+    - Com a vaga garantida, nasce a cobrança `EVENT` com o PIX do evento (ou o do churrasco padrão), vencendo em `paymentDeadline`, e o app vai direto para `financeiro/{chargeId}`.
+    - Na lista de espera não há cobrança; ela nasce na promoção. Faixa de valor zero não gera cobrança.
+  - **Uma função só** (`syncCharges` em `srv/lib/event-charges.js`) acerta o que o jogador deve: ele mais os convidados dele (`Guests.invitedBy`, cadastro na #27).
+    - É chamada ao confirmar, desistir e ser promovido; a #27 vai chamá-la ao levar ou tirar convidado.
+    - Cobrança paga ou em análise nunca muda; devolução fica com o admin.
+    - Cobrança em aberto com o valor errado é cancelada e sai outra, com o PIX do valor novo.
+  - **`groupedCharges`:**
+    - Ligado: uma cobrança com o total. Se parte já foi paga, sai só a diferença.
+    - Desligado: uma cobrança por participante (`Charges.attendance`).
+  - **Desistir** cancela a cobrança pendente ou rejeitada (desistir só é possível antes do evento).
+  - **Rateio:** confirmar só registra. A agenda mostra a estimativa ("~R$ 50,00 por pessoa com 2 confirmado(s)").
+    - **Fechar lista** (`closeList()`, qualquer evento aberto) passa o evento para `CLOSED`.
+    - No rateio, calcula `splitAmount` = custo ÷ confirmados pagantes (convidados contam; quem o admin incluiu "sem cobrança" não, #27), em centavos inteiros arredondados para cima (R$ 100 ÷ 3 = R$ 33,34), e gera as cobranças, agrupadas por jogador ou uma por pessoa.
+    - Depois de fechada, a desistência não cancela a cobrança do rateio.
+  - **Gratuito:** nunca cobra, nem ao fechar a lista.
+  - **Faixas no evento:** o admin edita no detalhe (**Editar faixas**).
+    - O valor novo vale para quem confirmar depois.
+    - Faixa que alguém já escolheu não se apaga.
+    - Evento encerrado ou cancelado não muda.
+  - **Agenda e detalhe do jogador:** campo **Valor** (faixas, estimativa ou valor do rateio, "Gratuito") e **Minha faixa**.
+
+- **Como ficou (#28): prestação de contas**
+  - **Botão Prestação de contas** no detalhe do evento (admin, fora do rascunho) abre a página `eventos/{id}/prestacao-de-contas`.
+  - **Números** (campos calculados de `AdminService.Events`, `srv/lib/accountability.js`):
+    - **Arrecadado:** cobranças aprovadas do evento, o mesmo critério do Caixa.
+    - **A receber:** cobranças em aberto (pendentes, em análise ou rejeitadas). Cobrança cancelada não conta.
+    - **Custo real:** despesas do caixa ligadas ao evento (`Expenses.event`).
+    - **Sobra ou falta** = arrecadado − custo real, em verde ou vermelho. **Se todos pagarem** soma o a receber.
+  - **Nova despesa** ali mesmo: o mesmo diálogo do Caixa (agora um módulo comum, `newExpense.js`), com o evento fixo e a categoria Churrasco. A despesa entra no Caixa já com o evento.
+  - A página lista as despesas e as cobranças do evento (sem as canceladas).
+  - **Copiar resumo** e **Mandar no WhatsApp** (`wa.me`): texto pronto com os totais, as despesas e o resultado. Não leva nomes de quem pagou ou deve.
+  - Cada evento tem a própria conta: o churrasco vinculado ao jogo não soma com o jogo.
+
+- **Como ficou (#39): pagar antes ou depois**
+  - `Events.paymentTiming` (`BEFORE`/`AFTER`), só em evento social que cobra, com padrão por tipo (`defaultPaymentTiming`). Vazio em evento antigo: tudo como era.
+
+  | | Antes do evento | Depois do evento |
+  |---|---|---|
+  | **Por pessoa** | Cobra ao confirmar, com prazo até a véspera | Cobra ao confirmar, com prazo para depois |
+  | **Rateio** | Custo previsto obrigatório; fechar a lista divide e cobra | Custo é só estimativa; fechar a lista não cobra. Depois, **Ratear custo** |
+
+  - **Ratear custo** (`splitCosts(totalCost)`, no detalhe e na prestação de contas): divide o gasto real entre os confirmados pagantes, uma vez só. Sem valor, usa a soma das despesas do evento. Funciona com a lista fechada ou o evento realizado.
+  - Até ratear, o admin ainda inclui participante com a lista fechada: quem chegou no dia também divide.
+  - **Comprar com o saldo:** no pagamento antes, a prestação de contas mostra quanto já dá para gastar (arrecadado − gasto) e o saldo do caixa do grupo.
+  - Cobrança não nasce vencida: quem confirma depois do prazo paga no mesmo dia, e o rateio feito mais tarde ganha o prazo padrão a partir de hoje.
 
 ### 7.0.2 Dia do jogo: check-in e sorteio de times
 
@@ -917,6 +1145,39 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 
 *4. Resultado:* times com força total e média, indicador de equilíbrio `(maior − menor) ÷ média`, seed e parâmetros usados, tudo gravado em `DrawLogs`.
 
+**Como ficou (#29): check-in, organizador do dia e ordem de chegada**
+- **Cheguei:** só para quem está confirmado, com `selfCheckin` ligado e dentro da janela (`checkinMinBefore` / `checkinMinAfter`). O número de chegada é dado com o jogo travado, então dois toques ao mesmo tempo não repetem número. Fora da janela, a tela diz quando abre ou que já fechou.
+- **Organizador do dia:** o admin escolhe (ou tira) no detalhe do evento; qualquer jogador ativo serve. Ainda não há aviso automático para quem foi escolhido.
+- **Chegou / Faltou:** admin e organizador marcam a partir do dia do jogo, até ele ser encerrado ou cancelado, sem depender da janela do Cheguei. Faltou mantém a pessoa como confirmada, tira da ordem de chegada e fecha o buraco na numeração; quem desiste depois de chegar também sai da ordem.
+- **Quem apareceu sem confirmar:** incluído na hora, vira confirmado **mesmo com as vagas cheias** (o sorteio trata a sobra) e gera a cobrança normal (diária do avulso, convidado no nome de quem trouxe). Convidado "sem cobrança" só pelo admin.
+- **Permissão** (`gameDayAccess`, em `srv/lib/game-day.js`, a mesma para #30 e #31): admin faz tudo; o organizador sempre marca a chegada e sorteia se `whoDraws` não for `ADMIN`; com `CONFIRMED`, qualquer confirmado **que já fez check-in** marca a chegada e sorteia.
+- **Sorteio:** `drawPool` devolve só confirmados com check-in, na ordem de chegada; a #30 deve usar apenas essa lista.
+- **Atrasado:** com os times publicados, **Pôr num time** leva ao time de espera (criado se não existir) ou ao de menor força total, conforme `latecomerGoesTo`. Os outros times não mudam.
+- **Tela:** `GameDay` no app do jogador, aberta pelo botão **Dia do jogo** (Início, detalhe do evento e detalhe do evento no admin), relida a cada 30 s. Quem não organiza vê só confirmados e fila. Times, troca, publicação e item de menu vieram na #31 (abaixo).
+
+**Como ficou (#30): algoritmo do sorteio**
+- **Três arquivos:** `srv/lib/draw.js` é a função pura (semente → times), `srv/lib/strength.js` calcula a força e `srv/lib/team-draw.js` lê os dados e grava. A ação é `PlayerService.drawTeams(eventId)`, para quem tem `canDraw`; o botão veio na #31.
+- **Força:** média dos últimos N jogos avaliados. Sem jogo avaliado, vale o rating, depois a nota inicial, depois a nota do novato (convidado usa sempre esta). Com `statsWeight`, soma peso × gols + assistências por jogo, de 0 a 1 em relação ao melhor entre os presentes.
+- **Times:** no automático, linha ÷ jogadores por time, com **no mínimo 2 times** (10 de linha viram 5 × 5). Se há menos gente que o formato pede, os times ficam menores.
+- **Quem espera:** os **últimos a chegar**. Goleiro a mais também espera; com *Distribuir*, joga na linha.
+- **Faltou goleiro, com rodízio:** o time recebe um de linha a mais, se houver sobra, e quem chegou por último nele começa no gol (`Attendances.rotatingGoalkeeper`).
+- **Custo:** desvio-padrão da força total em % da média (peso 1), posições com diferença maior que 1 (0,5 cada), proporção de duplas repetidas (2) e restrição quebrada (1000). Nos testes, com 12 a 35 pessoas, a diferença entre os times fica abaixo de 5%.
+- **Variedade:** a tolerância é aplicada sobre o custo da melhor solução, com piso de 30. Sem o piso, um melhor custo perto de zero repetiria sempre os mesmos times.
+- **Semente:** gerada no servidor, nunca enviada pelo app. `DrawLogs.parameters` guarda a entrada completa, então qualquer sorteio pode ser refeito e conferido.
+- **Rascunho:** até publicar, pode sortear de novo (cada sorteio vira um `DrawLogs`) e o app não mostra o time de ninguém. Quem é marcado como falta ou desiste sai do time, e a força dele é recalculada.
+- **Outros modos:** Aleatório e Ordem de chegada respeitam um goleiro por time e ignoram restrições e duplas. Capitães ficou para depois: a ação avisa para escolher outro modo.
+
+**Como ficou (#31): rever, trocar, publicar e compartilhar**
+- **Mesma tela nos dois apps:** `GameDay` saiu do app do jogador e foi para `app/common`. Os botões aparecem conforme `gameDayAccess`; no admin, a tela lê o `PlayerService` (modelo `player`).
+- **Rascunho:** só quem pode sortear vê os times antes de publicar. Os outros não recebem esses dados nem pela API.
+- **Troca:** tocar num jogador de cada time e confirmar em **Trocar**. Arrastar ficou de fora, porque no celular atrapalha a rolagem. Força e equilíbrio são recalculados no servidor.
+- **Aviso para todos:** "Sorteio refeito N vezes por Fulano" conta também as **trocas manuais** (`DrawLogs.swapCount`), que mudam os times tanto quanto sortear de novo.
+- **Publicar:** trava os times e **não tem volta**: não dá para sortear nem trocar depois. Só o atrasado ainda entra, por **Pôr num time**. Não publica sem times ou com um time que joga vazio.
+- **Notificação** `TEAMS_PUBLISHED`: cada jogador recebe o nome do próprio time.
+- **Onde aparece:** card "Times de hoje" na Início, seção "Times" no detalhe do jogo e a própria tela. A força média do time aparece para todos; a força de cada jogador, para ninguém.
+- **WhatsApp:** texto com times, cores e goleiros (🧤), sem força, aberto em `wa.me` para a pessoa escolher a conversa.
+- **Menu:** "Dia do jogo" só aparece no dia do jogo (`todaysGame()`, relido a cada 15 min e ao trocar de tela).
+
 ### 7.0.3 Artilharia e assistências (preenchidas pelos jogadores)
 
 **Lançamento ("súmula colaborativa")**
@@ -939,6 +1200,30 @@ O rating usado é o da **média dos últimos N jogos** (configurável), para ref
 - **Meus números** na Início: gols, assistências, jogos e posição no ranking da temporada (`GenericTile`s).
 - **Fim de temporada** (opcional): o admin encerra a temporada e o app destaca os campeões (Chuteira de Ouro, Garçom, Craque da temporada), com o histórico guardado.
 - `SmartChart` de evolução de gols por mês no perfil do jogador.
+
+**Como ficou (#32): gols, assistências e contestação**
+- **Regras em um lugar só:** `srv/lib/goals.js`. `goalRules` diz o que cada pessoa pode fazer com cada gol, e as ações e os botões usam a mesma resposta. Ações: `recordGoal` (um gol por vez), `removeGoal`, `confirmGoal`, `disputeGoal` e `correctGoal`. Leitura: `PostGames`, `PostGamePeople` e `GameGoals` (o `MyGoals` da seção 5.2, com os gols do jogo todo).
+- **Janela:** a mesma da votação; encerrar a votação fecha também os gols. Com a votação desligada, vai do início do jogo até `votingWindowHours` depois. O admin lança e tira a qualquer momento depois do início.
+- **Quem lança:** conforme `whoRecordsGoals`. Quem trouxe o convidado lança por ele; organizador do dia e admin lançam por qualquer um. Quem foi marcado como falta não marca nem dá assistência.
+- **Assistência:** só do mesmo time publicado. Sem times publicados, vale qualquer participante.
+- **Gol contra:** grava só o time. A tela não diz de quem foi nem quem lançou.
+- **Validação:** com `TEAMMATE`, outro jogador do time confirma (não há aviso a cada gol, só o botão na lista). Acima de `maxGoalsPerGame`, o gol espera um admin em qualquer modo (`needsAdmin`). O que o admin lança já vale.
+- **Contestação:** qualquer participante, menos quem marcou ou lançou, até `disputeHours` depois do lançamento e com motivo. O gol deixa de contar até a decisão. O nome de quem contestou só aparece para quem decide.
+- **Decisão e correção:** admin ou organizador do dia, mas o organizador não decide gol em que está envolvido. Depois de decidido, o gol não pode ser contestado de novo. Antes e depois ficam no `AuditLog` (`CORRECT_GOAL`); tirar um gol também é registrado (`REMOVE_GOAL`).
+- **Notificações:** `ASSIST_CREDITED`, `GOAL_REVIEW` (para quem decide) e `GOAL_UPDATED` (para os envolvidos).
+- **Tela:** `PostGame` em `app/common`, a mesma nos dois apps. No do jogador, **Votação** e **Gols** são as abas de Pós-jogo, cada uma com sua rota.
+- **O que conta:** só gol `VALID` entra na força do sorteio e nos rankings (#33). Partidas e placares (`trackMatches`) ficaram de fora.
+
+**Como ficou (#33): rankings e "Meus números"**
+- **Cálculo na leitura:** `srv/lib/rankings.js` responde a entidade virtual `PlayerService.Rankings`, em vez da view `PlayerStats` no banco. A regra de jogo iniciado, o desempate configurável e a posição empatada não cabem bem numa view, e um gol corrigido muda o ranking na hora.
+- **Filtros:** quadro (aba), período (temporada, este mês, mês passado, este ano, ano passado, todos) e tipo de jogo, sempre por igualdade.
+- **Temporada:** começa em `seasonStart`; sem ela, em 1º de janeiro do ano corrente.
+- **O que conta:** só gol `VALID` e que não seja contra; craque só de votação encerrada; convidado não entra. Jogo é a partida que já começou, com presença confirmada e sem falta no check-in. Quem está zerado no quadro não aparece.
+- **Presença:** ordena pelos jogos e depois pela % dos jogos para os quais foi chamado.
+- **Desempate:** `rankingTiebreaker` aceita `FEWER_GAMES`, `MORE_GAMES`, `MORE_GOALS`, `MORE_ASSISTS` e `MORE_MVP`, separados por vírgula e validados ao salvar. Quem continua empatado divide a posição (1º, 1º, 3º).
+- **Desligados:** sem `statsEnabled` somem os três quadros de gols; sem `votingEnabled` ou `mvpEnabled`, o do craque.
+- **Meus números:** um card na Início com gols, assistências, jogos e posição na artilharia da temporada, em vez de quatro tiles (no celular, quatro tiles ocupariam a tela toda).
+- **Ficaram de fora:** encerrar temporada com histórico de campeões e o gráfico de gols por mês no perfil, opcionais da issue. O período "Ano passado" mostra os campeões do ano anterior.
 
 ### 7.1 Anotações que alimentam os smart controls (exemplo)
 ```cds
@@ -1047,7 +1332,7 @@ futebol-terca/
 ├─ db/
 │  ├─ schema.cds
 │  ├─ views.cds
-│  └─ data/                  # CSV das code lists (+ seeds de dev)
+│  └─ (sem pasta data/: opções em enum, padrões em default, seed em código — seção 4.0)
 ├─ srv/
 │  ├─ auth-service.cds|.js
 │  ├─ player-service.cds|.js
@@ -1152,6 +1437,15 @@ Como só pode existir **um** banco free ativo por workspace, a troca é sequenci
 
 **Backup (grátis):** workflow `backup.yml` no GitHub Actions rodando `pg_dump` diário, **criptografado com GPG** (o dump tem CPF e dados pessoais) e guardado como artifact (retenção de 30 dias) ou num repositório privado.
 
+**Como ficou (#37): backup e renovação**
+- **Um script só**, `scripts/render-db.js` (`backup`, `prepare`, `swap`, `resume`, `restore`), usado pelos dois workflows e na restauração manual. As ferramentas do Postgres rodam pela imagem Docker da **mesma versão** do banco.
+- **O backup é testado sempre:** cada dump é restaurado num Postgres descartável. Na renovação, as contagens de **todas** as tabelas são comparadas antes de apagar e de novo no banco novo.
+- **Ponto sem volta:** o estado é gravado como "apagado" antes do pedido de exclusão. Falha antes dele religa o app com o banco antigo; falha depois mantém a manutenção, e o caminho é `restore`.
+- **Sem secret com a URL do banco:** ela muda a cada renovação, então o script pergunta à API do Render. Secrets: `RENDER_API_KEY` e `BACKUP_PASSPHRASE` (mínimo de 20 caracteres, porque o repositório é público).
+- **Agendamento opcional:** em vez de "a cada 25 dias" fixo, confere todo dia a idade do banco (a partir do 22º dia, sem segunda, terça e quarta; do 27º em diante, qualquer dia) e só com a variável `AUTO_ROTATE_DB=true`.
+- **Manutenção:** com `MAINTENANCE=true`, o `srv/start.js` nem carrega o CAP. `/health` responde 200 para o Render aceitar o deploy; o resto, 503.
+- `DB_LIFETIME_DAYS` (padrão 30) ajusta a validade; `0` desliga os avisos num plano pago.
+
 **Quando vale pagar:** se a espera para acordar incomodar o grupo, o Web Service pago de US$ 7/mês resolve, e ainda libera SMTP.
 - Ambientes: `main` → produção (auto-deploy); PRs → Preview Environments (opcional).
 
@@ -1185,6 +1479,11 @@ Como só pode existir **um** banco free ativo por workspace, a troca é sequenci
 | 3 | Financeiro (BR Code, QR, comprovante, aprovação), mensalidades automáticas, e-mails |
 | 4 | Votação + rating, notificações no app, painel admin |
 | 5 | Extras da Fase 1, testes de ponta a ponta, piloto com o grupo |
+
+**Como ficou (#38): piloto**
+- Roteiro, mensagens prontas e acompanhamento em [piloto.md](piloto.md).
+- **Adoção** (`srv/lib/adoption.js`, card "Uso do app" no Painel): últimas 4 semanas, de segunda a domingo. Resposta só conta quando o próprio jogador confirmou ou recusou no app (`Attendances.answeredInApp`); quem o admin incluiu à mão não conta. Vale a partir desta versão.
+- **Retorno:** menu do avatar → "Problema ou ideia" (`sendFeedback`) grava em `Feedbacks`, com a tela e o aparelho, e avisa os admins. Fica no Painel até ser marcado como resolvido. Limite de 10 por dia por jogador.
 
 ### 10.4 Riscos
 | Risco | Mitigação |

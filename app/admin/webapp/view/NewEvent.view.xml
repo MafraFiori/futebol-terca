@@ -1,0 +1,213 @@
+<!-- Assistente Novo evento (issue #25; seção 7.0.1): sap.m.Wizard em cinco passos.
+     Tudo fica num modelo JSON (newEvent>) até o fim: "Salvar rascunho" ou
+     "Publicar" criam o evento num POST só, com as faixas de preço e, na seleção
+     manual, a lista de chamados (srv/lib/event-actions.js). A capa sobe logo
+     depois, pela rota /events/:id/cover.
+     Desvio da seção 7.0.1: controles sap.m simples em vez de um SmartForm por
+     passo. O assistente monta um evento que ainda não existe, com faixas e
+     seleção que o SmartForm não edita; os campos simples (data, hora, vagas)
+     ficam iguais aos do detalhe do evento. -->
+<mvc:View controllerName="futebol.admin.controller.NewEvent"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:form="sap.ui.layout.form" xmlns:grid="sap.ui.layout.cssgrid" xmlns:u="sap.ui.unified"
+  height="100%">
+  <Page id="page" title="{i18n>route.newEvent}" showNavButton="true" navButtonPress=".onCancel"
+    showFooter="true" busyIndicatorDelay="200">
+    <content>
+      <Wizard id="wizard" class="sapUiResponsivePadding--header sapUiResponsivePadding--content"
+        showNextButton="{= !${newEvent>/onReview} }" stepActivate=".onStepActivate" renderMode="Scroll">
+
+        <!-- 1. Tipo: os padrões do tipo preenchem os passos seguintes. -->
+        <WizardStep id="stepType" title="{i18n>wizard.type}" icon="sap-icon://grid" validated="{= !!${newEvent>/eventType_ID} }">
+          <MessageStrip text="{i18n>wizard.typeHint}" showIcon="true" class="sapUiSmallMarginBottom"/>
+          <f:GridList id="typeCards" items="{newEvent>/types}" mode="SingleSelectMaster" selectionChange=".onTypeSelected"
+            noDataText="{i18n>wizard.noTypes}">
+            <f:customLayout>
+              <grid:GridBoxLayout boxMinWidth="11rem"/>
+            </f:customLayout>
+            <f:GridListItem>
+              <VBox alignItems="Center" class="sapUiSmallMargin">
+                <core:Icon src="{= ${newEvent>icon} || 'sap-icon://appointment' }" color="{= ${newEvent>color} || 'Default' }" size="2.5rem"/>
+                <Title text="{newEvent>name}" wrapping="true" textAlign="Center" class="sapUiTinyMarginTop"/>
+                <Text text="{= ${newEvent>category} === 'MATCH' ? ${i18n>wizard.match} : ${i18n>wizard.social} }"/>
+              </VBox>
+            </f:GridListItem>
+          </f:GridList>
+        </WizardStep>
+
+        <!-- 2. Dados -->
+        <WizardStep id="stepData" title="{i18n>wizard.data}" icon="sap-icon://edit"
+          validated="{= !!${newEvent>/title} &amp;&amp; !!${newEvent>/eventDate} }">
+          <form:SimpleForm editable="true" layout="ColumnLayout" columnsM="2" columnsL="2" columnsXL="2">
+            <Label text="{i18n>wizard.title}" required="true"/>
+            <Input id="wizTitle" value="{newEvent>/title}" maxLength="80" valueLiveUpdate="true"/>
+            <Label text="{i18n>wizard.date}" required="true"/>
+            <DatePicker id="wizDate" value="{newEvent>/eventDate}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onDateChange"/>
+            <Label text="{i18n>wizard.start}"/>
+            <TimePicker id="wizStart" value="{newEvent>/startTime}" valueFormat="HH:mm:ss" displayFormat="HH:mm" minutesStep="15" change=".onDateChange"/>
+            <Label text="{i18n>wizard.end}"/>
+            <TimePicker id="wizEnd" value="{newEvent>/endTime}" valueFormat="HH:mm:ss" displayFormat="HH:mm" minutesStep="15"/>
+            <Label text="{i18n>wizard.location}"/>
+            <Input id="wizLocation" value="{newEvent>/location}" maxLength="120"/>
+            <Label text="{i18n>wizard.description}"/>
+            <TextArea id="wizDescription" value="{newEvent>/description}" maxLength="1000" rows="3" growing="true"/>
+            <Label text="{i18n>wizard.cover}"/>
+            <u:FileUploader id="wizCover" width="100%" sameFilenameAllowed="true" useMultipart="false"
+              fileType="jpg,jpeg,png,webp" mimeType="image/jpeg,image/png,image/webp" typeMissmatch=".onWrongType"
+              change=".onCoverChange" placeholder="{i18n>wizard.coverPlaceholder}"/>
+            <Text text="{i18n>wizard.coverHint}"/>
+            <!-- Vínculo com um jogo: só evento social (ex.: o churrasco depois do jogo). -->
+            <Label text="{i18n>wizard.linkedGame}" visible="{= ${newEvent>/category} === 'SOCIAL' }"/>
+            <Select id="wizLinkedGame" selectedKey="{newEvent>/linkedGame_ID}" items="{newEvent>/games}" forceSelection="true"
+              visible="{= ${newEvent>/category} === 'SOCIAL' }" width="100%">
+              <core:Item key="{newEvent>ID}" text="{newEvent>label}"/>
+            </Select>
+          </form:SimpleForm>
+        </WizardStep>
+
+        <!-- 3. Cobrança -->
+        <WizardStep id="stepCharge" title="{i18n>wizard.charge}" icon="sap-icon://money-bills" validated="{= ${newEvent>/chargeValid} }">
+          <VBox class="sapUiSmallMarginBottom">
+            <SegmentedButton id="wizChargeMode" selectedKey="{newEvent>/chargeMode}" selectionChange=".onChargeChange" class="sapUiSmallMarginBottom">
+              <items>
+                <SegmentedButtonItem key="PER_PERSON" text="{i18n>wizard.perPerson}"/>
+                <SegmentedButtonItem key="SPLIT" text="{i18n>wizard.split}"/>
+                <SegmentedButtonItem key="FREE" text="{i18n>wizard.free}"/>
+              </items>
+            </SegmentedButton>
+            <Text text="{= ${newEvent>/chargeMode} === 'SPLIT' ? ${i18n>wizard.splitShort} : ${newEvent>/chargeMode} === 'FREE' ? ${i18n>wizard.freeHint} : ${i18n>wizard.perPersonHint} }"
+              class="sapUiSmallMarginBottom"/>
+            <!-- Antes ou depois do evento (#39): só evento social que cobra. -->
+            <Label text="{i18n>wizard.timing}" labelFor="wizTiming" visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/chargeMode} !== 'FREE' }"/>
+            <SegmentedButton id="wizTiming" selectedKey="{newEvent>/paymentTiming}" selectionChange=".onTimingChange" class="sapUiTinyMarginBottom"
+              visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/chargeMode} !== 'FREE' }">
+              <items>
+                <SegmentedButtonItem key="BEFORE" text="{i18n>wizard.before}"/>
+                <SegmentedButtonItem key="AFTER" text="{i18n>wizard.after}"/>
+              </items>
+            </SegmentedButton>
+            <Text text="{parts: ['newEvent>/chargeMode', 'newEvent>/paymentTiming'], formatter: '.timingHint'}" class="sapUiSmallMarginBottom"
+              visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/chargeMode} !== 'FREE' }"/>
+          </VBox>
+          <Table id="wizPrices" items="{newEvent>/prices}" visible="{= ${newEvent>/chargeMode} === 'PER_PERSON' }"
+            noDataText="{i18n>wizard.pricesEmpty}">
+            <headerToolbar>
+              <OverflowToolbar>
+                <Title text="{i18n>eventTypes.prices}" level="H3"/>
+                <ToolbarSpacer/>
+                <Button id="wizAddPrice" text="{i18n>prices.add}" icon="sap-icon://add" press=".onAddPrice"/>
+              </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+              <Column><Text text="{i18n>prices.description}"/></Column>
+              <Column width="9rem" hAlign="End"><Text text="{i18n>prices.amount}"/></Column>
+              <Column width="7rem" hAlign="Center"><Text text="{i18n>prices.forGuest}"/></Column>
+              <Column width="3rem"/>
+            </columns>
+            <items>
+              <ColumnListItem>
+                <Input value="{path: 'newEvent>description'}" maxLength="40" valueLiveUpdate="true" liveChange=".onValidateCharge"/>
+                <Input value="{path: 'newEvent>amount', type: 'sap.ui.model.type.Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}, constraints: {minimum: 0}}"
+                  textAlign="End" description="R$" fieldWidth="70%" change=".onValidateCharge"/>
+                <CheckBox selected="{newEvent>forGuest}"/>
+                <Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>prices.remove}" press=".onRemovePrice"/>
+              </ColumnListItem>
+            </items>
+          </Table>
+          <form:SimpleForm editable="true" layout="ColumnLayout" columnsM="2" columnsL="2" columnsXL="2">
+            <Label text="{= ${newEvent>/paymentTiming} === 'AFTER' ? ${i18n>wizard.estimate} : ${i18n>wizard.totalCost} }" required="{= ${newEvent>/paymentTiming} !== 'AFTER' }" visible="{= ${newEvent>/chargeMode} === 'SPLIT' }"/>
+            <Input id="wizTotalCost" visible="{= ${newEvent>/chargeMode} === 'SPLIT' }" description="R$" fieldWidth="60%"
+              value="{path: 'newEvent>/totalCost', type: 'sap.ui.model.type.Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}, constraints: {minimum: 0}}"
+              change=".onValidateCharge"/>
+            <Label text="{i18n>wizard.pix}" visible="{= ${newEvent>/chargeMode} !== 'FREE' }"/>
+            <Select id="wizPix" selectedKey="{newEvent>/pixKey_ID}" items="{newEvent>/pixKeys}" forceSelection="false"
+              visible="{= ${newEvent>/chargeMode} !== 'FREE' }" width="100%">
+              <core:Item key="{newEvent>ID}" text="{newEvent>description}"/>
+            </Select>
+            <Label text="{i18n>wizard.paymentDeadline}" visible="{= ${newEvent>/chargeMode} !== 'FREE' }"/>
+            <DatePicker id="wizPayUntil" value="{newEvent>/paymentDeadline}" valueFormat="yyyy-MM-dd" displayFormat="medium"
+              visible="{= ${newEvent>/chargeMode} !== 'FREE' }" change=".onPayTouched"/>
+          </form:SimpleForm>
+        </WizardStep>
+
+        <!-- 4. Regras -->
+        <WizardStep id="stepRules" title="{i18n>wizard.rules}" icon="sap-icon://action-settings" validated="{= ${newEvent>/rulesValid} }">
+          <form:SimpleForm editable="true" layout="ColumnLayout" columnsM="2" columnsL="2" columnsXL="2">
+            <Label text="{i18n>wizard.outfieldSlots}" visible="{= ${newEvent>/category} === 'MATCH' }"/>
+            <StepInput id="wizOutfield" value="{newEvent>/outfieldSlots}" min="0" max="60" visible="{= ${newEvent>/category} === 'MATCH' }"/>
+            <Label text="{i18n>wizard.goalkeeperSlots}" visible="{= ${newEvent>/category} === 'MATCH' }"/>
+            <StepInput id="wizGoalkeeper" value="{newEvent>/goalkeeperSlots}" min="0" max="10" visible="{= ${newEvent>/category} === 'MATCH' }"/>
+            <Label text="{i18n>wizard.limitSlots}" visible="{= ${newEvent>/category} === 'SOCIAL' }"/>
+            <Switch id="wizLimitSlots" state="{newEvent>/limitSlots}" customTextOn=" " customTextOff=" "
+              visible="{= ${newEvent>/category} === 'SOCIAL' }"/>
+            <Label text="{i18n>wizard.slots}" visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/limitSlots} }"/>
+            <StepInput id="wizSlots" value="{newEvent>/slots}" min="1" max="500"
+              visible="{= ${newEvent>/category} === 'SOCIAL' &amp;&amp; ${newEvent>/limitSlots} }"/>
+            <Label text="{i18n>wizard.deadline}"/>
+            <DateTimePicker id="wizDeadline" value="{newEvent>/confirmationDeadline}" valueFormat="yyyy-MM-dd'T'HH:mm:ss"
+              displayFormat="short" minutesStep="15" change=".onDeadlineTouched"/>
+            <Label text="{i18n>wizard.guests}"/>
+            <Switch id="wizGuests" state="{newEvent>/allowGuests}" customTextOn=" " customTextOff=" "/>
+            <Label text="{i18n>wizard.maxGuests}" visible="{newEvent>/allowGuests}"/>
+            <StepInput id="wizMaxGuests" value="{newEvent>/maxGuests}" min="1" max="10" visible="{newEvent>/allowGuests}"/>
+            <Label text="{i18n>wizard.audience}"/>
+            <SegmentedButton id="wizAudience" selectedKey="{newEvent>/audience}" selectionChange=".onValidateRules">
+              <items>
+                <SegmentedButtonItem key="ALL" text="{i18n>wizard.audienceAll}"/>
+                <SegmentedButtonItem key="MONTHLY" text="{i18n>wizard.audienceMonthly}"/>
+                <SegmentedButtonItem key="SELECTED" text="{i18n>wizard.audienceSelected}"/>
+              </items>
+            </SegmentedButton>
+            <Label text="{i18n>wizard.players}" required="true" visible="{= ${newEvent>/audience} === 'SELECTED' }"/>
+            <MultiComboBox id="wizPlayers" selectedKeys="{newEvent>/selectedPlayers}" items="{newEvent>/players}"
+              visible="{= ${newEvent>/audience} === 'SELECTED' }" selectionFinish=".onValidateRules" width="100%"
+              showSelectAll="true">
+              <core:Item key="{newEvent>ID}" text="{newEvent>label}"/>
+            </MultiComboBox>
+          </form:SimpleForm>
+        </WizardStep>
+
+        <!-- 5. Revisar -->
+        <WizardStep id="stepReview" title="{i18n>wizard.review}" icon="sap-icon://complete">
+          <MessageStrip text="{i18n>wizard.reviewHint}" showIcon="true" class="sapUiSmallMarginBottom"/>
+          <HBox alignItems="Center" class="sapUiSmallMarginBottom">
+            <core:Icon src="{newEvent>/icon}" color="{newEvent>/color}" size="2rem" class="sapUiSmallMarginEnd"/>
+            <VBox>
+              <Title id="wizSummaryTitle" text="{newEvent>/title}" level="H3" wrapping="true"/>
+              <ObjectNumber number="{newEvent>/summary/price}" unit="{newEvent>/summary/priceUnit}" emphasized="true"
+                visible="{= !!${newEvent>/summary/price} }"/>
+            </VBox>
+          </HBox>
+          <form:SimpleForm id="wizSummary" editable="false" layout="ColumnLayout" columnsM="2" columnsL="2" columnsXL="2">
+            <Label text="{i18n>wizard.type}"/>
+            <Text text="{newEvent>/typeName}"/>
+            <Label text="{i18n>wizard.when}"/>
+            <Text text="{newEvent>/summary/when}"/>
+            <Label text="{i18n>wizard.location}"/>
+            <Text text="{= ${newEvent>/location} || '—' }"/>
+            <Label text="{i18n>wizard.linkedGame}" visible="{= !!${newEvent>/summary/linkedGame} }"/>
+            <Text text="{newEvent>/summary/linkedGame}" visible="{= !!${newEvent>/summary/linkedGame} }"/>
+            <Label text="{i18n>wizard.charge}"/>
+            <Text text="{newEvent>/summary/charge}"/>
+            <Label text="{i18n>wizard.slots}"/>
+            <Text text="{newEvent>/summary/slots}"/>
+            <Label text="{i18n>wizard.deadline}"/>
+            <Text text="{newEvent>/summary/deadline}"/>
+            <Label text="{i18n>wizard.audience}"/>
+            <Text text="{newEvent>/summary/audience}"/>
+            <Label text="{i18n>wizard.cover}"/>
+            <Text text="{newEvent>/summary/cover}"/>
+          </form:SimpleForm>
+        </WizardStep>
+      </Wizard>
+    </content>
+    <footer>
+      <OverflowToolbar>
+        <ToolbarSpacer/>
+        <Button id="btnSaveDraft" text="{i18n>wizard.saveDraft}" enabled="{= ${newEvent>/onReview} &amp;&amp; ${newEvent>/chargeValid} &amp;&amp; ${newEvent>/rulesValid} &amp;&amp; !!${newEvent>/title} &amp;&amp; !!${newEvent>/eventDate} }" press=".onSaveDraft"/>
+        <Button id="btnPublishNew" text="{i18n>wizard.publish}" type="Emphasized" enabled="{= ${newEvent>/onReview} &amp;&amp; ${newEvent>/chargeValid} &amp;&amp; ${newEvent>/rulesValid} &amp;&amp; !!${newEvent>/title} &amp;&amp; !!${newEvent>/eventDate} }" press=".onPublish"/>
+        <Button text="{i18n>action.cancel}" press=".onCancel"/>
+      </OverflowToolbar>
+    </footer>
+  </Page>
+</mvc:View>

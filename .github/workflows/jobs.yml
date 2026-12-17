@@ -1,0 +1,37 @@
+# Jobs do app (issue #36; seção 3.6): chama POST /jobs/tick de hora em hora.
+# O servidor decide o que rodar; aqui só acorda o serviço e manda o segredo.
+#
+# Precisa dos secrets APP_URL (https://<serviço>.onrender.com) e JOB_SECRET (o
+# mesmo valor do Render). Sem eles o passo é pulado. O GitHub só roda `schedule`
+# na branch padrão (main), atrasa alguns minutos em horário de pico e desliga o
+# agendamento depois de 60 dias sem commits no repositório.
+name: Jobs
+
+on:
+  schedule:
+    - cron: '7 * * * *' # fora do minuto 0, que é o mais disputado
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: jobs
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      JOB_SECRET: ${{ secrets.JOB_SECRET }}
+    steps:
+      - name: Chamar o tick
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$JOB_SECRET" ]; then
+            echo "::notice::Secrets APP_URL e JOB_SECRET não configurados: nada a fazer"
+            exit 0
+          fi
+          # O Render pode levar ~1 min para acordar: espera e tenta de novo.
+          curl --silent --show-error --fail-with-body \
+            --max-time 180 --retry 4 --retry-delay 20 --retry-all-errors \
+            -X POST -H "X-Job-Secret: $JOB_SECRET" "${APP_URL%/}/jobs/tick"

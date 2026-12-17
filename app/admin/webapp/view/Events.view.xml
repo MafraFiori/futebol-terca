@@ -1,0 +1,48 @@
+<!-- Lista de eventos (issue #14; seções 6.0 e 7.1). Mesmo padrão da lista de
+     jogadores: SmartFilterBar (tipo, status, período) + SmartTable, tudo pelas
+     anotações em srv/annotations/events.cds. -->
+<mvc:View controllerName="futebol.admin.controller.Events"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.events}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbEvents" entitySet="Events"
+          persistencyKey="futebol.admin.events.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}"/>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <smartTable:SmartTable id="stEvents" entitySet="Events" smartFilterId="sfbEvents"
+        tableType="ResponsiveTable" useVariantManagement="true" useExportToExcel="true"
+        persistencyKey="futebol.admin.events.table" enableAutoBinding="true"
+        header="{i18n>events.title}" showRowCount="true" demandPopin="true"
+        requestAtLeastFields="ID,title" class="sapUiResponsiveContentPadding">
+        <smartTable:customToolbar>
+          <OverflowToolbar design="Transparent">
+            <ToolbarSpacer/>
+            <Button id="btnNewEvent" text="{i18n>events.new}" icon="sap-icon://add"
+              type="Emphasized" press=".onNewEvent"/>
+          </OverflowToolbar>
+        </smartTable:customToolbar>
+        <Table id="tblEvents" growing="true" growingThreshold="30" growingScrollToLoad="true"
+          sticky="ColumnHeaders,HeaderToolbar" itemPress=".onItemPress"
+          updateFinished=".onUpdateFinished">
+          <noData>
+            <IllustratedMessage illustrationType="sapIllus-NoActivities"
+              title="{i18n>events.empty}" description="{i18n>events.emptyHint}" enableVerticalResponsiveness="true"/>
+          </noData>
+        </Table>
+      </smartTable:SmartTable>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>
