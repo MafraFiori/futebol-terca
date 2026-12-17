@@ -14,6 +14,7 @@ import { uploadReceipt, downloadReceipt, rawBody } from './lib/receipts.js';
 import { uploadAttachment, downloadAttachment } from './lib/cashflow.js';
 import { uploadCover, deleteCover, downloadCover } from './lib/event-cover.js';
 import { branding, uploadLogo, deleteLogo, downloadLogo } from './lib/branding.js';
+import { tickHandler } from './lib/jobs.js';
 import { seedSettings, seedEventTypes, seedNotifications } from './lib/seed.js';
 import { flushOutbox } from './lib/notify.js';
 import { watch } from './lib/settings.js';
@@ -133,6 +134,8 @@ cds.prependListener('bootstrap', (app) => {
   app.put('/events/:eventId/cover', auth, rawBody(), (req, res, next) => uploadCover(req, res).catch(next));
   app.delete('/events/:eventId/cover', auth, (req, res, next) => deleteCover(req, res).catch(next));
   app.get('/events/:eventId/cover', auth, (req, res, next) => downloadCover(req, res).catch(next));
+  // Jobs (#36): o GitHub Actions chama de hora em hora, com o segredo.
+  app.post('/jobs/tick', (req, res, next) => tickHandler(req, res).catch(next));
   // Nome, cor e logo do grupo (#34). Leitura aberta: a tela de login também usa.
   app.get('/branding', (req, res, next) => branding(req, res).catch(next));
   app.get('/branding/logo', (req, res, next) => downloadLogo(req, res).catch(next));

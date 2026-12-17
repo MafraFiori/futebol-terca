@@ -176,9 +176,23 @@ O Web Service gratuito do Render dorme após 15 min sem tráfego e leva cerca de
 | `lembretesVencimento` | Diário, respeitando dias antes/depois e horário silencioso | Avisa cobranças vencendo / vencidas |
 | `lembreteConfirmacao` | X horas antes do prazo | Lembra quem não respondeu ao jogo de terça |
 | `fecharConfirmacoes` | No prazo do evento | Fecha lista, promove lista de espera (jogadores do grupo primeiro, depois convidados) e gera as cobranças dos convidados promovidos |
-| `abrirVotacao` / `encerrarVotacao` | X horas após o jogo / fim da janela |
+| `abrirVotacao` / `encerrarVotacao` | X horas após o jogo / fim da janela | Controla a janela de votação e recalcula ratings |
+| `encerrarEventosSociais` | Dia seguinte ao evento | Marca o churrasco como realizado |
 | `aplicarRegrasInadimplencia` | Diário (só se o bloqueio ou a multa estiverem ligados) | Marca bloqueios e gera multas conforme os parâmetros |
-| `limparComprovantes` | Mensal | Apaga comprovantes além da retenção configurada | Controla a janela de votação e recalcula ratings |
+| `limparComprovantes` | Mensal | Apaga comprovantes além da retenção configurada |
+| `avisarExpiracaoBanco` | Dias 20, 23 e 25 de vida do banco | Avisa os admins (seção 9.5) |
+
+**Como ficou (#36): jobs**
+- **Uma chamada só:** `.github/workflows/jobs.yml` chama `POST /jobs/tick` de hora em hora (no minuto 7, porque o minuto 0 é o mais disputado do GitHub), com `X-Job-Secret` comparado em tempo constante. Sem o segredo, 401. A resposta traz só os nomes dos jobs, porque o log do workflow é público; o erro completo fica no log do Render e em `JobRuns`.
+- **Não duplica:** jobs diários e mensais guardam em `JobRuns` o dia ou mês já feito; os de evento têm a marca no próprio evento (`reminderSentAt`, `deadlineHandledAt`, `votingOpenUntil`, `votingClosedAt`). Mudar o prazo para o futuro libera de novo o lembrete e o fechamento.
+- **Falha isolada:** cada job (e cada evento) tem a própria transação. Um erro não para os outros, mas a resposta vira 500 e o workflow fica vermelho.
+- **Horário silencioso:** os jobs diários esperam o primeiro tick depois dele. Nos de evento, só o e-mail espera.
+- **gerarAgenda:** cria `weeksAhead` jogos a partir do próximo dia padrão. Pula a data que já tem jogo, **inclusive cancelado** (cancelar é dizer que não tem jogo), e a que já passou do prazo de confirmação. Se o jogo for **excluído**, ele é criado de novo: para não ter jogo numa semana, cancele.
+- **gerarMensalidades:** não gera sem valor definido nem quando o vencimento do mês já passou (a cobrança nasceria vencida); nesse caso o admin gera pela tela. Se o dia de gerar é depois do dia de vencer, a mensalidade é a do mês seguinte.
+- **lembretesVencimento:** um aviso por jogador, somando as cobranças. Cobrança já informada (esperando aprovação) não é lembrada.
+- **fecharConfirmacoes:** no prazo, a fila ocupa as vagas. A lista só **fecha** se "permitir confirmar após o prazo" estiver desligado ou se o evento for rateio (para cobrar a parte de cada um).
+- **abrirVotacao:** com votação desligada, menos de 2 jogadores confirmados ou jogo terminado há mais de 3 dias, o jogo só passa a realizado.
+- `aplicarRegrasInadimplencia` virou `aplicarMultas` e `registrarFaltas` (#35); o bloqueio é calculado na hora, sem job.
 
 ---
 

@@ -31,6 +31,8 @@ const COPY_FIELDS = [
   'chargeMode', 'totalCost', 'pixKey_ID', 'maxGuests', 'audience',
 ];
 
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
 export function register(srv) {
   const { Events, Attendances } = srv.entities;
 
@@ -186,7 +188,11 @@ async function createLinkedEvent(req) {
   if (!type || type.category !== 'SOCIAL') return req.reject(400, 'Escolha um tipo de evento social', 'eventTypeId');
   if (type.active === false) return req.reject(400, `O tipo "${type.name}" está desativado`, 'eventTypeId');
 
-  const s = await settings.getAll();
+  return insertLinkedEvent(game, type, await settings.getAll());
+}
+
+/** Grava o evento social vinculado, em rascunho. Também usada pelo gerarAgenda (#36). */
+export async function insertLinkedEvent(game, type, s) {
   const data = {
     ID: cds.utils.uuid(),
     status: 'DRAFT',
@@ -330,6 +336,10 @@ async function checkUpdate(req) {
     data.confirmationDeadline = new Date(startInstant(merged, tz) - gap).toISOString();
     merged.confirmationDeadline = data.confirmationDeadline;
   }
+  // Prazo novo: o job do prazo e o lembrete valem de novo (#36).
+  if (data.confirmationDeadline && new Date(data.confirmationDeadline) > new Date()) {
+    Object.assign(data, { reminderSentAt: null, deadlineHandledAt: null });
+  }
   checkTimes(req, merged, tz);
 }
 
@@ -358,10 +368,20 @@ async function load(req) {
  */
 async function publish(req) {
   const event = await load(req);
-  if (event.status !== 'DRAFT') return req.reject(409, 'Só evento em rascunho pode ser publicado');
+  try {
+    return await publishEvent(event);
+  } catch (err) {
+    if (err.status) return req.reject(err.status, err.message);
+    throw err;
+  }
+}
+
+/** Publica o evento. Também usada pelo gerarAgenda (#36). @returns quantos foram chamados */
+export async function publishEvent(event) {
+  if (event.status !== 'DRAFT') throw fail(409, 'Só evento em rascunho pode ser publicado');
   const tz = await settings.get('timeZone');
   if (startInstant(event, tz) <= Date.now()) {
-    return req.reject(400, 'Este evento já começou. Ajuste a data ou a hora antes de publicar');
+    throw fail(400, 'Este evento já começou. Ajuste a data ou a hora antes de publicar');
   }
 
   // Seleção manual (#25): o assistente já criou a presença de cada escolhido;
@@ -370,7 +390,7 @@ async function publish(req) {
   if (event.audience === 'MONTHLY') audience.playerType = 'MONTHLY';
   if (event.audience === 'SELECTED') {
     const chosen = await SELECT.from('futebol.Attendances').columns('player_ID').where({ event_ID: event.ID, player_ID: { '!=': null } });
-    if (!chosen.length) return req.reject(400, 'Escolha quem será chamado para este evento antes de publicar');
+    if (!chosen.length) throw fail(400, 'Escolha quem será chamado para este evento antes de publicar');
     audience.ID = { in: chosen.map((a) => a.player_ID) };
   }
   const players = await SELECT.from('futebol.Players').columns('ID', 'position').where(audience);

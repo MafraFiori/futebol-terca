@@ -117,6 +117,8 @@ type NotificationTypes : String(30) enum {
     @title: 'Pagamento rejeitado' PAYMENT_REJECTED;
     @title: 'Cobrança cancelada' CHARGE_CANCELLED;
     @title: 'Falta registrada' ABSENCE;
+    @title: 'Lembrete de vencimento' PAYMENT_REMINDER;
+    @title: 'Banco de dados vai expirar' DB_EXPIRING;
     @title: 'Votação aberta' VOTING_OPEN;
     @title: 'Times publicados' TEAMS_PUBLISHED;
     @title: 'Assistência registrada' ASSIST_CREDITED;
@@ -556,6 +558,8 @@ entity Events : cuid, managed {
     prices               : Composition of many EventPrices
                                on prices.event = $self;
     votingOpenUntil      : Timestamp;
+    reminderSentAt       : Timestamp; // lembrete de confirmação já enviado (#36)
+    deadlineHandledAt    : Timestamp; // prazo já tratado: fila promovida, lista fechada (#36)
     absencesCheckedAt    : Timestamp; // faltas deste jogo já conferidas (#35)
     votingClosedAt       : Timestamp; // encerrada: as notas entram no rating (#22)
     score                : String(20);
@@ -687,6 +691,7 @@ entity Charges : cuid, managed {
     approvedBy      : Association to Players;
     approvedAt      : Timestamp;
     rejectionReason : String(200);
+    lastReminderAt  : Timestamp; // último lembrete de vencimento (#36)
     cashMonth       : String(7); // AAAA-MM em que o dinheiro entrou no caixa (aprovação, no fuso do grupo)
 }
 
@@ -886,6 +891,15 @@ entity Notifications : cuid, managed {
     text   : String(300);
     link   : String(200); // rota interna do app (hash do router)
     isRead : Boolean default false;
+}
+
+// Última execução de cada job do tick (#36; srv/lib/jobs.js).
+entity JobRuns {
+    key job        : String(40);
+        lastRunAt  : Timestamp;
+        lastKey    : String(40); // dia, mês ou marco já processado: não roda de novo
+        lastResult : String(500);
+        lastError  : String(500);
 }
 
 entity AuditLog : cuid, managed {

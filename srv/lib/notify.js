@@ -34,7 +34,7 @@ const ALWAYS_EMAIL = ['INVITATION', 'PASSWORD_RESET'];
 /** Tipos da matriz tipo x canal, na ordem da tela. */
 export const RULE_TYPES = Object.keys(DEFAULT_TEMPLATES).filter((t) => !ALWAYS_EMAIL.includes(t));
 /** Padrão da seção 7.0: tudo no app; e-mail para novo jogo, cobrança e aprovação (ou rejeição). */
-export const EMAIL_BY_DEFAULT = ['NEW_EVENT', 'CHARGE', 'PAYMENT_APPROVED', 'PAYMENT_REJECTED'];
+export const EMAIL_BY_DEFAULT = ['NEW_EVENT', 'CHARGE', 'PAYMENT_APPROVED', 'PAYMENT_REJECTED', 'CONFIRMATION_REMINDER', 'PAYMENT_REMINDER', 'DB_EXPIRING'];
 
 export function defaultRule(type) {
   return { notificationType: type, inApp: true, email: EMAIL_BY_DEFAULT.includes(type) };

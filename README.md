@@ -55,3 +55,21 @@ Em desenvolvimento, `MAIL_PROVIDER=console` só mostra os e-mails no log. Para e
 6. No Render (ou no `.env` para testar localmente): `MAIL_PROVIDER=gmail`, `MAIL_FROM`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN`.
 
 Se aparecer `invalid_grant` no log, o refresh token foi revogado ou expirou: repita o passo 5. Plano B: `MAIL_PROVIDER=brevo` com `BREVO_API_KEY` e o mesmo `MAIL_FROM` verificado como remetente na Brevo.
+
+## Jobs de hora em hora
+
+O workflow [jobs.yml](.github/workflows/jobs.yml) chama `POST /jobs/tick` a cada hora, e o servidor decide o que rodar (criar jogos, lembretes, votação, mensalidades). O que cada job faz está na seção 3.6 da [especificação](docs/especificacao.md).
+
+Para ligar, depois do deploy:
+
+1. No Render, abra o serviço → **Environment** e copie o valor de `JOB_SECRET`.
+2. No GitHub, em **Settings → Secrets and variables → Actions**, crie os secrets `JOB_SECRET` (o valor copiado) e `APP_URL` (o endereço do app, ex.: `https://futebol-terca.onrender.com`).
+3. Em **Actions → Jobs → Run workflow**, rode uma vez. A resposta esperada é `{"ran":[...],"failed":[]}`.
+
+O GitHub só roda o agendamento na branch `main` e o desliga depois de 60 dias sem atividade no repositório.
+
+Para testar no computador, com `JOB_SECRET=teste` no `.env`:
+
+```bash
+curl -X POST -H "X-Job-Secret: teste" http://localhost:4004/jobs/tick
+```

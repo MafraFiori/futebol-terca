@@ -167,6 +167,11 @@ export async function syncCharges(event, hostId, s) {
  */
 export async function closeList(req, event, s) {
   if (event.status !== 'OPEN') return req.reject(409, 'Só dá para fechar a lista de um evento aberto');
+  return closeEventList(event, s);
+}
+
+/** Fecha a lista de um evento aberto. Também é o job do prazo (#36). */
+export async function closeEventList(event, s) {
   await UPDATE('futebol.Events', event.ID).set({ status: 'CLOSED' });
 
   const result = { payers: 0, splitAmount: null, charges: 0 };

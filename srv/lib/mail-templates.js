@@ -114,6 +114,20 @@ export const DEFAULT_TEMPLATES = {
     buttonText: 'Ver no app',
     body: P('Olá, {{nome}}!', 'Uma falta sua foi registrada em {{titulo}} ({{data}}).', '{{motivo}}', 'Se foi engano, fale com o organizador.'),
   },
+  PAYMENT_REMINDER: {
+    subject: 'Lembrete de pagamento: {{titulo}}',
+    buttonText: 'Pagar com PIX',
+    body: P('Olá, {{nome}}!', '{{motivo}}', 'Total em aberto: {{valor}}.', 'Se já pagou, informe o pagamento no app e envie o comprovante.'),
+  },
+  DB_EXPIRING: {
+    subject: 'O banco do {{grupo}} expira em {{validade}}',
+    buttonText: 'Abrir o painel',
+    body: P(
+      'Olá, {{nome}}!',
+      'O banco de dados gratuito do app expira em {{validade}}, no dia {{data}}. Depois disso o app para de funcionar, e os dados podem ser apagados.',
+      'Faça a renovação antes: o passo a passo está no README do projeto, em "Renovação do banco".',
+    ),
+  },
   VOTING_OPEN: {
     subject: 'Votação aberta: {{titulo}}',
     buttonText: 'Votar agora',
