@@ -51,6 +51,29 @@ describe("guard de rotas", () => {
   test("app admin sem sessão: login do próprio app admin", () => {
     expect(decide({ routeName: "dashboard", requireAdmin: true })).toEqual({ route: "login", remember: true });
   });
+
+  describe("conta sem grupo (#50)", () => {
+    const noGroup = { id: null, isAdmin: false, hasGroup: false };
+    const inPlayer = (o) => decide({ noGroupRoute: "createGroup", session: noGroup, ...o });
+
+    test("qualquer tela do grupo leva para Criar grupo", () => {
+      expect(inPlayer({ routeName: "home" })).toEqual({ route: "createGroup" });
+      expect(inPlayer({ routeName: "charges" })).toEqual({ route: "createGroup" });
+    });
+
+    test("Criar grupo e o link de convite abrem", () => {
+      expect(inPlayer({ routeName: "createGroup" })).toEqual({ allow: true });
+      expect(inPlayer({ routeName: "acceptInvitation", isPublic: true })).toEqual({ allow: true });
+    });
+
+    test("no app admin vai para o app do jogador", () => {
+      expect(decide({ routeName: "dashboard", requireAdmin: true, session: noGroup })).toEqual({ url: "/player/" });
+    });
+
+    test("quem já está num grupo também pode abrir Criar grupo", () => {
+      expect(decide({ routeName: "createGroup", noGroupRoute: "createGroup", session: { ...player, hasGroup: true } })).toEqual({ allow: true });
+    });
+  });
 });
 
 describe("mensagens de erro do backend", () => {

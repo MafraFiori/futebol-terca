@@ -88,6 +88,15 @@ sap.ui.define(["./BaseController", "sap/m/MessageToast", "../model/errors"], fun
 
     onGoForgot: function () {
       this.navTo("forgotPassword");
+    },
+
+    // Criar conta (#50) fica no app do jogador; o login do admin manda para lá.
+    onGoSignUp: function () {
+      if (this.getRouter().getRoute("signUp")) {
+        this.navTo("signUp");
+      } else {
+        window.location.href = "/player/#/cadastro";
+      }
     }
   });
 });

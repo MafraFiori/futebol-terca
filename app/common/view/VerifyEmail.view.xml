@@ -1,0 +1,22 @@
+<!-- Tela pública (multi-grupo, #50): o link do e-mail de confirmação abre aqui.
+     A confirmação é feita ao abrir; a tela só mostra o andamento ou o erro. -->
+<mvc:View controllerName="futebol.common.controller.VerifyEmail"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:card="sap.f.cards">
+  <Page showHeader="false" backgroundDesign="Transparent" class="ftAuthPage">
+    <FlexBox justifyContent="Center" alignItems="Center" class="ftAuthCenter">
+      <f:Card class="ftAuthCard">
+        <f:header>
+          <card:Header title="{= ${branding>/groupName} || ${i18n>appTitle} }" subtitle="{i18n>auth.verify.subtitle}" iconSrc="{= ${branding>/logoUrl} || 'sap-icon://soccer' }" iconDisplayShape="Circle"/>
+        </f:header>
+        <f:content>
+          <VBox class="ftAuthBody" width="100%">
+            <BusyIndicator text="{i18n>auth.verify.working}" visible="{= !${verify>/error} }"/>
+            <MessageStrip text="{verify>/error}" type="Error" showIcon="true" visible="{= !!${verify>/error} }"/>
+            <Button text="{i18n>auth.verify.again}" width="100%" press=".onGoSignUp" visible="{= !!${verify>/error} }" class="sapUiSmallMarginTop"/>
+            <Link text="{i18n>auth.backToLogin}" press=".onGoLogin" visible="{= !!${verify>/error} }" class="sapUiSmallMarginTop ftAuthLink"/>
+          </VBox>
+        </f:content>
+      </f:Card>
+    </FlexBox>
+  </Page>
+</mvc:View>

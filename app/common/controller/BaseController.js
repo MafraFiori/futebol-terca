@@ -100,9 +100,18 @@ sap.ui.define(
        * @returns {Promise<object>} o retorno da action; rejeita com { statusCode, responseText }
        */
       authAction: function (sName, oData, oOptions) {
+        return this._postAction("/odata/v4/auth/" + sName, oData, oOptions);
+      },
+
+      /** Action do AccountService (multi-grupo, #50): criar grupo, trocar de grupo. Mesmo contrato do authAction. */
+      accountAction: function (sName, oData, oOptions) {
+        return this._postAction("/odata/v4/account/" + sName, oData, oOptions);
+      },
+
+      _postAction: function (sUrl, oData, oOptions) {
         var oView = this.getView();
         oView.setBusy(true);
-        return fetch("/odata/v4/auth/" + sName, {
+        return fetch(sUrl, {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json", Accept: "application/json" },

@@ -86,6 +86,8 @@ sap.ui.define(
               return;
             }
             this._createDataModel();
+            // Sem sessão a marca era a do app; agora é a do grupo (#50).
+            this.loadBranding();
             var sHash = window.sessionStorage.getItem(REDIRECT_KEY);
             window.sessionStorage.removeItem(REDIRECT_KEY);
             if (sHash) {
@@ -115,7 +117,8 @@ sap.ui.define(
           isPublic: this.isPublicRoute(sRoute),
           session: session.get(),
           requireAdmin: !!this._config("requireAdmin"),
-          homeRoute: this.getHomeRoute()
+          homeRoute: this.getHomeRoute(),
+          noGroupRoute: this._config("noGroupRoute")
         });
         if (oDecision.remember && sHash) {
           window.sessionStorage.setItem(REDIRECT_KEY, sHash);
@@ -130,8 +133,9 @@ sap.ui.define(
       _createDataModel: function () {
         var oSession = session.get();
         // Jogador comum no app admin: o guard vai mandá-lo para /player/; criar o
-        // modelo antes só renderia um 403 no $metadata do AdminService.
-        if (this.getModel() || !oSession || (this._config("requireAdmin") && !oSession.isAdmin)) {
+        // modelo antes só renderia um 403 no $metadata do AdminService. Conta sem
+        // grupo (#50) também não tem serviço do grupo: só "Criar grupo".
+        if (this.getModel() || !oSession || oSession.hasGroup === false || (this._config("requireAdmin") && !oSession.isAdmin)) {
           return;
         }
         this.setModel(this._newDataModel("mainService"));

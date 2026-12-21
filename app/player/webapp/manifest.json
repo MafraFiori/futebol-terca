@@ -103,8 +103,11 @@
         "login",
         "forgotPassword",
         "resetPassword",
-        "acceptInvitation"
-      ]
+        "acceptInvitation",
+        "signUp",
+        "verifyEmail"
+      ],
+      "noGroupRoute": "createGroup"
     },
     "routing": {
       "config": {
@@ -139,6 +142,21 @@
           "name": "acceptInvitation",
           "pattern": "convite/{token}",
           "target": "acceptInvitation"
+        },
+        {
+          "name": "signUp",
+          "pattern": "cadastro",
+          "target": "signUp"
+        },
+        {
+          "name": "verifyEmail",
+          "pattern": "confirmar-email/{token}",
+          "target": "verifyEmail"
+        },
+        {
+          "name": "createGroup",
+          "pattern": "criar-grupo",
+          "target": "createGroup"
         },
         {
           "name": "home",
@@ -219,6 +237,24 @@
           "path": "futebol.common.view",
           "name": "AcceptInvitation",
           "id": "acceptInvitation",
+          "level": 1
+        },
+        "signUp": {
+          "path": "futebol.common.view",
+          "name": "SignUp",
+          "id": "signUp",
+          "level": 1
+        },
+        "verifyEmail": {
+          "path": "futebol.common.view",
+          "name": "VerifyEmail",
+          "id": "verifyEmail",
+          "level": 1
+        },
+        "createGroup": {
+          "path": "futebol.player.view",
+          "name": "CreateGroup",
+          "id": "createGroup",
           "level": 1
         },
         "home": {

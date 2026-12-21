@@ -83,7 +83,9 @@ sap.ui.define(
 
       _onRouteMatched: function (oEvent) {
         var sRoute = oEvent.getParameter("name");
-        this._oAppView.setProperty("/chrome", !this.getOwnerComponent().isPublicRoute(sRoute));
+        // Sem menu nas telas públicas e na conta ainda sem grupo ("Criar grupo", #50).
+        var bNoGroup = this.getModel("session").getProperty("/hasGroup") === false;
+        this._oAppView.setProperty("/chrome", !this.getOwnerComponent().isPublicRoute(sRoute) && !bNoGroup);
         this._refreshUnread();
         if (!this._iGameDayRead || Date.now() - this._iGameDayRead > 60000) {
           this._refreshGameDay();

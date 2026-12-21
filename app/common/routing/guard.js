@@ -12,6 +12,8 @@ sap.ui.define([], function () {
      * @param {object|null} o.session resposta do GET /auth/me, ou null sem sessão
      * @param {boolean} o.requireAdmin true no app do admin
      * @param {string} o.homeRoute rota inicial do app
+     * @param {string} [o.noGroupRoute] rota para quem tem conta mas ainda não
+     *   está em nenhum grupo (multi-grupo, #50): "Criar grupo" no app do jogador
      * @returns {{allow: true} | {route: string, remember?: boolean} | {url: string}}
      *   allow: segue; route: vai para outra rota (remember: guardar o hash pedido
      *   para voltar a ele depois do login); url: sai do app (outra página).
@@ -27,6 +29,11 @@ sap.ui.define([], function () {
       }
       if (o.requireAdmin && !o.session.isAdmin) {
         return { url: "/player/" };
+      }
+      // Conta sem grupo (acabou de confirmar o e-mail, ou saiu do único grupo):
+      // nenhuma tela do grupo abre; só "Criar grupo" (ou o link de um convite).
+      if (o.session.hasGroup === false && o.routeName !== o.noGroupRoute) {
+        return o.noGroupRoute ? { route: o.noGroupRoute } : { url: "/player/" };
       }
       return { allow: true };
     }
