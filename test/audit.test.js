@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { axios } = cds.test(import.meta.dirname + "/..");
@@ -20,7 +21,7 @@ const log = (action, entityName, entityKey, details, createdAt, createdBy = ids.
 beforeAll(async () => {
   const passwordHash = await bcrypt.hash("senha-certa-123", 4);
   const player = (n, i) => ({ ID: ids[n], fullName: `${n} completo`, email: `${n}@audit.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash, status: "ACTIVE", isAdmin: n === "admin" });
-  await cds.db.run(INSERT.into("futebol.Players").entries(["admin", "ana"].map(player)));
+  await insertPlayers(["admin", "ana"].map(player));
   await cds.db.run(INSERT.into("futebol.EventTypes").entries({ ID: ids.type, name: "Futebol", category: "MATCH" }));
   await cds.db.run(INSERT.into("futebol.Events").entries({ ID: ids.game, title: "Terça", eventType_ID: ids.type, eventDate: "2026-12-15", startTime: "20:00:00", status: "OPEN" }));
   await cds.db.run(INSERT.into("futebol.Charges").entries({ ID: ids.charge, player_ID: ids.ana, chargeType: "EXTRA", description: "Colete", amount: 30, dueDate: "2026-12-20", status: "APPROVED" }));

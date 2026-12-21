@@ -1,4 +1,8 @@
 // Handlers do AuthService (issues #5 e #6; seções 3.2 e 5.1 da especificação).
+//
+// Multi-grupo (#49; seção 11.4): o login é da conta (Accounts), e a sessão abre
+// no último grupo usado (ou no primeiro em que a conta entrou). Senha, bloqueio
+// e links de redefinição são da conta; o convite é do grupo.
 import cds from '@sap/cds';
 import { issueSession, clearSession } from './lib/auth.js';
 import { hashPassword, verifyPassword } from './lib/password.js';
@@ -7,18 +11,19 @@ import { send } from './lib/mailer.js';
 import { passwordReset } from './lib/mail-templates.js';
 import * as settings from './lib/settings.js';
 import { allGroups, forGroup } from './lib/group-scope.js';
+import { defaultGroup, PERSONAL } from './lib/accounts.js';
+import { LOGIN_LOCK_MINUTES, MAX_LOGIN_ATTEMPTS, MIN_PASSWORD_LENGTH, RESET_VALIDITY_MINUTES } from './lib/account-policy.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const LOG = cds.log('auth');
+const ACCOUNTS = 'futebol.Accounts';
 
-// Bloqueio de login, validade do link e tamanho da senha vêm da Central de
-// Configurações (settings.get). Fica fixo só o intervalo mínimo entre dois
-// e-mails de redefinição para o mesmo jogador: é proteção contra abuso, não
-// regra do grupo.
+// Fica fixo o intervalo mínimo entre dois e-mails de redefinição para a mesma
+// conta: é proteção contra abuso.
 export const RESET_COOLDOWN_MINUTES = 2;
 
-// Mensagem única para e-mail inexistente, senha errada, convidado sem senha ou
-// inativo: assim a resposta não revela quais e-mails estão cadastrados.
+// Mensagem única para e-mail inexistente, senha errada ou conta sem senha:
+// assim a resposta não revela quais e-mails estão cadastrados.
 const INVALID = 'E-mail ou senha inválidos';
 const LOCKED = 'Muitas tentativas. Tente de novo em alguns minutos';
 
@@ -35,10 +40,7 @@ export default class AuthService extends cds.ApplicationService {
 
       if (result.error === 'LOCKED') return req.reject(429, LOCKED);
       if (result.error) return req.reject(401, INVALID);
-
-      const { player } = result;
-      if (req.http?.res) await forGroup(player.group_ID, () => issueSession(req.http.res, player.ID));
-      return { mustChangePassword: !!player.mustChangePassword, isAdmin: !!player.isAdmin };
+      return startSession(req, result.account);
     });
 
     this.on('logout', (req) => {
@@ -47,18 +49,18 @@ export default class AuthService extends cds.ApplicationService {
 
     this.on('changePassword', async (req) => {
       const { currentPassword, newPassword } = req.data;
-      await checkPasswordPolicy(req, newPassword);
+      checkPasswordPolicy(req, newPassword);
       if (req.errors) return;
 
-      const player = await SELECT.one.from('futebol.Players', req.user.id).columns('ID', 'passwordHash');
+      const account = await SELECT.one.from(ACCOUNTS, req.user.attr.account).columns('ID', 'passwordHash');
       // 400 e não 401: o app trata 401 como "sessão caiu" e volta para o login.
-      if (!(await verifyPassword(String(currentPassword ?? ''), player?.passwordHash))) {
+      if (!(await verifyPassword(String(currentPassword ?? ''), account?.passwordHash))) {
         return req.reject(400, 'Senha atual incorreta', 'currentPassword');
       }
       if (currentPassword === newPassword) {
         return req.reject(400, 'A nova senha precisa ser diferente da atual', 'newPassword');
       }
-      await UPDATE('futebol.Players', player.ID).with({
+      await UPDATE(ACCOUNTS, account.ID).with({
         passwordHash: await hashPassword(newPassword),
         mustChangePassword: false,
       });
@@ -79,29 +81,19 @@ export default class AuthService extends cds.ApplicationService {
 
     this.on('resetPassword', async (req) => {
       const { token, newPassword } = req.data;
-      // O jogador do link (e o grupo dele) vem antes da regra da senha, que é do grupo.
-      const reset = await allGroups(() =>
-        SELECT.one
-          .from('futebol.PasswordResets as r')
-          .columns('r.ID', 'r.player_ID', 'r.player.group_ID as group_ID')
-          .where`r.tokenHash = ${hashToken(token ?? '')} and r.usedAt is null and r.expiresAt > ${now()}
-               and r.player.status = 'ACTIVE'`,
-      );
-      if (reset) return forGroup(reset.group_ID, () => finishReset(req, reset, newPassword));
-      await checkPasswordPolicyDefault(req, newPassword);
+      checkPasswordPolicy(req, newPassword);
       if (req.errors) return;
-      return req.reject(400, 'Link inválido ou expirado. Peça um novo em "Esqueci a senha"');
-    });
 
-    async function finishReset(req, reset, newPassword) {
-      await checkPasswordPolicy(req, newPassword);
-      if (req.errors) return;
+      const reset = await SELECT.one
+        .from('futebol.PasswordResets')
+        .columns('ID', 'account_ID')
+        .where`tokenHash = ${hashToken(token ?? '')} and usedAt is null and expiresAt > ${now()}`;
       // Marca como usado só se ainda não estava: dois cliques no mesmo link ao
       // mesmo tempo, só um passa.
       const used = reset && (await UPDATE('futebol.PasswordResets', reset.ID).with({ usedAt: now() }).where({ usedAt: null }));
       if (!used) return req.reject(400, 'Link inválido ou expirado. Peça um novo em "Esqueci a senha"');
 
-      await UPDATE('futebol.Players', reset.player_ID).with({
+      await UPDATE(ACCOUNTS, reset.account_ID).with({
         passwordHash: await hashPassword(newPassword),
         mustChangePassword: false,
         loginAttempts: 0,
@@ -109,11 +101,15 @@ export default class AuthService extends cds.ApplicationService {
         // Quem pediu o link pode estar tirando alguém da conta: as outras sessões caem.
         sessionsValidAfter: now(),
       });
-      return startSession(req, reset.player_ID);
-    }
+      return startSession(req, await SELECT.one.from(ACCOUNTS, reset.account_ID));
+    });
 
     this.on('acceptInvitation', async (req) => {
       const { token, password, lgpdAccepted } = req.data;
+      checkPasswordPolicy(req, password);
+      if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
+      if (req.errors) return;
+
       const invitation = await allGroups(() =>
         SELECT.one
           .from('futebol.Invitations as i')
@@ -121,144 +117,146 @@ export default class AuthService extends cds.ApplicationService {
           .where`i.tokenHash = ${hashToken(token ?? '')} and i.acceptedAt is null and i.expiresAt > ${now()}
                and i.player.status = 'INVITED'`,
       );
-      if (!invitation) {
-        await checkPasswordPolicyDefault(req, password);
-        if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
-        if (req.errors) return;
-        return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
-      }
-      return forGroup(invitation.group_ID, () => finishInvitation(req, invitation, password, lgpdAccepted));
+      if (!invitation) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
+      return forGroup(invitation.group_ID, () => acceptInGroup(req, invitation, password));
     });
-
-    async function finishInvitation(req, invitation, password, lgpdAccepted) {
-      await checkPasswordPolicy(req, password);
-      if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
-      if (req.errors) return;
-
-      const accepted =
-        invitation && (await UPDATE('futebol.Invitations', invitation.ID).with({ acceptedAt: now() }).where({ acceptedAt: null }));
-      if (!accepted) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
-
-      await UPDATE('futebol.Players', invitation.player_ID).with({
-        passwordHash: await hashPassword(password),
-        status: 'ACTIVE',
-        mustChangePassword: false,
-        lgpdAcceptedAt: now(),
-        acceptedTermsVersion: await settings.get('termsVersion'),
-      });
-      return startSession(req, invitation.player_ID);
-    }
 
     return super.init();
   }
 }
 
+/**
+ * Aceite do convite, já no grupo dele. Sem conta com o e-mail do convite, a
+ * conta nasce com os dados que o admin cadastrou e a senha escolhida. Com conta,
+ * a senha precisa ser a dela: o convite só junta a conta ao grupo (#51 leva
+ * isso para dentro do app).
+ */
+async function acceptInGroup(req, invitation, password) {
+  const player = await SELECT.one.from('futebol.Players', invitation.player_ID).columns('ID', ...PERSONAL);
+  let account = await SELECT.one.from(ACCOUNTS).where`tolower(email) = ${player.email.toLowerCase()}`;
+  if (account && !(await verifyPassword(String(password ?? ''), account.passwordHash))) {
+    return req.reject(400, 'Você já tem conta com este e-mail. Use a senha dela para aceitar o convite', 'password');
+  }
+
+  const accepted = await UPDATE('futebol.Invitations', invitation.ID).with({ acceptedAt: now() }).where({ acceptedAt: null });
+  if (!accepted) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
+
+  if (!account) {
+    const ID = cds.utils.uuid();
+    await INSERT.into(ACCOUNTS).entries({
+      ID,
+      ...Object.fromEntries(PERSONAL.map((k) => [k, player[k]])),
+      passwordHash: await hashPassword(password),
+      mustChangePassword: false,
+      lgpdAcceptedAt: now(),
+      // O link chegou no e-mail: ele está confirmado.
+      emailVerifiedAt: now(),
+    });
+    account = await SELECT.one.from(ACCOUNTS, ID);
+  }
+  // O membro passa a mostrar os dados da conta (que pode já existir, com outro nome).
+  await UPDATE('futebol.Players', player.ID).with({
+    ...Object.fromEntries(PERSONAL.map((k) => [k, account[k]])),
+    account_ID: account.ID,
+    status: 'ACTIVE',
+    acceptedTermsVersion: await settings.get('termsVersion'),
+  });
+  await UPDATE(ACCOUNTS, account.ID).with({ lastGroup_ID: invitation.group_ID });
+  return startSession(req, { ...account, lastGroup_ID: invitation.group_ID });
+}
+
 async function checkCredentials(tx, email, password) {
-  const player = await allGroups(() =>
-    tx.run(
-      SELECT.one
-        .from('futebol.Players')
-        .columns('ID', 'group_ID', 'status', 'isAdmin', 'mustChangePassword', 'passwordHash', 'loginAttempts', 'lockedUntil')
-        .where`tolower(email) = ${email}`,
-    ),
+  const account = await tx.run(
+    SELECT.one
+      .from(ACCOUNTS)
+      .columns('ID', 'mustChangePassword', 'passwordHash', 'loginAttempts', 'lockedUntil', 'lastGroup_ID')
+      .where`tolower(email) = ${email}`,
   );
 
-  if (!player?.passwordHash || player.status !== 'ACTIVE') {
+  if (!account?.passwordHash) {
     await verifyPassword(password, null); // gasta o mesmo tempo de uma senha de verdade
     return { error: 'INVALID' };
   }
-  return forGroup(player.group_ID, () => checkPassword(tx, player, password));
-}
 
-async function checkPassword(tx, player, password) {
   // Bloqueado: recusa sem nem testar a senha, senão o bloqueio não segura força bruta.
-  if (player.lockedUntil && new Date(player.lockedUntil) > new Date()) return { error: 'LOCKED' };
+  if (account.lockedUntil && new Date(account.lockedUntil) > new Date()) return { error: 'LOCKED' };
 
-  if (!(await verifyPassword(password, player.passwordHash))) {
-    const maxAttempts = await settings.get('maxLoginAttempts');
-    const lockMinutes = await settings.get('loginLockMinutes');
-    const attempts = (player.loginAttempts ?? 0) + 1;
-    const lock = attempts >= maxAttempts;
+  if (!(await verifyPassword(password, account.passwordHash))) {
+    const attempts = (account.loginAttempts ?? 0) + 1;
+    const lock = attempts >= MAX_LOGIN_ATTEMPTS;
     await tx.run(
-      UPDATE('futebol.Players', player.ID).with({
+      UPDATE(ACCOUNTS, account.ID).with({
         loginAttempts: lock ? 0 : attempts,
-        lockedUntil: lock ? new Date(Date.now() + lockMinutes * 60_000).toISOString() : null,
+        lockedUntil: lock ? new Date(Date.now() + LOGIN_LOCK_MINUTES * 60_000).toISOString() : null,
       }),
     );
     return { error: lock ? 'LOCKED' : 'INVALID' };
   }
 
-  if (player.loginAttempts || player.lockedUntil) {
-    await tx.run(UPDATE('futebol.Players', player.ID).with({ loginAttempts: 0, lockedUntil: null }));
+  if (account.loginAttempts || account.lockedUntil) {
+    await tx.run(UPDATE(ACCOUNTS, account.ID).with({ loginAttempts: 0, lockedUntil: null }));
   }
-  return { player };
+  return { account };
 }
 
 const now = () => new Date().toISOString();
 const minutesFromNow = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-async function checkPasswordPolicy(req, password, minPasswordLength) {
-  minPasswordLength ??= await settings.get('minPasswordLength');
-  if (typeof password !== 'string' || password.length < minPasswordLength) {
-    req.error(400, `A senha precisa ter pelo menos ${minPasswordLength} caracteres`, 'password');
+function checkPasswordPolicy(req, password) {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    req.error(400, `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres`, 'password');
   }
 }
 
-/** Sem grupo ainda (link inválido): confere com o padrão do modelo, para a resposta ser a mesma. */
-function checkPasswordPolicyDefault(req, password) {
-  return checkPasswordPolicy(req, password, settings.defaults().minPasswordLength);
-}
-
-async function startSession(req, playerId) {
-  const player = await SELECT.one.from('futebol.Players', playerId).columns('isAdmin');
-  if (req.http?.res) await issueSession(req.http.res, playerId);
-  return { mustChangePassword: false, isAdmin: !!player.isAdmin };
+/**
+ * Abre a sessão no grupo padrão da conta (o último usado ou o primeiro). Conta
+ * sem grupo ativo entra só como conta (hasGroup = false): o app mostra "Meus grupos".
+ */
+async function startSession(req, account) {
+  const member = await defaultGroup(account.ID, account.lastGroup_ID);
+  if (req.http?.res) await issueSession(req.http.res, account.ID, member?.group_ID);
+  return { mustChangePassword: !!account.mustChangePassword, isAdmin: !!member?.isAdmin, hasGroup: !!member };
 }
 
 /**
- * Se e-mail, CPF e nascimento conferirem com um jogador ativo, grava um token
- * novo (apagando os anteriores) e devolve os dados do e-mail a enviar. Senão,
- * ou se já saiu um link há menos de resetCooldownMinutes, devolve undefined.
+ * Se e-mail, CPF e nascimento conferirem com uma conta com senha, grava um
+ * token novo (apagando os anteriores) e devolve os dados do e-mail a enviar.
+ * Senão, ou se já saiu um link há menos de RESET_COOLDOWN_MINUTES, devolve undefined.
  */
 async function createPasswordReset({ email, cpf, birthDate }) {
   email = String(email ?? '').trim().toLowerCase();
   cpf = String(cpf ?? '').replace(/\D/g, ''); // aceita com ou sem pontuação
   if (!email || !cpf || !birthDate) return;
 
-  const player = await allGroups(() =>
-    SELECT.one
-      .from('futebol.Players')
-      .columns('ID', 'group_ID', 'fullName', 'nickname', 'email')
-      .where`tolower(email) = ${email} and cpf = ${cpf} and birthDate = ${birthDate} and status = 'ACTIVE'`,
-  );
-  if (!player) return;
-  return forGroup(player.group_ID, () => newPasswordReset(player));
-}
+  const account = await SELECT.one
+    .from(ACCOUNTS)
+    .columns('ID', 'fullName', 'nickname', 'email', 'passwordHash')
+    .where`tolower(email) = ${email} and cpf = ${cpf} and birthDate = ${birthDate}`;
+  if (!account?.passwordHash) return;
 
-async function newPasswordReset(player) {
-  // Limite por jogador: o rate limit por IP só conta falhas, e esta action
+  // Limite por conta: o rate limit por IP só conta falhas, e esta action
   // sempre responde 200. Sem isso daria para encher a caixa de alguém.
-  const resetMinutes = await settings.get('resetValidityMinutes');
   const recent = await SELECT.one
     .from('futebol.PasswordResets')
     .columns('ID')
-    .where`player_ID = ${player.ID} and usedAt is null and expiresAt > ${minutesFromNow(resetMinutes - RESET_COOLDOWN_MINUTES)}`;
+    .where`account_ID = ${account.ID} and usedAt is null and expiresAt > ${minutesFromNow(RESET_VALIDITY_MINUTES - RESET_COOLDOWN_MINUTES)}`;
   if (recent) return;
 
   // Só o link mais novo vale.
-  await DELETE.from('futebol.PasswordResets').where({ player_ID: player.ID, usedAt: null });
+  await DELETE.from('futebol.PasswordResets').where({ account_ID: account.ID, usedAt: null });
   const { token, tokenHash } = newToken();
   await INSERT.into('futebol.PasswordResets').entries({
-    player_ID: player.ID,
+    account_ID: account.ID,
     tokenHash,
-    expiresAt: minutesFromNow(resetMinutes),
+    expiresAt: minutesFromNow(RESET_VALIDITY_MINUTES),
   });
   return {
-    to: player.email,
-    name: player.nickname || player.fullName,
+    to: account.email,
+    name: account.nickname || account.fullName,
     token,
-    minutes: resetMinutes,
-    groupName: await settings.get('groupName'),
+    minutes: RESET_VALIDITY_MINUTES,
+    // E-mail da conta, não de um grupo: vai com o nome do app (#53 revisa a marca).
+    groupName: 'Futebol de Terça',
   };
 }
 

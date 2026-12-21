@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { parseBrCode, txidFor } from "../srv/lib/pix.js";
 import { addDays, localDate } from "../srv/lib/time.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -28,15 +29,13 @@ const cpfs = ["52998224725", "39053344705", "11144477735", "15350946056", "07068
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, position: "OUTFIELD" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: P.mon1, fullName: "Mona", email: "mon1@c.com", cpf: cpfs[0], status: "ACTIVE", playerType: "MONTHLY" },
       { ...base, ID: P.mon2, fullName: "Moacir", email: "mon2@c.com", cpf: cpfs[1], status: "ACTIVE", playerType: "MONTHLY" },
       { ...base, ID: P.off, fullName: "Otto", email: "off@c.com", cpf: cpfs[2], status: "INACTIVE", playerType: "MONTHLY" },
       { ...base, ID: P.avu, fullName: "Ava", email: "avu@c.com", cpf: cpfs[3], status: "ACTIVE", playerType: "DROP_IN" },
       { ...base, ID: P.adm, fullName: "Adm", email: "adm@c.com", cpf: cpfs[4], status: "ACTIVE", playerType: "MONTHLY", isAdmin: true },
-    ),
-  );
+    );
   await cds.db.run(
     INSERT.into("futebol.PixKeys").entries(
       { ID: monthlyKey, description: "Mensalidade", keyType: "EMAIL", keyValue: "caixa@grupo.com", receiverName: "Tesoureiro", city: "São Paulo" },

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { positionFrozen } from "../srv/lib/profile.js";
 import { localDate } from "../srv/lib/time.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { axios } = cds.test(import.meta.dirname + "/..");
@@ -20,9 +21,9 @@ const S = {};
 
 beforeAll(async () => {
   const passwordHash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(INSERT.into("futebol.Players").entries(names.map((n, i) => ({
+  await insertPlayers(names.map((n, i) => ({
     ID: ids[n], fullName: `${n} completo`, email: `${n}@perfil.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash, status: "ACTIVE", isAdmin: n === "admin", position: "OUTFIELD", playerType: "MONTHLY",
-  }))));
+  })));
   await cds.db.run(INSERT.into("futebol.EventTypes").entries({ ID: type, name: "Futebol", category: "MATCH" }));
   for (const n of ["admin", "ana", "bia"]) {
     const res = await axios.post("/odata/v4/auth/login", { email: `${n}@perfil.com`, password: "senha-certa-123" });

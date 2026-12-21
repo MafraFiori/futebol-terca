@@ -4,6 +4,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { isValidCpf, normalizeCpf } from "../srv/lib/cpf.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, axios } = cds.test(import.meta.dirname + "/..");
@@ -21,12 +22,10 @@ let admin, player;
 
 beforeAll(async () => {
   const base = { birthDate: "1990-01-01", status: "ACTIVE", passwordHash: await bcrypt.hash(PASSWORD, 4) };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: CPF.a, isAdmin: true },
       { ...base, ID: ids.ana, fullName: "Ana Souza", nickname: "Aninha", email: "ana@x.com", cpf: CPF.b },
-    ),
-  );
+    );
   admin = await loginAs("admin@x.com");
   player = await loginAs("ana@x.com");
 });

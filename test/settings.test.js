@@ -5,6 +5,8 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import * as settings from "../srv/lib/settings.js";
 import { seedSettings } from "../srv/lib/seed.js";
+import { insertPlayers } from "./support/members.js";
+import { SESSION_DAYS } from "../srv/lib/account-policy.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -20,13 +22,11 @@ let admin, player;
 
 beforeAll(async () => {
   const base = { birthDate: "1990-01-01", status: "ACTIVE", passwordHash: await bcrypt.hash(PASSWORD, 4) };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: "1", isAdmin: true },
       { ...base, ID: ids.ana, fullName: "Ana", email: "ana@x.com", cpf: "2" },
       { ...base, ID: ids.caio, fullName: "Caio", email: "caio@x.com", cpf: "3" },
-    ),
-  );
+    );
   await cds.db.run(
     INSERT.into("futebol.PixKeys").entries(
       { ID: pix.active, description: "Mensalidade", keyType: "EMAIL", keyValue: "pix@x.com", active: true },
@@ -62,11 +62,13 @@ describe("padrões e seed", () => {
       trackAbsences: false,
       drawMode: "BALANCED",
       outfieldPlayersPerTeam: 6,
-      maxLoginAttempts: 5,
-      resetValidityMinutes: 30,
-      minPasswordLength: 8,
+      inviteValidityDays: 7,
       termsVersion: 1,
     });
+    // As regras do login saíram do grupo (#49, decisão M5): são do app.
+    for (const field of ["maxLoginAttempts", "loginLockMinutes", "resetValidityMinutes", "sessionDays", "minPasswordLength"]) {
+      expect(row).not.toHaveProperty(field);
+    }
     expect(row.monthlyFee).toBeNull(); // "a definir"
     // A data do banco é do app, não do grupo (#48).
     const info = await cds.db.run(SELECT.one.from("futebol.SystemInfo", 1));
@@ -168,23 +170,13 @@ describe("edição pelo admin", () => {
 });
 
 describe("vale sem reiniciar o servidor", () => {
-  test("baixar o limite de tentativas bloqueia o login na hora", async () => {
-    expect(await settings.get("maxLoginAttempts")).toBe(5); // já em cache
-    expect((await PATCH(SETTINGS, { maxLoginAttempts: 3 }, admin)).status).toBe(200);
-
-    expect((await loginAs("caio@x.com", "errada")).status).toBe(401);
-    expect((await loginAs("caio@x.com", "errada")).status).toBe(401);
-    expect((await loginAs("caio@x.com", "errada")).status).toBe(429);
-
-    await PATCH(SETTINGS, { maxLoginAttempts: 5 }, admin);
-  });
-
-  test("a duração do cookie de sessão segue sessionDays", async () => {
-    expect((await PATCH(SETTINGS, { sessionDays: 1 }, admin)).status).toBe(200);
+  // Multi-grupo (#49): tentativas, bloqueio e duração da sessão são do app
+  // (srv/lib/account-policy.js), não do grupo, porque a conta pode estar em vários.
+  test("a sessão dura SESSION_DAYS, a regra do app", async () => {
     const res = await POST("/odata/v4/auth/login", { email: "ana@x.com", password: PASSWORD });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c.startsWith(`${COOKIE_NAME}=`));
-    expect(cookie).toMatch(/Max-Age=86400/);
-    await PATCH(SETTINGS, { sessionDays: 7 }, admin);
+    expect(cookie).toMatch(new RegExp(`Max-Age=${SESSION_DAYS * 86400}`));
+    expect((await PATCH(SETTINGS, { sessionDays: 1 }, admin)).status).toBe(400); // não existe mais no grupo
   });
 
   test("gravação direta no banco também limpa o cache", async () => {

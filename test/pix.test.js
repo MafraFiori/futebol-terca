@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import QRCode from "qrcode";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { buildBrCode, chargePix, crc16, normalizeKey, normalizeText, parseBrCode, tlv, txidFor } from "../srv/lib/pix.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -139,13 +140,11 @@ describe("GET /pix/qrcode/:id.png", () => {
 
   beforeAll(async () => {
     const hash = await bcrypt.hash("senha-certa-123", 4);
-    await cds.db.run(
-      INSERT.into("futebol.Players").entries(
+    await insertPlayers(
         { ID: ana, fullName: "Ana", email: "ana@pix.com", cpf: "52998224725", birthDate: "1990-01-01", status: "ACTIVE", passwordHash: hash },
         { ID: bia, fullName: "Bia", email: "bia@pix.com", cpf: "39053344705", birthDate: "1990-01-01", status: "ACTIVE", passwordHash: hash },
         { ID: adm, fullName: "Adm", email: "adm@pix.com", cpf: "11144477735", birthDate: "1990-01-01", status: "ACTIVE", isAdmin: true, passwordHash: hash },
-      ),
-    );
+      );
     await cds.db.run(INSERT.into("futebol.PixKeys").entries({ ID: pixKey, description: "Caixa", ...KEY }));
     cookies.ana = await login("ana@pix.com");
     cookies.bia = await login("bia@pix.com");

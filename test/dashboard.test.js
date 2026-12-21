@@ -4,6 +4,7 @@ import cds from "@sap/cds";
 import { invalidate } from "../srv/lib/settings.js";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -34,8 +35,7 @@ beforeAll(async () => {
     ["fabi", "Fabi", 3.9, 4, "ACTIVE"],
     ["gui", "Gui", 4.0, 9, "ACTIVE"], // empate com o Edu: mais jogos na frente
   ];
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       people.map(([k, name, rating, games, status], i) => {
         P[k] = id();
         return {
@@ -43,8 +43,7 @@ beforeAll(async () => {
           passwordHash: hash, status, isAdmin: k === "adm", rating, totalGames: games,
         };
       }),
-    ),
-  );
+    );
   const res = await POST("/odata/v4/auth/login", { email: "adm@db.com", password: "senha-certa-123" });
   S.adm = { headers: { cookie: [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`)).split(";")[0] } };
   const res2 = await POST("/odata/v4/auth/login", { email: "ana@db.com", password: "senha-certa-123" });

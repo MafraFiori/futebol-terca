@@ -4,6 +4,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { parseBrCode, txidFor } from "../srv/lib/pix.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -20,13 +21,11 @@ const BASE = "/odata/v4/admin/Charges";
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: P.ana, fullName: "Ana Souza", email: "ana@pa.com", cpf: "52998224725" },
       { ...base, ID: P.adm, fullName: "Tesoureiro", email: "adm@pa.com", cpf: "39053344705", isAdmin: true },
       { ...base, ID: P.off, fullName: "Otto", email: "off@pa.com", cpf: "11144477735", status: "INACTIVE" },
-    ),
-  );
+    );
   await cds.db.run(
     INSERT.into("futebol.PixKeys").entries(
       { ID: KEY, description: "Caixa", keyType: "EMAIL", keyValue: "caixa@g.com", receiverName: "Caixa", city: "Recife" },

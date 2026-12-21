@@ -3,23 +3,22 @@
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
 axios.defaults.validateStatus = () => true;
 
-const { INSERT } = cds.ql;
+
 const PASSWORD = "senha-certa-123";
 const ids = { ana: cds.utils.uuid(), bia: cds.utils.uuid() };
 
 beforeAll(async () => {
   const base = { birthDate: "1990-01-01", status: "ACTIVE", passwordHash: await bcrypt.hash(PASSWORD, 4) };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.ana, fullName: "Ana", email: "ana@x.com", cpf: "1" },
       { ...base, ID: ids.bia, fullName: "Bia", email: "bia@x.com", cpf: "2" },
-    ),
-  );
+    );
 });
 
 async function loginAs(email) {

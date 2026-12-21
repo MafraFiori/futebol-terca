@@ -268,34 +268,58 @@ entity SystemInfo {
         dbCreatedAt : Date; // Postgres free do Render expira 30 dias depois (#37)
 }
 
-// E-mail e CPF únicos também no banco; o AdminService confere antes, com
-// mensagem amigável (srv/admin-service.js).
+// Conta de login (multi-grupo, #49; seção 11.2): uma por pessoa, em quantos
+// grupos ela estiver. Sem grupo: nunca é filtrada pelo group-scope. Os dados
+// pessoais daqui têm uma cópia de leitura em cada Players da conta (decisão M4).
 @assert.unique: {
     email: [email],
     cpf  : [cpf],
 }
+entity Accounts : cuid, managed {
+    fullName           : String(120) not null;
+    nickname           : String(40);
+    email              : String(120) not null; // unique
+    cpf                : String(11) not null; // unique
+    birthDate          : Date not null;
+    phone              : String(20);
+    photo              : LargeBinary @Core.MediaType: photoMimeType;
+    photoMimeType      : String      @Core.IsMediaType;
+    passwordHash       : String(100) @Core.Computed; // nunca exposto
+    mustChangePassword : Boolean default false;
+    loginAttempts      : Integer default 0;
+    lockedUntil        : Timestamp;
+    sessionsValidAfter : Timestamp; // sessões (JWT) emitidas antes disso não valem mais (senha redefinida)
+    lgpdAcceptedAt     : Timestamp; // termos do app
+    emailVerifiedAt    : Timestamp; // cadastro próprio (#50): o e-mail foi confirmado pelo link
+    lastGroup          : Association to Groups; // o grupo que abre no próximo login
+    members            : Association to many Players
+                             on members.account = $self;
+}
+
+// O jogador dentro de um grupo (o membro). Nome, e-mail, CPF, nascimento,
+// telefone e foto são cópia da conta (srv/lib/accounts.js mantém igual); o
+// convidado que ainda não aceitou não tem conta, e a cópia é o que o admin digitou.
+// E-mail e CPF únicos no grupo; o AdminService confere antes, com mensagem amigável.
+@assert.unique: {
+    email: [group, email],
+    cpf  : [group, cpf],
+    account: [group, account],
+}
 entity Players : cuid, managed, grouped {
+    account              : Association to Accounts; // vazio até aceitar o convite
     fullName             : String(120) not null;
     nickname             : String(40);
     email                : String(120) not null; // unique
     cpf                  : String(11) not null; // unique, validado (dígitos verificadores)
     birthDate            : Date not null;
     phone                : String(20);
-    photo                : LargeBinary   @Core.MediaType: photoMimeType;
-    photoMimeType        : String        @Core.IsMediaType;
-    photoUrl             : String(80)    @Core.Computed; // endereço da foto, novo a cada troca (srv/lib/profile.js); vazio = sem foto
+    photoUrl             : String(80)    @Core.Computed; // endereço da foto (que fica na conta), novo a cada troca (srv/lib/profile.js); vazio = sem foto
     position             : Positions;
     fieldRole            : FieldRoles; // preferida: defesa, meio, ataque (opcional)
     initialRating        : Decimal(3, 2); // força inicial do novato, definida pelo admin
     playerType           : PlayerTypes default 'MONTHLY';
     status               : PlayerStatus default 'INVITED';
     isAdmin              : Boolean default false;
-    passwordHash         : String(100)   @Core.Computed; // nunca exposto
-    mustChangePassword   : Boolean default false;
-    loginAttempts        : Integer default 0;
-    lockedUntil          : Timestamp;
-    sessionsValidAfter   : Timestamp; // sessões (JWT) emitidas antes disso não valem mais (senha redefinida)
-    lgpdAcceptedAt       : Timestamp;
     rating               : Decimal(3, 2) @Core.Computed; // média calculada (seção 5.4)
     absences             : Integer       @Core.Computed; // usado só se trackAbsences = true
     suspendedUntil       : Date; // usado só se suspendForAbsences = true
@@ -314,8 +338,8 @@ entity Invitations : cuid, managed, grouped {
     acceptedAt : Timestamp;
 }
 
-entity PasswordResets : cuid {
-    player    : Association to Players;
+entity PasswordResets : cuid { // da conta, não do grupo
+    account   : Association to Accounts;
     tokenHash : String(100);
     expiresAt : Timestamp;
     usedAt    : Timestamp;
@@ -545,19 +569,9 @@ entity Settings : managed {
         confirmationReminderHours   : Integer       default 24;
         quietHoursStart             : Time          default '23:00:00';
         quietHoursEnd               : Time          default '07:00:00';
-        // Segurança
-        @assert.range: [3, 20]
-        maxLoginAttempts            : Integer       default 5;
-        @assert.range: [1, 1440]
-        loginLockMinutes            : Integer       default 15;
+        // Segurança (o login é da conta e as regras dele são do app: srv/lib/account-policy.js)
         @assert.range: [1, 30]
         inviteValidityDays          : Integer       default 7;
-        @assert.range: [5, 1440]
-        resetValidityMinutes        : Integer       default 30;
-        @assert.range: [1, 30]
-        sessionDays                 : Integer       default 7;
-        @assert.range: [8, 64] // abaixo de 8 a senha fica fraca demais
-        minPasswordLength           : Integer       default 8;
         // Privacidade
         termsText                   : LargeString;
         @assert.range: [1, _]

@@ -4,6 +4,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { addDays, localDate } from "../srv/lib/time.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -20,8 +21,7 @@ const today = localDate(new Date(), "America/Sao_Paulo");
 
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       NAMES.map((n, i) => ({
         ID: ids[n],
         fullName: n[0].toUpperCase() + n.slice(1),
@@ -32,8 +32,7 @@ beforeAll(async () => {
         passwordHash: hash,
         position: n === "gil" ? "GOALKEEPER" : "OUTFIELD",
       })),
-    ),
-  );
+    );
   for (const n of NAMES) sessions[n] = await login(`${n}@x.com`);
 });
 

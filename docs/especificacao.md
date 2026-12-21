@@ -1537,6 +1537,13 @@ Decidido em 21/12/2026: o app deixa de ser de um grupo só e abre para outros gr
 - JWT: `sub` = conta, `gid` = grupo atual. A cada request, o middleware confere a conta (`sessionsValidAfter`) e o membro ativo daquele grupo. Então `req.user.id` = **ID do membro** (o mesmo de antes), `req.user.attr` = `{ account, group }`, e os papéis `Player` e `Admin` vêm do membro.
 - Conta sem grupo (acabou de se cadastrar) ou com `gid` de um grupo de que saiu: papel `Account` apenas. Ela só usa o `AccountService`: criar grupo, aceitar convite, listar os grupos, trocar de grupo, perfil e excluir a conta.
 - **Trocar de grupo** (`AccountService.switchGroup`): confere o membro ativo, regrava o cookie com o novo `gid` e guarda o grupo em `Accounts.lastGroup`.
+- **Como ficou (#49):**
+  - Login (`AuthService.login`) pela conta; a sessão abre no `lastGroup` se a conta ainda é membro ativo dele, senão no primeiro grupo em que entrou. `LoginResult.hasGroup = false` quando não há nenhum.
+  - **Inativar tira a pessoa do grupo, não a conta:** quem foi inativado no único grupo ainda entra (como conta, sem grupo) e ainda recupera a senha; só não vê nada do grupo.
+  - **Convite para e-mail que já tem conta:** o aceite pede a senha da conta (não cria outra) e só liga o membro à conta. A tela própria para isso, dentro do app, é do #51.
+  - `/auth/me` traz `accountId`, `hasGroup`, `groupId` e `groupName`; `AccountService` (`/odata/v4/account`) tem `myGroups()` e `switchGroup(groupId)`.
+  - Apelido, telefone e foto mudados no perfil gravam na conta e em todos os membros dela (`srv/lib/accounts.js`). A foto fica na conta; cada membro tem o próprio endereço (`/players/<membro>/photo`), que só abre no grupo dele.
+  - Regras do login, agora do app (`srv/lib/account-policy.js`): 5 tentativas, bloqueio de 15 min, link de senha de 30 min, sessão de 7 dias e senha de pelo menos 8 caracteres. Saíram da Central de Configurações; a validade do convite continua lá, porque o convite é do grupo.
 
 ### 11.5 Fluxos novos
 - **Criar conta** (tela pública): nome, e-mail, CPF, nascimento, senha e aceite dos termos do app. A conta só entra depois de confirmar o e-mail pelo link (`emailVerifiedAt`), para ninguém ocupar o e-mail de outra pessoa.

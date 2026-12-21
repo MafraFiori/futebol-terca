@@ -4,7 +4,8 @@
 service AuthService {
     type LoginResult {
         mustChangePassword : Boolean;
-        isAdmin            : Boolean;
+        isAdmin            : Boolean; // no grupo em que a sessão abriu
+        hasGroup           : Boolean; // false = conta ainda sem grupo (multi-grupo, #49)
     }
 
     // Entidade virtual das telas de login, esqueci a senha, redefinir e convite (#9):

@@ -8,6 +8,7 @@ import { addDays, localDate } from "../srv/lib/time.js";
 import { splitShare, syncCharges } from "../srv/lib/event-charges.js";
 import { loadEvent } from "../srv/lib/attendance.js";
 import * as settings from "../srv/lib/settings.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -28,14 +29,12 @@ let pixId;
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: "1", isAdmin: true },
       { ...base, ID: ids.ana, fullName: "Ana", email: "ana@x.com", cpf: "2" },
       { ...base, ID: ids.bia, fullName: "Bia", email: "bia@x.com", cpf: "3" },
       { ...base, ID: ids.caio, fullName: "Caio", email: "caio@x.com", cpf: "4" },
-    ),
-  );
+    );
   pixId = id();
   await cds.db.run(
     INSERT.into("futebol.PixKeys").entries({ ID: pixId, description: "Churrasco", keyType: "EMAIL", keyValue: "churras@x.com", receiverName: "ADMIN", city: "SAO PAULO" }),

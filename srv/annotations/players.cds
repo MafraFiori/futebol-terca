@@ -26,12 +26,7 @@ annotate futebol.Players with {
     absences             @title: 'Faltas';
     suspendedUntil       @title: 'Suspenso até';
     totalGames           @title: 'Jogos';
-    photo                @UI.Hidden;
-    photoMimeType        @UI.Hidden;
     photoUrl             @UI.Hidden;
-    loginAttempts        @UI.Hidden;
-    lockedUntil          @UI.Hidden;
-    sessionsValidAfter   @UI.Hidden;
 };
 
 annotate AdminService.Players with @(
@@ -79,8 +74,6 @@ annotate AdminService.Players with @(
     mustChangePassword   @readonly;
     lgpdAcceptedAt       @readonly;
     acceptedTermsVersion @readonly;
-    loginAttempts        @readonly;
-    lockedUntil          @readonly;
     photoUrl             @readonly;
 
     fullName             @mandatory;

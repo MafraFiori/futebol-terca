@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { goalWindow } from "../srv/lib/goals.js";
 import { invalidate } from "../srv/lib/settings.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -31,14 +32,12 @@ let match;
 
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       NAMES.map((n, i) => ({
         ID: ids[n], fullName: `${n} completo`, nickname: n, email: `${n}@gol.com`, cpf: String(i + 1), birthDate: "1990-01-01",
         passwordHash: hash, status: "ACTIVE", isAdmin: n === "admin",
       })),
-    ),
-  );
+    );
   for (const n of NAMES) {
     const res = await POST("/odata/v4/auth/login", { email: `${n}@gol.com`, password: "senha-certa-123" });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));

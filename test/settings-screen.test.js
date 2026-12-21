@@ -4,21 +4,22 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { groupsOf } from "../srv/lib/settings-screen.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, axios } = cds.test(import.meta.dirname + "/..");
 axios.defaults.validateStatus = () => true;
 
-const { INSERT, SELECT } = cds.ql;
+const { SELECT } = cds.ql;
 const A = "/odata/v4/admin";
 const ids = { admin: cds.utils.uuid(), ana: cds.utils.uuid(), bia: cds.utils.uuid() };
 const S = {};
 
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(INSERT.into("futebol.Players").entries(Object.entries(ids).map(([n, ID], i) => ({
+  await insertPlayers(Object.entries(ids).map(([n, ID], i) => ({
     ID, fullName: `${n} completo`, email: `${n}@cfg.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE", isAdmin: n === "admin",
-  }))));
+  })));
   for (const n of ["admin", "ana"]) {
     const res = await axios.post("/odata/v4/auth/login", { email: `${n}@cfg.com`, password: "senha-certa-123" });
     S[n] = { headers: { cookie: [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`)).split(";")[0] } };

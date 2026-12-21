@@ -5,6 +5,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { computeRatings } from "../srv/lib/voting.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, axios } = cds.test(import.meta.dirname + "/..");
@@ -27,11 +28,9 @@ beforeAll(async () => {
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
   const cpfs = ["52998224725", "39053344705", "11144477735", "12345678909", "98765432100"];
   const names = { ana: "Ana Souza", bia: "Bia Lima", caio: "Caio Reis", duda: "Duda Melo", adm: "Tesoureiro" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       Object.keys(P).map((k, i) => ({ ...base, ID: P[k], fullName: names[k], nickname: names[k].split(" ")[0], email: `${k}@vt.com`, cpf: cpfs[i], isAdmin: k === "adm" })),
-    ),
-  );
+    );
   for (const k of Object.keys(P)) {
     const res = await POST("/odata/v4/auth/login", { email: `${k}@vt.com`, password: "senha-certa-123" });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));

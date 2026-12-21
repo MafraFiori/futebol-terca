@@ -6,6 +6,7 @@ import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { outbox as sentMail } from "../srv/lib/mailer.js";
 import { notify, flushOutbox, quietUntil, absoluteLink, RULE_TYPES, EMAIL_BY_DEFAULT } from "../srv/lib/notify.js";
 import { render, DEFAULT_TEMPLATES } from "../srv/lib/mail-templates.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -32,8 +33,7 @@ beforeAll(async () => {
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
   const cpfs = ["52998224725", "39053344705", "11144477735", "12345678909"];
   const names = { ana: "Ana Souza", bia: "Bia Lima", adm: "Tesoureiro", ivo: "Ivo Inativo" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       Object.keys(P).map((k, i) => ({
         ...base,
         ID: P[k],
@@ -44,8 +44,7 @@ beforeAll(async () => {
         isAdmin: k === "adm",
         status: k === "ivo" ? "INACTIVE" : "ACTIVE",
       })),
-    ),
-  );
+    );
   for (const k of ["ana", "bia", "adm"]) {
     const res = await POST("/odata/v4/auth/login", { email: `${k}@nt.com`, password: "senha-certa-123" });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));

@@ -3,21 +3,20 @@
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { rateLimitConfig } from "../srv/server.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { POST, axios } = cds.test(import.meta.dirname + "/..");
 axios.defaults.validateStatus = () => true;
 
-const { INSERT } = cds.ql;
+
 const PASSWORD = "senha-certa-123";
 
 beforeAll(async () => {
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries({
+  await insertPlayers({
       fullName: "Jogador", email: "jogador@x.com", cpf: "1", birthDate: "1990-01-01",
       status: "ACTIVE", passwordHash: await bcrypt.hash(PASSWORD, 4),
-    }),
-  );
+    });
 });
 
 test("falhas por IP: o limite bloqueia, e o login via V2 conta uma vez só", async () => {

@@ -65,7 +65,7 @@ service PlayerService {
         statsEnabled, whoRecordsGoals, goalValidation, disputeHours, maxGoalsPerGame,
         trackOwnGoals, seasonStart,
         // Conta e termos
-        minPasswordLength, termsVersion
+        termsVersion
     };
 
     // Agenda (#15; seções 5.2 e 6.4): uma linha por evento para o qual o jogador

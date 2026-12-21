@@ -23,7 +23,10 @@ service AdminService {
         virtual null as attendanceRate      : Integer,
         virtual null as openAmount          : Decimal(9, 2),
         virtual null as pendingInvitationUntil : Timestamp,
-    } excluding { passwordHash, sessionsValidAfter, photo, photoMimeType } // foto: perfil do jogador (#16)
+        // Da conta (#49): só leitura aqui.
+        account.mustChangePassword as mustChangePassword : Boolean,
+        account.lgpdAcceptedAt     as lgpdAcceptedAt     : Timestamp,
+    } excluding { account }
     actions {
         // Ações do admin sobre o jogador (#13; seção 5.3). Todas gravam no AuditLog.
         action invite()           returns InvitationResult;

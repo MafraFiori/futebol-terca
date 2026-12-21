@@ -3,6 +3,7 @@
 import cds from "@sap/cds";
 import { invalidate } from "../srv/lib/settings.js";
 import { isAuthorized, monthToGenerate, tick } from "../srv/lib/jobs.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { axios } = cds.test(import.meta.dirname + "/..");
@@ -45,9 +46,9 @@ async function event(md, people = {}, over = {}) {
 }
 
 beforeAll(async () => {
-  await cds.db.run(INSERT.into("futebol.Players").entries(NAMES.map((n, i) => ({
+  await insertPlayers(NAMES.map((n, i) => ({
     ID: ids[n], fullName: `${n} completo`, email: `${n}@jobs.com`, cpf: String(i + 1), birthDate: "1990-01-01", status: "ACTIVE", playerType: n === "caio" ? "DROP_IN" : "MONTHLY", isAdmin: n === "admin",
-  }))));
+  })));
   match = (await cds.db.run(SELECT.one.from("futebol.EventTypes").where({ category: "MATCH" }))).ID;
   social = (await cds.db.run(SELECT.one.from("futebol.EventTypes").where({ category: "SOCIAL" }))).ID;
 });

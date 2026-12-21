@@ -17,11 +17,12 @@ import { deletePhoto, downloadPhoto, uploadPhoto } from './lib/profile.js';
 import { branding, uploadLogo, deleteLogo, downloadLogo } from './lib/branding.js';
 import { tickHandler } from './lib/jobs.js';
 import { seedGroups, DEV_GROUP } from './lib/seed.js';
+import { insertMember } from './lib/accounts.js';
 import { enable as enableGroupScope, forGroup } from './lib/group-scope.js';
 import { flushOutbox } from './lib/notify.js';
 import { watch } from './lib/settings.js';
 
-const { SELECT, INSERT } = cds.ql;
+const { SELECT } = cds.ql;
 const LOG = cds.log('server');
 
 // Valores padrão do rate limit, por IP. Só contam as tentativas que falharam
@@ -95,22 +96,33 @@ async function health(_req, res) {
   }
 }
 
-/** GET /auth/me: quem está logado, para o guard de rotas dos apps (#8). */
+/**
+ * GET /auth/me: quem está logado, para o guard de rotas dos apps (#8). Com o
+ * multi-grupo (#49), diz também a conta e o grupo atual; conta sem grupo vem
+ * com hasGroup = false e sem os dados do membro.
+ */
 async function me(req, res) {
   res.set('Cache-Control', 'no-store');
   if (!req.user) return res.status(401).json({ error: { code: '401', message: 'Unauthorized' } });
-  const p = await cds.db.run(
-    SELECT.one
-      .from('futebol.Players', req.user.id)
-      .columns('ID', 'fullName', 'nickname', 'photoUrl', 'isAdmin', 'mustChangePassword'),
+  const { account: accountId, group } = req.user.attr;
+  const account = await cds.db.run(
+    SELECT.one.from('futebol.Accounts', accountId).columns('ID', 'fullName', 'nickname', 'mustChangePassword'),
   );
+  const base = { accountId, mustChangePassword: !!account.mustChangePassword };
+  if (!group) {
+    return res.json({ ...base, id: null, fullName: account.fullName, nickname: account.nickname, photoUrl: null, isAdmin: false, hasGroup: false, groupId: null, groupName: null });
+  }
+  const p = await cds.db.run(SELECT.one.from('futebol.Players', req.user.id).columns('ID', 'fullName', 'nickname', 'photoUrl', 'isAdmin', 'group.name as groupName'));
   res.json({
+    ...base,
     id: p.ID,
     fullName: p.fullName,
     nickname: p.nickname,
     photoUrl: p.photoUrl,
     isAdmin: !!p.isAdmin,
-    mustChangePassword: !!p.mustChangePassword,
+    hasGroup: true,
+    groupId: group,
+    groupName: p.groupName,
   });
 }
 
@@ -229,17 +241,15 @@ cds.on('served', async () => {
   await forGroup(DEV_GROUP, async () => {
   const exists = await cds.db.run(SELECT.one.from('futebol.Players').columns('ID').where({ email }));
   if (exists) return;
-  await cds.db.run(
-    INSERT.into('futebol.Players').entries({
-      fullName: 'Admin (dev)',
-      email,
-      cpf: '00000000000',
-      birthDate: '1990-01-01',
-      status: 'ACTIVE',
-      isAdmin: true,
-      passwordHash: await hashPassword(password),
-    }),
-  );
+  await insertMember({
+    fullName: 'Admin (dev)',
+    email,
+    cpf: '00000000000',
+    birthDate: '1990-01-01',
+    status: 'ACTIVE',
+    isAdmin: true,
+    passwordHash: await hashPassword(password),
+  });
   LOG.info('admin de desenvolvimento criado:', email);
   });
 });

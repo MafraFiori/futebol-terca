@@ -5,6 +5,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { addDays, localDate } from "../srv/lib/time.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -37,12 +38,10 @@ let bbqType;
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE", position: "OUTFIELD" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: "1", isAdmin: true },
       ...NAMES.map((n, i) => ({ ...base, ID: ids[n], fullName: n[0].toUpperCase() + n.slice(1), email: `${n}@x.com`, cpf: String(i + 2) })),
-    ),
-  );
+    );
   for (const who of ["admin", ...NAMES]) S[who] = await loginAs(`${who}@x.com`);
   bbqType = (await cds.db.run(SELECT.one.from("futebol.EventTypes").where({ name: "Churrasco" }))).ID;
 });

@@ -2,6 +2,7 @@
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { axios } = cds.test(import.meta.dirname + "/..");
@@ -24,9 +25,9 @@ async function game(title, eventDate, ratings, closed = true) {
 
 beforeAll(async () => {
   const passwordHash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(INSERT.into("futebol.Players").entries(Object.keys(ids).map((n, i) => ({
+  await insertPlayers(Object.keys(ids).map((n, i) => ({
     ID: ids[n], fullName: n, email: `${n}@evo.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash, status: "ACTIVE", totalGames: n === "caio" ? 1 : 3,
-  }))));
+  })));
   for (const n of Object.keys(ids)) {
     const res = await axios.post("/odata/v4/auth/login", { email: `${n}@evo.com`, password: "senha-certa-123" });
     S[n] = { headers: { cookie: [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`)).split(";")[0] } };

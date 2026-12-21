@@ -10,6 +10,7 @@ import { invitation } from './mail-templates.js';
 import * as settings from './settings.js';
 import { audit as auditLog } from './audit.js';
 import { excuseAbsence } from './standing.js';
+import { MIN_PASSWORD_LENGTH } from './account-policy.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const PLAYERS = 'futebol.Players';
@@ -34,8 +35,10 @@ export function register(srv) {
     if (player.status !== 'ACTIVE') {
       return req.reject(400, 'Só jogador ativo tem senha. Para convidado, reenvie o convite');
     }
-    const password = temporaryPassword(await settings.get('minPasswordLength'));
-    await UPDATE(PLAYERS, player.ID).with({
+    if (!player.account_ID) return req.reject(400, 'Só jogador ativo tem senha. Para convidado, reenvie o convite');
+    const password = temporaryPassword(MIN_PASSWORD_LENGTH);
+    // A senha é da conta (#49); o #51 restringe isto à conta que só está neste grupo.
+    await UPDATE('futebol.Accounts', player.account_ID).with({
       passwordHash: await hashPassword(password),
       mustChangePassword: true,
       loginAttempts: 0,
@@ -44,7 +47,7 @@ export function register(srv) {
       sessionsValidAfter: new Date().toISOString(),
     });
     // Links de "esqueci a senha" pendentes deixam de valer.
-    await DELETE.from('futebol.PasswordResets').where({ player_ID: player.ID, usedAt: null });
+    await DELETE.from('futebol.PasswordResets').where({ account_ID: player.account_ID, usedAt: null });
     // Nunca vai a senha para o histórico nem para o log.
     await audit('RESET_PASSWORD', player.ID, {});
     return { password };
@@ -83,8 +86,8 @@ export function register(srv) {
     const player = await load(req);
     if (player.status !== 'INACTIVE') return req.reject(400, 'Este jogador não está inativo');
     // Quem já tinha criado a senha volta a entrar; quem nunca aceitou volta a convidado.
-    const status = player.passwordHash ? 'ACTIVE' : 'INVITED';
-    await UPDATE(PLAYERS, player.ID).with({ status, loginAttempts: 0, lockedUntil: null });
+    const status = player.account_ID ? 'ACTIVE' : 'INVITED';
+    await UPDATE(PLAYERS, player.ID).with({ status });
     await audit('REACTIVATE_PLAYER', player.ID, { status: { old: 'INACTIVE', new: status } });
   });
 }
@@ -95,7 +98,7 @@ async function load(req) {
   const id = key?.ID ?? key;
   const player = await SELECT.one
     .from(PLAYERS, id)
-    .columns('ID', 'fullName', 'nickname', 'email', 'status', 'isAdmin', 'passwordHash');
+    .columns('ID', 'fullName', 'nickname', 'email', 'status', 'isAdmin', 'account_ID');
   if (!player) req.reject(404, 'Jogador não encontrado');
   return player;
 }

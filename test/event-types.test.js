@@ -5,12 +5,13 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { addDays, localDate } from "../srv/lib/time.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, PUT, DELETE, axios } = cds.test(import.meta.dirname + "/..");
 axios.defaults.validateStatus = () => true;
 
-const { INSERT, SELECT } = cds.ql;
+const { SELECT } = cds.ql;
 const PASSWORD = "senha-certa-123";
 const id = () => cds.utils.uuid();
 const ids = { admin: id(), ana: id(), bia: id(), duda: id() };
@@ -29,14 +30,12 @@ const type = {};
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: "1", status: "ACTIVE", isAdmin: true },
       { ...base, ID: ids.ana, fullName: "Ana", email: "ana@x.com", cpf: "2", status: "ACTIVE", position: "GOALKEEPER" },
       { ...base, ID: ids.bia, fullName: "Bia", email: "bia@x.com", cpf: "3", status: "ACTIVE", playerType: "DROP_IN" },
       { ...base, ID: ids.duda, fullName: "Duda", email: "duda@x.com", cpf: "4", status: "INACTIVE" },
-    ),
-  );
+    );
   for (const who of ["admin", "ana", "bia"]) S[who] = await loginAs(`${who}@x.com`);
   for (const t of await cds.db.run(SELECT.from("futebol.EventTypes"))) type[t.name] = t.ID;
 });

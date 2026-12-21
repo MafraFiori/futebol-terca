@@ -5,6 +5,7 @@ import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { addDays, localDate } from "../srv/lib/time.js";
 import { draw } from "../srv/lib/draw.js";
 import { strengthsOf } from "../srv/lib/strength.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -28,15 +29,13 @@ let match;
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: "1", isAdmin: true },
       ...NAMES.map((n, i) => ({
         ...base, ID: ids[n], fullName: n, email: `${n}@x.com`, cpf: String(i + 2),
         position: n.startsWith("gol") ? "GOALKEEPER" : "OUTFIELD", rating: 2 + (i % 7) * 0.4,
       })),
-    ),
-  );
+    );
   for (const who of ["admin", "ana", "bia"]) {
     const res = await POST("/odata/v4/auth/login", { email: `${who}@x.com`, password: PASSWORD });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));

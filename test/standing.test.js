@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { invalidate } from "../srv/lib/settings.js";
 import { applyLateFees, processAbsences } from "../srv/lib/standing.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, axios } = cds.test(import.meta.dirname + "/..");
@@ -51,9 +52,9 @@ const confirm = (n, att) => POST(`${P}/MyEvents(${att})/PlayerService.confirm`, 
 
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(INSERT.into("futebol.Players").entries(NAMES.map((n, i) => ({
+  await insertPlayers(NAMES.map((n, i) => ({
     ID: ids[n], fullName: `${n} completo`, email: `${n}@st.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE", isAdmin: n === "admin",
-  }))));
+  })));
   for (const n of NAMES) {
     const res = await axios.post("/odata/v4/auth/login", { email: `${n}@st.com`, password: "senha-certa-123" });
     S[n] = { headers: { cookie: [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`)).split(";")[0] } };

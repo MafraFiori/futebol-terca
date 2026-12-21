@@ -4,6 +4,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { keyError, isValidCnpj } from "../srv/lib/cashflow.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, PUT, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -19,12 +20,10 @@ const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: P.ana, fullName: "Ana Souza", email: "ana@cx.com", cpf: "52998224725" },
       { ...base, ID: P.adm, fullName: "Tesoureiro", email: "adm@cx.com", cpf: "39053344705", isAdmin: true },
-    ),
-  );
+    );
   for (const n of ["ana", "adm"]) {
     const res = await POST("/odata/v4/auth/login", { email: `${n}@cx.com`, password: "senha-certa-123" });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));

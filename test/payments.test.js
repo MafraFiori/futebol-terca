@@ -3,6 +3,7 @@
 import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PUT, axios } = cds.test(import.meta.dirname + "/..");
@@ -21,14 +22,12 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF");
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: P.ana, fullName: "Ana Souza", nickname: "Aninha", email: "ana@pg.com", cpf: "52998224725" },
       { ...base, ID: P.bia, fullName: "Bia", email: "bia@pg.com", cpf: "39053344705" },
       { ...base, ID: P.adm, fullName: "Adm", email: "adm@pg.com", cpf: "11144477735", isAdmin: true },
       { ...base, ID: P.old, fullName: "Ex-admin", email: "old@pg.com", cpf: "15350946056", isAdmin: true, status: "INACTIVE" },
-    ),
-  );
+    );
   for (const n of ["ana", "bia", "adm"]) {
     const res = await POST("/odata/v4/auth/login", { email: `${n}@pg.com`, password: "senha-certa-123" });
     const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));

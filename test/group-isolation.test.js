@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { forGroup, TEST_GROUP } from "../srv/lib/group-scope.js";
 import { createGroup } from "../srv/lib/seed.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, PUT, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -35,7 +36,7 @@ beforeAll(async () => {
 
   // Grupo A (o de teste): admin, Ana, um jogo com a presença dela, uma cobrança com comprovante e a foto dela.
   const match = (await SELECT.one.from("futebol.EventTypes").where({ category: "MATCH" })).ID;
-  await INSERT.into("futebol.Players").entries(
+  await insertPlayers(
     { ...base, ID: A.admin, fullName: "Admin A", email: "admin@a.com", cpf: "1", isAdmin: true },
     { ...base, ID: A.ana, fullName: "Ana", email: "ana@a.com", cpf: "2", photo: PNG, photoMimeType: "image/png", photoUrl: `/players/${A.ana}/photo?v=1` },
   );
@@ -52,7 +53,7 @@ beforeAll(async () => {
 
   // Grupo B: admin e Beto.
   await forGroup(groupB, () =>
-    INSERT.into("futebol.Players").entries(
+    insertPlayers(
       { ...base, ID: B.admin, fullName: "Admin B", email: "admin@b.com", cpf: "3", isAdmin: true },
       { ...base, ID: B.beto, fullName: "Beto", email: "beto@b.com", cpf: "4" },
     ),

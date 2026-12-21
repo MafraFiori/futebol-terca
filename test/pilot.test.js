@@ -3,6 +3,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { invalidate } from "../srv/lib/settings.js";
 import { adoption, mondayOf } from "../srv/lib/adoption.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { axios, POST, GET, PATCH, DELETE: DEL } = cds.test(import.meta.dirname + "/..");
@@ -18,9 +19,9 @@ const future = (days) => new Date(Date.now() + days * 86400_000).toISOString().s
 beforeAll(async () => {
   invalidate();
   const passwordHash = bcrypt.hashSync("senha-piloto-1", 4);
-  await cds.db.run(INSERT.into("futebol.Players").entries(NAMES.map((n, i) => ({
+  await insertPlayers(NAMES.map((n, i) => ({
     ID: ids[n], fullName: `${n} completo`, email: `${n}@piloto.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash, status: "ACTIVE", playerType: "MONTHLY", isAdmin: n === "adm",
-  }))));
+  })));
   for (const n of NAMES) {
     const res = await POST("/odata/v4/auth/login", { email: `${n}@piloto.com`, password: "senha-piloto-1" });
     S[n] = { headers: { cookie: [].concat(res.headers["set-cookie"]).map((c) => c.split(";")[0]).join("; ") } };

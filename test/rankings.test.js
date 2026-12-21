@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { periodRange, rank } from "../srv/lib/rankings.js";
 import { invalidate } from "../srv/lib/settings.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, PATCH, axios } = cds.test(import.meta.dirname + "/..");
@@ -44,9 +45,9 @@ const table = (rows) => rows.map((r) => [r.position, r.name, r.total]);
 
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(INSERT.into("futebol.Players").entries(NAMES.map((n, i) => ({
+  await insertPlayers(NAMES.map((n, i) => ({
     ID: ids[n], fullName: `${n} completo`, nickname: n, email: `${n}@rank.com`, cpf: String(i + 1), birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE", isAdmin: n === "admin",
-  }))));
+  })));
   for (const n of NAMES) {
     const res = await axios.post("/odata/v4/auth/login", { email: `${n}@rank.com`, password: "senha-certa-123" });
     S[n] = { headers: { cookie: [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`)).split(";")[0] } };

@@ -3,6 +3,7 @@
 import cds from "@sap/cds";
 import { allGroups, forGroup, unscopableEntities, TEST_GROUP } from "../srv/lib/group-scope.js";
 import { createGroup } from "../srv/lib/seed.js";
+import { insertPlayers } from "./support/members.js";
 
 cds.test(import.meta.dirname + "/..");
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
@@ -42,7 +43,7 @@ test("não grava com o grupo de outro nem apontando para registro de outro grupo
   await expect(INSERT.into("futebol.Guests").entries({ name: "X", group_ID: other })).rejects.toThrow(/outro grupo/);
   const theirPlayer = id();
   await forGroup(other, () =>
-    INSERT.into("futebol.Players").entries({ ID: theirPlayer, fullName: "Beto", email: "beto@quinta.com", cpf: "99", birthDate: "1990-01-01" }),
+    insertPlayers({ ID: theirPlayer, fullName: "Beto", email: "beto@quinta.com", cpf: "99", birthDate: "1990-01-01" }),
   );
   await expect(INSERT.into("futebol.Guests").entries({ name: "X", invitedBy_ID: theirPlayer })).rejects.toThrow(/não encontrado/);
   const mine = id();

@@ -19,9 +19,22 @@ import { startInstant, localDate } from './time.js';
 import { capacity, closeGap, confirmedCounts, lastInQueue, loadEvent, lockEvent, positionOf, promoteFirst } from './attendance.js';
 import { checkFile, fail, sendFile } from './receipts.js';
 import { audit } from './audit.js';
+import { allGroups } from './group-scope.js';
+import { updatePersonal } from './accounts.js';
 
 const { SELECT, UPDATE } = cds.ql;
 const PLAYERS = 'futebol.Players';
+const ACCOUNTS = 'futebol.Accounts';
+
+/** Endereço da foto em cada membro da conta, em todos os grupos (cada um com o próprio ID). */
+function setPhotoUrls(accountId, version) {
+  return allGroups(async () => {
+    const members = await cds.db.run(SELECT.from(PLAYERS).columns('ID').where({ account_ID: accountId }));
+    for (const m of members) {
+      await cds.db.run(UPDATE(PLAYERS, m.ID).set({ photoUrl: version ? `/players/${m.ID}/photo?v=${version}` : null }));
+    }
+  });
+}
 const ATTENDANCES = 'futebol.Attendances';
 
 export const POSITION_LOCK_HOURS = 2;
@@ -122,6 +135,9 @@ export function register(srv) {
   const { Me } = srv.entities;
   srv.before('UPDATE', Me, validate);
   srv.after('UPDATE', Me, async (_result, req) => {
+    // Apelido e telefone são da conta (#49): valem nos outros grupos dela também.
+    const personal = Object.fromEntries(['nickname', 'phone'].filter((k) => k in req.data).map((k) => [k, req.data[k]]));
+    if (Object.keys(personal).length) await updatePersonal(req.user.attr.account, personal);
     const { position } = req.data;
     if (!position || !previous.has(req) || previous.get(req) === position) return;
     await syncPosition(req.user.id, position);
@@ -139,16 +155,21 @@ export async function uploadPhoto(req, res) {
   const file = checkFile(req, res);
   if (!file) return;
   // O endereço muda a cada troca: o navegador pode guardar a foto sem mostrar a antiga.
-  const photoUrl = `/players/${req.user.id}/photo?v=${crypto.randomBytes(4).toString('hex')}`;
-  await cds.db.run(UPDATE(PLAYERS, req.user.id).set({ photo: file.body, photoMimeType: file.type, photoUrl }));
-  res.json({ photoUrl });
+  // A foto é da conta (#49): vale em todos os grupos dela.
+  const version = crypto.randomBytes(4).toString('hex');
+  const account = req.user.attr.account;
+  await cds.db.run(UPDATE(ACCOUNTS, account).set({ photo: file.body, photoMimeType: file.type }));
+  await setPhotoUrls(account, version);
+  res.json({ photoUrl: `/players/${req.user.id}/photo?v=${version}` });
 }
 
 /** DELETE: tira a própria foto. */
 export async function deletePhoto(req, res) {
   res.set('Cache-Control', 'no-store');
   if (!req.user?.id) return fail(res, 401, 'Faça login para continuar');
-  await cds.db.run(UPDATE(PLAYERS, req.user.id).set({ photo: null, photoMimeType: null, photoUrl: null }));
+  const account = req.user.attr.account;
+  await cds.db.run(UPDATE(ACCOUNTS, account).set({ photo: null, photoMimeType: null }));
+  await setPhotoUrls(account, null);
   res.status(204).end();
 }
 
@@ -157,8 +178,9 @@ export async function downloadPhoto(req, res) {
   res.set('Cache-Control', 'private, no-store');
   if (!req.user?.id) return fail(res, 401, 'Faça login para continuar');
   const { playerId } = req.params;
+  // O membro é procurado no grupo atual (filtro de grupo): foto de outro grupo dá 404.
   const player = UUID.test(playerId)
-    ? await cds.db.run(SELECT.one.from(PLAYERS).columns('photo', 'photoMimeType').where({ ID: playerId }))
+    ? await cds.db.run(SELECT.one.from(PLAYERS).columns('account.photo as photo', 'account.photoMimeType as photoMimeType').where({ ID: playerId }))
     : null;
   if (!player?.photo) return fail(res, 404, 'Este jogador não tem foto');
   if (req.query.v) res.set('Cache-Control', 'private, max-age=604800');

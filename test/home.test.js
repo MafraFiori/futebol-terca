@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { maskCpf } from "../srv/lib/me.js";
 import { addDays, localDate } from "../srv/lib/time.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
@@ -22,12 +23,10 @@ let matchType;
 
 beforeAll(async () => {
   const hash = await bcrypt.hash("senha-certa-123", 4);
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ID: ana, fullName: "Ana Souza", nickname: "Aninha", email: "ana@x.com", cpf: "52998224725", birthDate: "1990-01-01", status: "ACTIVE", position: "GOALKEEPER", passwordHash: hash },
       { ID: bia, fullName: "Bia", email: "bia@x.com", cpf: "39053344705", birthDate: "1990-01-01", status: "ACTIVE", passwordHash: hash },
-    ),
-  );
+    );
   const res = await POST("/odata/v4/auth/login", { email: "ana@x.com", password: "senha-certa-123" });
   const cookie = [res.headers["set-cookie"]].flat().find((c) => c?.startsWith(`${COOKIE_NAME}=`));
   session = { headers: { cookie: cookie.split(";")[0] } };

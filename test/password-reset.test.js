@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { outbox } from "../srv/lib/mailer.js";
 import { newToken, hashToken } from "../srv/lib/tokens.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 delete process.env.MAIL_PROVIDER;
@@ -19,15 +20,13 @@ const ana = { email: "ana@x.com", cpf: "529.982.247-25", birthDate: "1990-05-20"
 beforeAll(async () => {
   const passwordHash = await bcrypt.hash(OLD, 4);
   const base = { birthDate: "1990-05-20", status: "ACTIVE", passwordHash };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.ana, fullName: "Ana Souza", nickname: "Ana", email: "ana@x.com", cpf: "52998224725", mustChangePassword: true, loginAttempts: 3 },
       { ...base, ID: ids.bia, fullName: "Bia", email: "bia@x.com", cpf: "11144477735" },
       { ...base, ID: ids.inactive, fullName: "Inativo", email: "inativo@x.com", cpf: "39053344705", status: "INACTIVE" },
       { ...base, ID: ids.guest, fullName: "Novato", email: "novato@x.com", cpf: "16899535009", status: "INVITED", passwordHash: null },
       { ...base, ID: ids.guest2, fullName: "Atrasado", email: "atrasado@x.com", cpf: "71428793860", status: "INVITED", passwordHash: null },
-    ),
-  );
+    );
 });
 
 beforeEach(() => (outbox.length = 0));
@@ -56,7 +55,7 @@ describe("forgotPassword", () => {
 
     // O banco guarda só o hash, nunca o token do link.
     const token = tokenFrom(mail);
-    const rows = await cds.db.run(SELECT.from("futebol.PasswordResets").where({ player_ID: ids.ana }));
+    const rows = await cds.db.run(SELECT.from("futebol.PasswordResets").where({ account_ID: ids.ana }));
     expect(rows).toHaveLength(1);
     expect(rows[0].tokenHash).toBe(hashToken(token));
     expect(rows[0].tokenHash).not.toBe(token);
@@ -76,7 +75,7 @@ describe("forgotPassword", () => {
       { email: "bia@x.com", cpf: "00000000000", birthDate: "1990-05-20" },
       { email: "bia@x.com", cpf: "11144477735", birthDate: "1991-01-01" },
       { email: "ninguem@x.com", cpf: "11144477735", birthDate: "1990-05-20" },
-      { email: "inativo@x.com", cpf: "39053344705", birthDate: "1990-05-20" },
+      // Inativo no grupo ainda tem a conta (#49), e a conta recupera a senha: não está nesta lista.
       { email: "novato@x.com", cpf: "16899535009", birthDate: "1990-05-20" },
     ]) {
       const res = await forgot(data);
@@ -88,16 +87,16 @@ describe("forgotPassword", () => {
 
   test("passado o intervalo, um pedido novo invalida o link anterior", async () => {
     // Simula um link de bia pedido há 10 minutos (fora do intervalo de 2 min).
-    await cds.db.run(UPDATE("futebol.PasswordResets").set({ expiresAt: minutes(20) }).where({ player_ID: ids.bia }));
+    await cds.db.run(UPDATE("futebol.PasswordResets").set({ expiresAt: minutes(20) }).where({ account_ID: ids.bia }));
     await forgot({ email: "bia@x.com", cpf: "11144477735", birthDate: "1990-05-20" });
     const token = tokenFrom(await waitForMail());
 
-    const rows = await cds.db.run(SELECT.from("futebol.PasswordResets").where({ player_ID: ids.bia }));
+    const rows = await cds.db.run(SELECT.from("futebol.PasswordResets").where({ account_ID: ids.bia }));
     expect(rows.map((r) => r.tokenHash)).toEqual([hashToken(token)]);
   });
 
   test("pelo OData V2 (como o app vai chamar) também funciona", async () => {
-    await cds.db.run(UPDATE("futebol.PasswordResets").set({ expiresAt: minutes(20) }).where({ player_ID: ids.bia }));
+    await cds.db.run(UPDATE("futebol.PasswordResets").set({ expiresAt: minutes(20) }).where({ account_ID: ids.bia }));
     const res = await POST(
       "/odata/v2/auth/forgotPassword?email='bia%40x.com'&cpf='11144477735'&birthDate=datetime'1990-05-20T00:00:00'",
       {},
@@ -112,7 +111,7 @@ describe("resetPassword", () => {
   beforeAll(async () => {
     // Troca o hash do link de ana (criado no primeiro teste) por um token que o teste conhece.
     ({ token } = newToken());
-    await cds.db.run(UPDATE("futebol.PasswordResets").set({ tokenHash: hashToken(token) }).where({ player_ID: ids.ana }));
+    await cds.db.run(UPDATE("futebol.PasswordResets").set({ tokenHash: hashToken(token) }).where({ account_ID: ids.ana }));
   });
 
   test("senha curta: 400, e o link continua valendo", async () => {
@@ -127,7 +126,7 @@ describe("resetPassword", () => {
     expect(res.data).toMatchObject({ mustChangePassword: false, isAdmin: false });
     expect(sessionCookie(res)).toBeDefined();
 
-    const p = await cds.db.run(SELECT.one.from("futebol.Players", ids.ana).columns("loginAttempts", "mustChangePassword"));
+    const p = await cds.db.run(SELECT.one.from("futebol.Accounts", ids.ana).columns("loginAttempts", "mustChangePassword"));
     expect(p).toMatchObject({ loginAttempts: 0, mustChangePassword: false });
 
     expect((await POST("/odata/v4/auth/login", { email: "ana@x.com", password: "senha-nova-456" })).status).toBe(200);
@@ -143,7 +142,7 @@ describe("resetPassword", () => {
   test("link expirado ou inventado: 400", async () => {
     const expired = newToken();
     await cds.db.run(
-      INSERT.into("futebol.PasswordResets").entries({ player_ID: ids.bia, tokenHash: expired.tokenHash, expiresAt: minutes(-1) }),
+      INSERT.into("futebol.PasswordResets").entries({ account_ID: ids.bia, tokenHash: expired.tokenHash, expiresAt: minutes(-1) }),
     );
     expect((await POST("/odata/v4/auth/resetPassword", { token: expired.token, newPassword: "senha-nova-456" })).status).toBe(400);
     expect((await POST("/odata/v4/auth/resetPassword", { token: "inventado", newPassword: "senha-nova-456" })).status).toBe(400);
@@ -171,12 +170,16 @@ describe("acceptInvitation", () => {
     expect(res.status).toBe(200);
     expect(sessionCookie(res)).toBeDefined();
 
+    // O membro fica ativo e ligado à conta nova, que guarda o aceite da LGPD (#49).
     const p = await cds.db.run(
-      SELECT.one.from("futebol.Players", ids.guest).columns("status", "lgpdAcceptedAt", "acceptedTermsVersion"),
+      SELECT.one.from("futebol.Players", ids.guest).columns("status", "account_ID", "acceptedTermsVersion"),
     );
     expect(p.status).toBe("ACTIVE");
-    expect(p.lgpdAcceptedAt).toBeTruthy();
     expect(p.acceptedTermsVersion).toBe(1);
+    const account = await cds.db.run(SELECT.one.from("futebol.Accounts", p.account_ID).columns("email", "lgpdAcceptedAt", "emailVerifiedAt"));
+    expect(account.email).toBe("novato@x.com");
+    expect(account.lgpdAcceptedAt).toBeTruthy();
+    expect(account.emailVerifiedAt).toBeTruthy();
 
     expect((await POST("/odata/v4/auth/login", { email: "novato@x.com", password: "minha-senha-1" })).status).toBe(200);
 
@@ -200,7 +203,7 @@ describe("changePassword", () => {
   beforeAll(async () => {
     const res = await POST("/odata/v4/auth/login", { email: "bia@x.com", password: OLD });
     auth = { cookie: sessionCookie(res).split(";")[0] };
-    await cds.db.run(UPDATE("futebol.Players", ids.bia).set({ mustChangePassword: true }));
+    await cds.db.run(UPDATE("futebol.Accounts", ids.bia).set({ mustChangePassword: true }));
   });
 
   test("sem sessão: 401", async () => {
@@ -214,7 +217,7 @@ describe("changePassword", () => {
 
   test("troca a senha e desliga o mustChangePassword", async () => {
     expect((await change({ currentPassword: OLD, newPassword: "senha-nova-456" }, auth)).status).toBeLessThan(300);
-    const p = await cds.db.run(SELECT.one.from("futebol.Players", ids.bia).columns("mustChangePassword"));
+    const p = await cds.db.run(SELECT.one.from("futebol.Accounts", ids.bia).columns("mustChangePassword"));
     expect(p.mustChangePassword).toBe(false);
     expect((await POST("/odata/v4/auth/login", { email: "bia@x.com", password: "senha-nova-456" })).status).toBe(200);
   });

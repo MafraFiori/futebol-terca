@@ -131,12 +131,7 @@ annotate AdminService.Settings with @(
         { Value: quietHoursEnd },
     ]},
     UI.FieldGroup #Security: { Label: 'Segurança', Data: [
-        { Value: maxLoginAttempts },
-        { Value: loginLockMinutes },
         { Value: inviteValidityDays },
-        { Value: resetValidityMinutes },
-        { Value: sessionDays },
-        { Value: minPasswordLength },
     ]},
     UI.FieldGroup #Privacy: { Label: 'Privacidade', Data: [
         { Value: termsText },
@@ -334,12 +329,7 @@ annotate AdminService.Settings with @(
     confirmationReminderHours @title: 'Lembrar de confirmar (horas antes do prazo)';
     quietHoursStart @title: 'Horário silencioso: início';
     quietHoursEnd @title: 'Horário silencioso: fim';
-    maxLoginAttempts @title: 'Tentativas de login antes de bloquear';
-    loginLockMinutes @title: 'Bloqueio do login (minutos)';
     inviteValidityDays @title: 'Validade do convite (dias)';
-    resetValidityMinutes @title: 'Validade do link de senha (minutos)';
-    sessionDays @title: 'Sessão sem uso expira em (dias)';
-    minPasswordLength @title: 'Tamanho mínimo da senha';
     termsText @title: 'Texto dos termos · ainda sem efeito'  @UI.MultiLineText;
     termsVersion @title: 'Versão dos termos';
     requireReacceptance @title: 'Pedir novo aceite quando a versão mudar · ainda sem efeito';

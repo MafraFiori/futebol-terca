@@ -5,12 +5,13 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { outbox } from "../srv/lib/mailer.js";
 import { temporaryPassword } from "../srv/lib/player-actions.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, axios } = cds.test(import.meta.dirname + "/..");
 axios.defaults.validateStatus = () => true;
 
-const { INSERT, SELECT } = cds.ql;
+const { SELECT } = cds.ql;
 const PASSWORD = "senha-certa-123";
 const id = () => cds.utils.uuid();
 const ids = { admin: id(), ana: id(), bia: id(), caio: id(), duda: id() };
@@ -20,15 +21,13 @@ let admin;
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.admin, fullName: "Admin", email: "admin@x.com", cpf: "1", status: "ACTIVE", isAdmin: true, passwordHash: hash },
       { ...base, ID: ids.ana, fullName: "Ana", email: "ana@x.com", cpf: "2", status: "ACTIVE", passwordHash: hash },
       { ...base, ID: ids.bia, fullName: "Bia Lima", nickname: "Bia", email: "bia@x.com", cpf: "3", status: "INVITED" },
       { ...base, ID: ids.caio, fullName: "Caio", email: "caio@x.com", cpf: "4", status: "INVITED" },
       { ...base, ID: ids.duda, fullName: "Duda", email: "duda@x.com", cpf: "5", status: "ACTIVE", passwordHash: hash },
-    ),
-  );
+    );
   admin = await loginAs("admin@x.com");
 });
 
@@ -98,7 +97,7 @@ describe("convite", () => {
   });
 
   test("reenviar sem convite anterior, ou convidar quem já é ativo: 400", async () => {
-    await cds.db.run(INSERT.into("futebol.Players").entries({ ID: (ids.eva = id()), fullName: "Eva", email: "eva@x.com", cpf: "6", birthDate: "1990-01-01", status: "INVITED" }));
+    await insertPlayers({ ID: (ids.eva = id()), fullName: "Eva", email: "eva@x.com", cpf: "6", birthDate: "1990-01-01", status: "INVITED" });
     expect((await act(ids.eva, "resendInvitation")).status).toBe(400);
     expect((await act(ids.ana, "invite")).status).toBe(400);
   });
@@ -139,7 +138,7 @@ describe("senha temporária", () => {
 
     const log = await lastAudit("RESET_PASSWORD");
     expect(log).toMatchObject({ entityKey: ids.duda, details: "{}" });
-    const row = await cds.db.run(SELECT.one.from("futebol.Players", ids.duda).columns("passwordHash"));
+    const row = await cds.db.run(SELECT.one.from("futebol.Accounts", ids.duda).columns("passwordHash")); // senha é da conta (#49)
     expect(row.passwordHash).not.toContain(password);
   });
 
@@ -172,13 +171,19 @@ describe("administradores", () => {
 });
 
 describe("inativar e reativar", () => {
-  test("inativo não entra; reativado volta a entrar", async () => {
+  // Multi-grupo (#49): inativar tira a pessoa do grupo, não a conta. Ela entra
+  // sem grupo e não vê nada dele; reativada, volta a entrar no grupo.
+  test("inativo entra sem o grupo; reativado volta ao grupo", async () => {
     expect((await act(ids.ana, "deactivate")).status).toBe(204);
-    expect((await loginAs("ana@x.com")).status).toBe(401);
+    const inactive = await loginAs("ana@x.com");
+    expect(inactive.login).toMatchObject({ hasGroup: false });
+    expect((await GET("/odata/v4/player/Me", inactive)).status).toBe(403);
     expect(await lastAudit("DEACTIVATE_PLAYER")).toMatchObject({ entityKey: ids.ana });
 
     expect((await act(ids.ana, "reactivate")).status).toBe(204);
-    expect((await loginAs("ana@x.com")).headers).toBeDefined();
+    const back = await loginAs("ana@x.com");
+    expect(back.login).toMatchObject({ hasGroup: true });
+    expect((await GET("/odata/v4/player/Me", back)).status).toBe(200);
   });
 
   test("quem nunca aceitou o convite volta como convidado, e o convite antigo não vale", async () => {

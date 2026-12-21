@@ -5,6 +5,7 @@ import cds from "@sap/cds";
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { balanceText, shareText } from "../srv/lib/accountability.js";
+import { insertPlayers } from "./support/members.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, DELETE, axios } = cds.test(import.meta.dirname + "/..");
@@ -21,13 +22,11 @@ const S = {};
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
   const base = { birthDate: "1990-01-01", passwordHash: hash, status: "ACTIVE" };
-  await cds.db.run(
-    INSERT.into("futebol.Players").entries(
+  await insertPlayers(
       { ...base, ID: ids.adm, fullName: "Admin", email: "adm@x.com", cpf: "1", isAdmin: true },
       { ...base, ID: ids.ana, fullName: "Ana", email: "ana@x.com", cpf: "2" },
       { ...base, ID: ids.bia, fullName: "Bia", email: "bia@x.com", cpf: "3" },
-    ),
-  );
+    );
   for (const who of ["adm", "ana"]) S[who] = await loginAs(`${who}@x.com`);
 });
 
