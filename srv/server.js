@@ -131,6 +131,13 @@ async function me(req, res) {
 // requests de /odata/v2. Assim estes middlewares rodam primeiro.
 cds.prependListener('bootstrap', (app) => {
   if (cds.env.production) app.set('trust proxy', 1); // Render: um proxy na frente, req.ip = IP do cliente
+  // Contexto em toda request, também nas rotas do Express fora dos serviços CAP:
+  // o filtro de grupo sabe que é uma request (srv/lib/group-scope.js), e o
+  // auth.js põe nele o usuário e o grupo.
+  app.use((req, res, next) => {
+    cds.context = { http: { req, res } };
+    next();
+  });
   app.use(securityHeaders());
   app.use(AUTH_PATHS, authRateLimit());
   app.use('/odata/v2', dropWildcardLanguage);
@@ -156,8 +163,9 @@ cds.prependListener('bootstrap', (app) => {
   // Jobs (#36): o GitHub Actions chama de hora em hora, com o segredo.
   app.post('/jobs/tick', (req, res, next) => tickHandler(req, res).catch(next));
   // Nome, cor e logo do grupo (#34). Leitura aberta: a tela de login também usa.
-  app.get('/branding', (req, res, next) => branding(req, res).catch(next));
-  app.get('/branding/logo', (req, res, next) => downloadLogo(req, res).catch(next));
+  // Com sessão, a marca do grupo; sem, a do app (#50). O auth não barra ninguém aqui.
+  app.get('/branding', auth, (req, res, next) => branding(req, res).catch(next));
+  app.get('/branding/logo', auth, (req, res, next) => downloadLogo(req, res).catch(next));
   app.put('/branding/logo', auth, rawBody(), (req, res, next) => uploadLogo(req, res).catch(next));
   app.delete('/branding/logo', auth, (req, res, next) => deleteLogo(req, res).catch(next));
   serveApps(app);

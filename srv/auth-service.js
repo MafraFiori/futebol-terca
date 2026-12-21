@@ -12,6 +12,7 @@ import { passwordReset } from './lib/mail-templates.js';
 import * as settings from './lib/settings.js';
 import { allGroups, forGroup } from './lib/group-scope.js';
 import { defaultGroup, PERSONAL } from './lib/accounts.js';
+import { APP_BRAND } from './lib/branding.js';
 import { LOGIN_LOCK_MINUTES, MAX_LOGIN_ATTEMPTS, MIN_PASSWORD_LENGTH, RESET_VALIDITY_MINUTES } from './lib/account-policy.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
@@ -255,8 +256,8 @@ async function createPasswordReset({ email, cpf, birthDate }) {
     name: account.nickname || account.fullName,
     token,
     minutes: RESET_VALIDITY_MINUTES,
-    // E-mail da conta, não de um grupo: vai com o nome do app (#53 revisa a marca).
-    groupName: 'Futebol de Terça',
+    // E-mail da conta, não de um grupo: vai com o nome do app.
+    groupName: APP_BRAND.groupName,
   };
 }
 

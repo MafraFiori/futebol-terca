@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "../srv/lib/auth.js";
 import { groupsOf } from "../srv/lib/settings-screen.js";
 import { insertPlayers } from "./support/members.js";
+import { APP_BRAND } from "../srv/lib/branding.js";
 
 process.env.JWT_SECRET ||= "segredo-de-teste";
 const { GET, POST, PATCH, axios } = cds.test(import.meta.dirname + "/..");
@@ -77,20 +78,23 @@ test("restrições do sorteio", async () => {
   expect((await PATCH(`${A}/DrawConstraints(${row.ID})`, { active: false }, S.admin)).status).toBe(200);
 });
 
-test("identidade: leitura aberta; logo só de admin e só imagem", async () => {
+// Multi-grupo (#50): sem sessão (tela de login), a marca é a do app; logado, a do grupo.
+test("identidade: marca do app sem sessão, do grupo com sessão; logo só de admin e só imagem", async () => {
   await PATCH(`${A}/Settings(1)`, { groupName: "Pelada FC", accentColor: "#AA3300" }, S.admin);
-  expect((await axios.get("/branding")).data).toEqual({ groupName: "Pelada FC", accentColor: "#AA3300", hasLogo: false });
-  expect((await axios.get("/branding/logo")).status).toBe(404);
+  expect((await axios.get("/branding")).data).toEqual({ ...APP_BRAND, hasLogo: false });
+  expect((await axios.get("/branding", S.ana)).data).toEqual({ groupName: "Pelada FC", accentColor: "#AA3300", hasLogo: false });
+  expect((await axios.get("/branding/logo", S.ana)).status).toBe(404);
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("x")]);
   const put = (who, type, body = png) => axios.put("/branding/logo", body, { headers: { ...S[who]?.headers, "content-type": type } });
   expect((await put(null, "image/png")).status).toBe(401);
   expect((await put("ana", "image/png")).status).toBe(403);
   expect((await put("admin", "application/pdf", Buffer.from("%PDF-1"))).status).toBe(415);
   expect((await put("admin", "image/png")).status).toBe(204);
-  expect((await axios.get("/branding")).data.hasLogo).toBe(true);
-  expect((await axios.get("/branding/logo")).headers["content-type"]).toBe("image/png");
+  expect((await axios.get("/branding", S.ana)).data.hasLogo).toBe(true);
+  expect((await axios.get("/branding/logo", S.ana)).headers["content-type"]).toBe("image/png");
+  expect((await axios.get("/branding/logo")).status).toBe(404); // sem sessão: o app não tem logo
   expect((await axios.delete("/branding/logo", S.admin)).status).toBe(204);
-  expect((await axios.get("/branding")).data.hasLogo).toBe(false);
+  expect((await axios.get("/branding", S.ana)).data.hasLogo).toBe(false);
   const logs = await cds.db.run(SELECT.from("futebol.AuditLog").where({ action: "UPDATE_SETTINGS" }));
   expect(logs.filter((l) => l.details.includes('"logo"'))).toHaveLength(2);
 });

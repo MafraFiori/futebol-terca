@@ -101,7 +101,7 @@ export default async function auth(req, res, next) {
   // Rotas do Express fora dos serviços CAP (foto, comprovante, /auth/me) não
   // têm cds.context: cria um, para o filtro de grupo valer nelas também.
   if (cds.context) cds.context.user = req.user;
-  else cds.context = { user: req.user };
+  else cds.context = { user: req.user, http: { req, res } };
 
   // Refresh deslizante: quem usa o app não é deslogado depois de 7 dias.
   const ageHours = (Date.now() / 1000 - payload.iat) / 3600;

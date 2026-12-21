@@ -6,6 +6,7 @@
 // estilos inline) fica aqui. Os padrões abaixo viram o seed e são a reserva se
 // a linha do banco sumir.
 import cds from '@sap/cds';
+import { currentGroup } from './group-scope.js';
 
 const { SELECT } = cds.ql;
 
@@ -240,6 +241,8 @@ export function render(template, vars = {}, { footer } = {}) {
 /** Modelo do banco (o que o admin editou) ou o padrão, se a linha não existir. */
 export async function loadTemplate(type) {
   if (!cds.db) return DEFAULT_TEMPLATES[type]; // sem banco (testes do mailer, scripts)
+  // E-mail da conta, fora de um grupo (senha, confirmação de e-mail): o modelo do app (#50).
+  if (!currentGroup()) return DEFAULT_TEMPLATES[type];
   const row = await SELECT.one.from(TEMPLATES).columns('subject', 'body', 'buttonText').where({ templateType: type });
   return row ?? DEFAULT_TEMPLATES[type];
 }

@@ -24,8 +24,10 @@ const LOG = cds.log('group-scope');
 
 // Nos testes, o código fora de request (preparar dados, chamar uma função da
 // srv/lib direto) roda no grupo de teste, criado pelo seed (srv/server.js).
+// Request HTTP nunca usa esse atalho, nem nos testes: lá vale a mesma regra de
+// produção (sem grupo, falha), para os testes pegarem o código que esquece o grupo.
 export const TEST_GROUP = '00000000-0000-4000-8000-000000000001';
-const testFallback = () => cds.env.profiles?.includes('test');
+const testFallback = () => cds.env.profiles?.includes('test') && !cds.context?.http;
 
 /** Roda fn no grupo indicado (jobs, seed, depois de achar o grupo no login). */
 // O `await` dentro do run é necessário: uma consulta do CAP (SELECT, INSERT...)
