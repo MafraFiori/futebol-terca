@@ -17,6 +17,7 @@ service PlayerService {
     entity Me as projection on futebol.Players {
         group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         ID, fullName, nickname, email, phone, position, fieldRole,
+        birthDate, // o próprio nascimento: o perfil corrige (#55)
         playerType, status, isAdmin, rating, totalGames, photoUrl,
         // Início (#16; seção 6.3). O CPF só sai mascarado (***.456.789-**):
         // o número inteiro não está nesta projeção.

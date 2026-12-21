@@ -8,6 +8,7 @@ import { issueSession, clearSession } from './lib/auth.js';
 import { hashPassword, verifyPassword } from './lib/password.js';
 import { newToken, hashToken, verificationLink } from './lib/tokens.js';
 import { newPasswordReset, sendPasswordReset } from './lib/password-reset.js';
+import { confirmEmailChange } from './lib/account-data.js';
 import { send } from './lib/mailer.js';
 import { emailVerification } from './lib/mail-templates.js';
 import { isValidCpf, normalizeCpf } from './lib/cpf.js';
@@ -97,10 +98,12 @@ export default class AuthService extends cds.ApplicationService {
     this.on('verifyEmail', async (req) => {
       const verification = await SELECT.one
         .from('futebol.EmailVerifications')
-        .columns('ID', 'account_ID')
+        .columns('ID', 'account_ID', 'newEmail')
         .where`tokenHash = ${hashToken(req.data.token ?? '')} and usedAt is null and expiresAt > ${now()}`;
       const used = verification && (await UPDATE('futebol.EmailVerifications', verification.ID).with({ usedAt: now() }).where({ usedAt: null }));
       if (!used) return req.reject(400, 'Link inválido ou expirado. Faça o cadastro de novo para receber outro');
+      // Troca de e-mail pelo perfil (#55): o e-mail novo só vale agora.
+      if (verification.newEmail) await confirmEmailChange(req, verification);
       await UPDATE(ACCOUNTS, verification.account_ID).with({ emailVerifiedAt: now() });
       return startSession(req, await SELECT.one.from(ACCOUNTS, verification.account_ID));
     });

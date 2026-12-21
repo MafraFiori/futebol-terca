@@ -1,0 +1,23 @@
+<!-- Corrigir nome, nascimento e CPF da conta (#55). Vale em todos os grupos. Modelo "profileView>/account". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="accountDataDialog" title="{i18n>profile.fixData}" contentWidth="24rem" class="sapUiContentPadding" afterClose=".onAccountDialogClosed">
+    <VBox>
+      <Text text="{i18n>profile.fixDataIntro}" wrapping="true" class="sapUiSmallMarginBottom"/>
+      <Label text="{i18n>profile.fullName}" labelFor="accFullName" required="true"/>
+      <Input id="accFullName" value="{profileView>/account/fullName}" maxLength="120"/>
+      <Label text="{i18n>profile.birthDate}" labelFor="accBirthDate" required="true" class="sapUiSmallMarginTop"/>
+      <DatePicker id="accBirthDate" value="{profileView>/account/birthDate}" valueFormat="yyyy-MM-dd" displayFormat="dd/MM/yyyy"/>
+      <Label text="{i18n>profile.newCpf}" labelFor="accCpf" class="sapUiSmallMarginTop"/>
+      <Input id="accCpf" value="{profileView>/account/cpf}" maxLength="14" placeholder="{i18n>profile.newCpfPlaceholder}"/>
+      <Label text="{i18n>profile.currentPassword}" labelFor="accPassword" required="true" class="sapUiSmallMarginTop"/>
+      <Input id="accPassword" value="{profileView>/account/password}" type="Password" showValueHelp="true"
+        valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword" submit=".onSaveAccountData"/>
+    </VBox>
+    <beginButton>
+      <Button text="{i18n>action.save}" type="Emphasized" press=".onSaveAccountData"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelAccountData"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

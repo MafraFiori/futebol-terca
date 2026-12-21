@@ -1,0 +1,19 @@
+<!-- Trocar o e-mail da conta (#55): o e-mail só muda depois do link enviado ao novo. Modelo "profileView>/emailChange". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="emailChangeDialog" title="{i18n>profile.changeEmail}" contentWidth="24rem" class="sapUiContentPadding" afterClose=".onAccountDialogClosed">
+    <VBox>
+      <Text text="{i18n>profile.changeEmailIntro}" wrapping="true" class="sapUiSmallMarginBottom"/>
+      <Label text="{i18n>profile.newEmail}" labelFor="newEmail" required="true"/>
+      <Input id="newEmail" value="{profileView>/emailChange/newEmail}" type="Email" maxLength="120"/>
+      <Label text="{i18n>profile.currentPassword}" labelFor="emailPassword" required="true" class="sapUiSmallMarginTop"/>
+      <Input id="emailPassword" value="{profileView>/emailChange/password}" type="Password" showValueHelp="true"
+        valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword" submit=".onSendEmailChange"/>
+    </VBox>
+    <beginButton>
+      <Button text="{i18n>profile.sendLink}" type="Emphasized" press=".onSendEmailChange"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelEmailChange"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

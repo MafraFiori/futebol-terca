@@ -28,10 +28,11 @@ annotate PlayerService.MyMatchRatings with @(
 
 annotate PlayerService.Me with @(
     UI.FieldGroup #Profile : { Data: [ { Value: nickname }, { Value: phone }, { Value: position } ] },
-    UI.FieldGroup #Fixed   : { Data: [ { Value: fullName }, { Value: email }, { Value: maskedCpf } ] },
+    UI.FieldGroup #Fixed   : { Data: [ { Value: fullName }, { Value: email }, { Value: maskedCpf }, { Value: birthDate } ] },
 ) {
     fullName       @readonly;
     email          @readonly;
+    birthDate      @readonly; // muda pela action updateAccount (#55), com a senha
     fieldRole      @readonly;
     playerType     @readonly;
     status         @readonly;

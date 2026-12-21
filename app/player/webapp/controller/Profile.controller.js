@@ -195,6 +195,97 @@ sap.ui.define(
         this.byId("passwordDialog").close();
       },
 
+      // ---------------------------------------------------------------- dados da conta (#55)
+
+      onOpenAccountData: function () {
+        var oCtx = this.getView().getBindingContext();
+        this._oViewModel.setProperty("/account", {
+          fullName: oCtx.getProperty("fullName"),
+          birthDate: this._isoDate(oCtx.getProperty("birthDate")),
+          cpf: "",
+          password: ""
+        });
+        this._pAccountData = this._pAccountData || this.loadFragment({ name: "futebol.player.view.AccountDataDialog" });
+        this._pAccountData.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      // O V2 entrega Edm.DateTime como Date (meia-noite UTC).
+      _isoDate: function (vDate) {
+        return vDate instanceof Date ? vDate.toISOString().slice(0, 10) : vDate || "";
+      },
+
+      onSaveAccountData: function () {
+        var oData = this._oViewModel.getProperty("/account");
+        var oCtx = this.getView().getBindingContext();
+        if (!oData.fullName || !oData.birthDate || !oData.password) {
+          MessageToast.show(this.getText("auth.fillAll"));
+          return;
+        }
+        // Só o que mudou; CPF vazio = continua o mesmo.
+        var oBody = { password: oData.password };
+        if (oData.fullName.trim() !== oCtx.getProperty("fullName")) {
+          oBody.fullName = oData.fullName.trim();
+        }
+        if (oData.birthDate !== this._isoDate(oCtx.getProperty("birthDate"))) {
+          oBody.birthDate = oData.birthDate;
+        }
+        if (oData.cpf && oData.cpf.trim()) {
+          oBody.cpf = oData.cpf.trim();
+        }
+        this.accountAction("updateAccount", oBody).then(
+          function (oResult) {
+            this.byId("accountDataDialog").close();
+            var bChanged = oResult && oResult.value && oResult.value.length > 0;
+            MessageToast.show(this.getText(bChanged ? "profile.fixDataDone" : "profile.nothingChanged"));
+            if (bChanged) {
+              this._refresh();
+              session.load(); // nome no avatar e no menu
+            }
+          }.bind(this),
+          function () {} // o erro já apareceu; o diálogo continua aberto
+        );
+      },
+
+      onCancelAccountData: function () {
+        this.byId("accountDataDialog").close();
+      },
+
+      onOpenEmailChange: function () {
+        this._oViewModel.setProperty("/emailChange", { newEmail: "", password: "" });
+        this._pEmailChange = this._pEmailChange || this.loadFragment({ name: "futebol.player.view.EmailChangeDialog" });
+        this._pEmailChange.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      onSendEmailChange: function () {
+        var oData = this._oViewModel.getProperty("/emailChange");
+        if (!oData.newEmail || !oData.password) {
+          MessageToast.show(this.getText("auth.fillAll"));
+          return;
+        }
+        var sEmail = oData.newEmail.trim().toLowerCase();
+        this.accountAction("requestEmailChange", { newEmail: sEmail, password: oData.password }).then(
+          function () {
+            this.byId("emailChangeDialog").close();
+            MessageBox.information(this.getText("profile.changeEmailSent", [sEmail]));
+          }.bind(this),
+          function () {}
+        );
+      },
+
+      onCancelEmailChange: function () {
+        this.byId("emailChangeDialog").close();
+      },
+
+      /** A senha digitada não fica guardada na tela. */
+      onAccountDialogClosed: function () {
+        this._oViewModel.setProperty("/account/password", "");
+        this._oViewModel.setProperty("/emailChange/password", "");
+      },
+
       /** Nenhuma senha fica guardada na tela, nem um campo aberto com o texto à vista. */
       onPasswordClosed: function () {
         this._oViewModel.setProperty("/password", {});

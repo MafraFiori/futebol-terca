@@ -3,6 +3,7 @@ import cds from '@sap/cds';
 import { issueSession, clearSession } from './lib/auth.js';
 import { verifyPassword } from './lib/password.js';
 import { leaveGroup, deleteAccount } from './lib/account-removal.js';
+import { updateAccountData, requestEmailChange, sendEmailChangeLater } from './lib/account-data.js';
 import { defaultGroup, joinByInvitation, memberships, membershipIn, pendingInvitations, PERSONAL } from './lib/accounts.js';
 import { createGroup } from './lib/seed.js';
 import { forGroup } from './lib/group-scope.js';
@@ -71,6 +72,13 @@ export default class AccountService extends cds.ApplicationService {
       }
       await deleteAccount(req, accountId);
       if (req.http?.res) clearSession(req.http.res);
+    });
+
+    this.on('updateAccount', (req) => updateAccountData(req, req.user.attr.account));
+
+    this.on('requestEmailChange', async (req) => {
+      const mail = await requestEmailChange(req, req.user.attr.account);
+      if (mail) req.on('succeeded', () => sendEmailChangeLater(mail));
     });
 
     this.on('createGroup', async (req) => {

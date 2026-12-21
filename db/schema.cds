@@ -190,6 +190,7 @@ type AuditActions : String(40) enum {
     @title: 'Apagou jogador' DELETE_PLAYER;
     @title: 'Saiu do grupo' LEAVE_GROUP;
     @title: 'Excluiu a conta' DELETE_ACCOUNT;
+    @title: 'Mudou os dados da conta' UPDATE_ACCOUNT;
     @title: 'Convidou jogador' INVITE_PLAYER;
     @title: 'Reenviou convite' RESEND_INVITATION;
     @title: 'Redefiniu senha' RESET_PASSWORD;
@@ -347,6 +348,7 @@ entity Invitations : cuid, managed, grouped {
 // confirmar, a conta não entra: ninguém ocupa o e-mail de outra pessoa.
 entity EmailVerifications : cuid {
     account   : Association to Accounts;
+    newEmail  : String(120); // troca de e-mail pelo perfil (#55); vazio = cadastro (#50)
     tokenHash : String(100);
     expiresAt : Timestamp;
     usedAt    : Timestamp;

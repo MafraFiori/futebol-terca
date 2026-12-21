@@ -265,11 +265,41 @@ export const ACCOUNT_TEMPLATES = {
       'O link vale por {{validade}}. Se não foi você que se cadastrou, ignore este e-mail: sem a confirmação, a conta não é criada.',
     ),
   },
+  // Troca de e-mail pelo perfil (#55): vai para o e-mail novo.
+  EMAIL_CHANGE: {
+    subject: 'Confirme o seu novo e-mail — {{grupo}}',
+    buttonText: 'Confirmar novo e-mail',
+    body: P(
+      'Olá, {{nome}}!',
+      'Você pediu para trocar o e-mail da sua conta no app {{grupo}} para este. Confirme no botão abaixo: até lá, o e-mail antigo continua valendo.',
+      'O link vale por {{validade}}. Se não foi você, ignore este e-mail.',
+    ),
+  },
+  // Aviso de que os dados da conta mudaram (#55): vai para o e-mail da conta
+  // (o antigo, na troca de e-mail), para a pessoa saber se não foi ela.
+  ACCOUNT_CHANGED: {
+    subject: 'Os dados da sua conta mudaram — {{grupo}}',
+    body: P(
+      'Olá, {{nome}}!',
+      'Mudou na sua conta do app {{grupo}}: {{mudanca}}.',
+      'Se não foi você, troque a senha pelo "Esqueci a senha" e avise o administrador do seu grupo.',
+    ),
+  },
 };
 
 /** Link de confirmação do e-mail de quem se cadastrou (#50). */
 export function emailVerification({ name, link, hours, groupName = DEFAULT_GROUP }) {
   return render(ACCOUNT_TEMPLATES.EMAIL_VERIFICATION, { nome: name, link, validade: `${hours} horas`, grupo: groupName });
+}
+
+/** Link para confirmar o e-mail novo (#55). */
+export function emailChange({ name, link, hours, groupName = DEFAULT_GROUP }) {
+  return render(ACCOUNT_TEMPLATES.EMAIL_CHANGE, { nome: name, link, validade: `${hours} horas`, grupo: groupName });
+}
+
+/** Aviso de mudança nos dados da conta (#55). */
+export function accountChanged({ name, change, groupName = DEFAULT_GROUP }) {
+  return render(ACCOUNT_TEMPLATES.ACCOUNT_CHANGED, { nome: name, mudanca: change, grupo: groupName });
 }
 
 /** Link de redefinição de senha pedido em "Esqueci a senha" (#6). */

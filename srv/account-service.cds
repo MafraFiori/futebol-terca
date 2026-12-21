@@ -53,4 +53,12 @@ service AccountService {
     type LeaveResult {
         hasGroup : Boolean; // a sessão foi para outro grupo da conta
     }
+
+    // Dados da própria conta (#55; decisão M6): só quem é dono muda, com a senha.
+    // Nome, nascimento e CPF mudam na hora; vale em todos os grupos.
+    action   updateAccount(fullName : String(120), birthDate : Date, cpf : String(14), password : String(100)) returns many String;
+
+    // Troca de e-mail: manda um link para o e-mail novo; só muda depois do clique
+    // (AuthService.verifyEmail). A resposta é a mesma se o e-mail já tiver conta.
+    action   requestEmailChange(newEmail : String(120), password : String(100));
 }

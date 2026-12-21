@@ -53,9 +53,17 @@
             <smartForm:GroupElement><smartField:SmartField value="{fullName}"/></smartForm:GroupElement>
             <smartForm:GroupElement><smartField:SmartField value="{email}"/></smartForm:GroupElement>
             <smartForm:GroupElement><smartField:SmartField value="{maskedCpf}"/></smartForm:GroupElement>
+            <smartForm:GroupElement><smartField:SmartField value="{birthDate}"/></smartForm:GroupElement>
           </smartForm:Group>
         </smartForm:SmartForm>
         <Text text="{i18n>profile.fixedHint}" wrapping="true" class="ftHint sapUiSmallMargin"/>
+        <!-- Dados da conta (#55): só a própria pessoa muda, com a senha. -->
+        <HBox wrap="Wrap" class="sapUiSmallMarginBegin sapUiSmallMarginBottom">
+          <Button id="btnAccountData" text="{i18n>profile.fixData}" icon="sap-icon://edit" press=".onOpenAccountData"
+            class="sapUiSmallMarginEnd sapUiTinyMarginBottom"/>
+          <Button id="btnChangeEmail" text="{i18n>profile.changeEmail}" icon="sap-icon://email" press=".onOpenEmailChange"
+            class="sapUiTinyMarginBottom"/>
+        </HBox>
 
         <!-- Sair do grupo e excluir a conta (#54; exigência das lojas). -->
         <Title text="{i18n>profile.account}" level="H3" class="sapUiSmallMarginTop sapUiSmallMarginBegin"/>
