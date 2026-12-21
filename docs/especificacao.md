@@ -1,7 +1,7 @@
 # Especificação Técnica — App "Futebol de Terça"
 
 - **Stack:** SAP CAP (Node.js) · SAPUI5 Fiori **freestyle** com **Smart Controls** (OData V2) · PostgreSQL · Render · GitHub
-- **Versão:** 1.5 (versão para início do desenvolvimento) · **Data:** 13/11/2026
+- **Versão:** 1.6 (multi-grupo) · **Data:** 21/12/2026
 - **Mudança da v0.2:** frontend deixa de usar Fiori Elements e passa a ser Fiori freestyle (XML views + controllers próprios), com smart controls para toda exibição e entrada de dados.
 - **Mudança da v0.3:** onde não há smart control adequado, a interface usa controles visuais do SAPUI5 (cards, tiles, avatares, estrelas, barras de progresso, ilustrações) para ficar mais amigável, principalmente no celular. Ver decisão D2 e seção 6.0.1.
 - **Mudança da v1.0:** decisões fechadas (seção 1.5): plano gratuito, e-mail via API do Gmail, jogo e churrasco independentes, **convidados** trazidos por jogadores, jogador avulso com diária, votação só de quem confirmou, inadimplência só com lembrete.
@@ -10,6 +10,7 @@
 - **Mudança da v1.3:** **cadastro de eventos genérico** (seção 7.0.1): tipos configuráveis (jogo, churrasco, confraternização de fim de ano, outros), valor por pessoa com faixas de preço (jogador, convidado, criança), rateio de custo total ou gratuito, eventos independentes ou vinculados ao jogo.
 - **Mudança da v1.4:** **dia do jogo** com check-in e **sorteio de times** equilibrado e configurável (seção 7.0.2); **artilharia e assistências** lançadas pelos jogadores, com rankings (seção 7.0.3).
 - **Mudança da v1.5:** **sem arquivos CSV**: opções de status/tipo **prefixadas no campo** com `enum` (como valores fixos de domínio no ABAP); padrões de configuração como `default` no campo; dados iniciais e de exemplo por seed em código (seção 4.0).
+- **Mudança da v1.6:** **multi-grupo** (seção 11): o app abre para outros grupos. Uma conta por pessoa, membro de quantos grupos quiser; qualquer pessoa cria um grupo; os dados de cada grupo ficam isolados.
 
 ---
 
@@ -1500,6 +1501,55 @@ Como só pode existir **um** banco free ativo por workspace, a troca é sequenci
 | E-mails caindo no spam | Envio pela API do próprio Gmail; pedir aos jogadores que marquem como "não é spam" no primeiro convite |
 | Convidados lotando vagas | Limite por jogador e prioridade dos jogadores do grupo até o prazo |
 | Baixa adesão à votação | Lembrete por notificação, badge no menu, janela curta (48h) |
+
+---
+
+## 11. Multi-grupo (v1.6)
+
+Decidido em 21/12/2026: o app deixa de ser de um grupo só e abre para outros grupos, com a ideia de publicar na App Store e na Play Store depois (PWA, Android e iOS com Capacitor, em épico próprio).
+
+### 11.1 Decisões
+| # | Decisão | Por quê |
+|---|---|---|
+| M1 | **Uma conta por pessoa, membro de vários grupos.** O login é da conta; nota, financeiro, faltas e o papel de admin são do membro (por grupo). O jogador troca de grupo dentro do app. | Quem joga a pelada de terça e a de quinta usa um e-mail só. |
+| M2 | **Qualquer pessoa cria um grupo** e vira o admin dele, sem aprovação. | É o que as lojas esperam, e o app cresce sem depender de ninguém. |
+| M3 | **Banco único, com a coluna `group_ID` em toda tabela de dados do grupo**, inclusive nas filhas (presenças, votos, gols...). O filtro pelo grupo atual é **automático**, na camada de banco (seção 11.3), e não escrito à mão em cada consulta. | O multitenancy do CAP (`cds-mtxs`) não atende Postgres nem uma conta em vários grupos. Filtro manual em ~220 consultas teria esquecimento, e um esquecimento vaza dados de outro grupo. |
+| M4 | **`Players` continua sendo o jogador dentro do grupo (o membro)**, e nasce `Accounts` para o login. Nome, apelido, e-mail, CPF, nascimento, telefone e foto ficam na conta e têm uma **cópia de leitura** no membro, atualizada pela conta. | O código (cobranças, presenças, votos, rankings) aponta para `Players`; com a cópia, ele segue igual. A conta é a fonte da verdade. |
+| M5 | **Segurança do login passa a ser do app, não do grupo:** tentativas, bloqueio, validade do link de senha, duração da sessão e tamanho mínimo da senha saem da Central de Configurações e viram constantes (`srv/lib/account-policy.js`). | O login acontece antes de existir um grupo, e uma conta em dois grupos não pode ter duas regras. |
+| M6 | **Admin do grupo não mexe na conta de ninguém:** não muda e-mail, CPF nem nascimento de uma conta já ativa, e a "senha temporária" só vale para a conta que só está no grupo dele. Nos demais casos, sai o e-mail de redefinição para o e-mail da conta. | Sem isso, o admin de um grupo poderia tomar a conta que a pessoa usa em outros grupos. |
+
+### 11.2 Modelo de dados
+- **`Groups`**: nome, `createdBy` (conta), status (`ACTIVE`, `DELETED`). As configurações do grupo continuam em `Settings`, agora com uma linha por grupo (chave `group_ID`).
+- **`Accounts`**: e-mail (único), CPF (único), nome, apelido, nascimento, telefone, foto, `passwordHash`, `mustChangePassword`, tentativas, bloqueio, `sessionsValidAfter`, aceite da LGPD, `emailVerifiedAt` e `lastGroup` (o grupo que abre no próximo login).
+- **`Players`** (membro): `account` e `group`, mais o que já tinha de grupo (tipo, status, admin, nota, faltas, posição, aceite dos termos do grupo). Únicos: (`group`, `account`) e (`group`, `email`).
+- **Por grupo:** `Settings`, `NotificationRules` e `EmailTemplates` (chave com o grupo), `JobRuns` (chave job + grupo), `PixKeys`, `EventTypes`, `Events` e todas as filhas, `Charges`, `Expenses`, `Guests`, `DrawConstraints`, `Notifications`, `Feedbacks`, `AuditLog`, `Invitations`. As views (`CashflowRows`, `Balance`, `GameRatingRows`, `LastMatch`...) levam o `group_ID`.
+- **Do app (sem grupo):** `Accounts`, `PasswordResets` (da conta), `EmailOutbox` e `SystemInfo` (data de criação do banco, que saiu de `Settings`).
+
+### 11.3 Isolamento entre grupos
+- `srv/lib/group-scope.js` registra um handler `before('*')` no `cds.db`. Em toda entidade que tem o elemento `group`:
+  - **leitura, atualização e exclusão** ganham `where group_ID = <grupo atual>`;
+  - **inclusão** recebe o `group_ID` do grupo atual, e é recusada se vier com outro grupo.
+- O **grupo atual** fica em `cds.context.group`: a sessão preenche nas requests (seção 11.4), e os jobs preenchem a cada grupo (`forGroup(groupId, fn)`).
+- **Falha fechada:** request de usuário sem grupo que toque dado de grupo dá erro (500), nunca "todos os grupos". Código de sistema que precisa de vários grupos (lista "meus grupos", tick dos jobs, seed) usa `allGroups(fn)` de forma explícita.
+- **Teste de isolamento** (`test/group-isolation.test.js`): dois grupos, e cada leitura, ação e download do grupo B pelo ID, feito por quem só é do grupo A, responde 404.
+
+### 11.4 Sessão
+- JWT: `sub` = conta, `gid` = grupo atual. A cada request, o middleware confere a conta (`sessionsValidAfter`) e o membro ativo daquele grupo. Então `req.user.id` = **ID do membro** (o mesmo de antes), `req.user.attr` = `{ account, group }`, e os papéis `Player` e `Admin` vêm do membro.
+- Conta sem grupo (acabou de se cadastrar) ou com `gid` de um grupo de que saiu: papel `Account` apenas. Ela só usa o `AccountService`: criar grupo, aceitar convite, listar os grupos, trocar de grupo, perfil e excluir a conta.
+- **Trocar de grupo** (`AccountService.switchGroup`): confere o membro ativo, regrava o cookie com o novo `gid` e guarda o grupo em `Accounts.lastGroup`.
+
+### 11.5 Fluxos novos
+- **Criar conta** (tela pública): nome, e-mail, CPF, nascimento, senha e aceite dos termos do app. A conta só entra depois de confirmar o e-mail pelo link (`emailVerifiedAt`), para ninguém ocupar o e-mail de outra pessoa.
+- **Criar grupo:** nome, dia e hora do jogo e fuso. Cria `Groups`, a linha de `Settings` com os padrões, os tipos de evento padrão, as regras de aviso e os modelos de e-mail, e o membro admin de quem criou.
+- **Convite:** o admin convida pelo e-mail. Se já existe conta com esse e-mail, o convite aparece para ela no app (e por e-mail) e aceitar só cria o membro. Se não existe, o link do e-mail cria a conta (fluxo atual) e o membro.
+- **Sair do grupo** e **excluir a conta** (exigência das duas lojas): excluir anonimiza a conta e os membros ("Jogador removido"), apaga foto e comprovantes, e mantém os valores do caixa dos grupos. O último admin de um grupo com outros membros precisa passar o admin antes de sair.
+- **Marca:** login, cadastro e e-mails de conta usam a marca do app; dentro do app vale a marca do grupo (nome, cor e logo da Central de Configurações).
+- **Jobs (#36):** o tick roda cada job para cada grupo ativo, com `forGroup`. O aviso de expiração do banco vai para quem administra o app (`SystemInfo`), não para os admins de cada grupo.
+
+### 11.6 Fora deste épico
+- PWA, Play Store (TWA ou Capacitor) e App Store (Capacitor): épico próprio, depois deste.
+- Cobrar os grupos pelo uso do app (planos, assinatura nas lojas).
+- Render no plano pago: necessário antes de abrir para outros grupos (seção 9.5), decisão do dono do repositório.
 
 ---
 
