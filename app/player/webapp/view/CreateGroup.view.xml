@@ -43,6 +43,7 @@
             <Text text="{i18n>createGroup.after}" class="sapUiSmallMarginTop"/>
             <Button text="{i18n>createGroup.submit}" type="Emphasized" width="100%" press=".onCreate" class="sapUiSmallMarginTop"/>
             <Link text="{i18n>createGroup.logout}" press=".onLogout" class="sapUiSmallMarginTop ftAuthLink" visible="{= !${session>/hasGroup} }"/>
+            <Link text="{i18n>profile.deleteAccount}" press=".onOpenDeleteAccount" class="sapUiSmallMarginTop ftAuthLink" visible="{= !${session>/hasGroup} }"/>
             <Link text="{i18n>createGroup.back}" press=".onBack" class="sapUiSmallMarginTop ftAuthLink" visible="{= !!${session>/hasGroup} }"/>
           </VBox>
         </f:content>

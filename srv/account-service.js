@@ -1,7 +1,9 @@
 // Handlers do AccountService (multi-grupo, #49; seção 11.4).
 import cds from '@sap/cds';
-import { issueSession } from './lib/auth.js';
-import { joinByInvitation, memberships, membershipIn, pendingInvitations, PERSONAL } from './lib/accounts.js';
+import { issueSession, clearSession } from './lib/auth.js';
+import { verifyPassword } from './lib/password.js';
+import { leaveGroup, deleteAccount } from './lib/account-removal.js';
+import { defaultGroup, joinByInvitation, memberships, membershipIn, pendingInvitations, PERSONAL } from './lib/accounts.js';
 import { createGroup } from './lib/seed.js';
 import { forGroup } from './lib/group-scope.js';
 import * as settings from './lib/settings.js';
@@ -48,6 +50,27 @@ export default class AccountService extends cds.ApplicationService {
       if (req.http?.res) await issueSession(req.http.res, accountId, invitation.group_ID);
       const member = await membershipIn(accountId, invitation.group_ID);
       return { isAdmin: !!member?.isAdmin };
+    });
+
+    this.on('leaveGroup', async (req) => {
+      await leaveGroup(req);
+      // A sessão vai para outro grupo da conta, ou fica só como conta.
+      const accountId = req.user.attr.account;
+      const next = await defaultGroup(accountId, null);
+      if (next) await UPDATE('futebol.Accounts', accountId).with({ lastGroup_ID: next.group_ID });
+      if (req.http?.res) await issueSession(req.http.res, accountId, next?.group_ID);
+      return { hasGroup: !!next };
+    });
+
+    this.on('deleteAccount', async (req) => {
+      const accountId = req.user.attr.account;
+      const account = await SELECT.one.from('futebol.Accounts', accountId).columns('passwordHash');
+      // 400 e não 401: o app trata 401 como "sessão caiu".
+      if (!(await verifyPassword(String(req.data.password ?? ''), account?.passwordHash))) {
+        return req.reject(400, 'Senha incorreta', 'password');
+      }
+      await deleteAccount(req, accountId);
+      if (req.http?.res) clearSession(req.http.res);
     });
 
     this.on('createGroup', async (req) => {

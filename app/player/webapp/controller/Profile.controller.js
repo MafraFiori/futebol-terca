@@ -145,6 +145,26 @@ sap.ui.define(
 
       // ---------------------------------------------------------------- senha
 
+      // Sair do grupo (#54): o membro fica inativo; a sessão vai para outro grupo
+      // da conta ou para "Criar grupo". Excluir a conta fica no BaseController.
+      onLeaveGroup: function () {
+        var sLeave = this.getText("profile.leaveGroup");
+        MessageBox.confirm(this.getText("profile.confirmLeave", [this.getModel("session").getProperty("/groupName")]), {
+          title: sLeave,
+          actions: [sLeave, MessageBox.Action.CANCEL],
+          emphasizedAction: sLeave,
+          onClose: function (sAction) {
+            if (sAction !== sLeave) {
+              return;
+            }
+            this.accountAction("leaveGroup", {}).then(function () {
+              window.location.replace(window.location.pathname + "#/");
+              window.location.reload();
+            });
+          }.bind(this)
+        });
+      },
+
       onChangePassword: function () {
         this._pPassword = this._pPassword || this.loadFragment({ name: "futebol.player.view.PasswordDialog" });
         this._pPassword.then(function (oDialog) {

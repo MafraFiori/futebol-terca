@@ -103,6 +103,10 @@ export function register(srv) {
   srv.on('reactivate', Players, async (req) => {
     const player = await load(req);
     if (player.status !== 'INACTIVE') return req.reject(400, 'Este jogador não está inativo');
+    if (player.account_ID) {
+      const account = await SELECT.one.from('futebol.Accounts', player.account_ID).columns('deletedAt');
+      if (account?.deletedAt) return req.reject(400, 'A pessoa excluiu a conta. Para ela voltar, cadastre e convide de novo');
+    }
     // Quem já tinha criado a senha volta a entrar; quem nunca aceitou volta a convidado.
     const status = player.account_ID ? 'ACTIVE' : 'INVITED';
     await UPDATE(PLAYERS, player.ID).with({ status });

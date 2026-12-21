@@ -188,6 +188,8 @@ type AuditActions : String(40) enum {
     @title: 'Cadastrou jogador' CREATE_PLAYER;
     @title: 'Editou jogador' UPDATE_PLAYER;
     @title: 'Apagou jogador' DELETE_PLAYER;
+    @title: 'Saiu do grupo' LEAVE_GROUP;
+    @title: 'Excluiu a conta' DELETE_ACCOUNT;
     @title: 'Convidou jogador' INVITE_PLAYER;
     @title: 'Reenviou convite' RESEND_INVITATION;
     @title: 'Redefiniu senha' RESET_PASSWORD;
@@ -293,6 +295,7 @@ entity Accounts : cuid, managed {
     sessionsValidAfter : Timestamp; // sessões (JWT) emitidas antes disso não valem mais (senha redefinida)
     lgpdAcceptedAt     : Timestamp; // termos do app
     emailVerifiedAt    : Timestamp; // cadastro próprio (#50): o e-mail foi confirmado pelo link
+    deletedAt          : Timestamp; // conta excluída pela pessoa (#54): dados anonimizados
     lastGroup          : Association to Groups; // o grupo que abre no próximo login
     members            : Association to many Players
                              on members.account = $self;

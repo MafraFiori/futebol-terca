@@ -12,9 +12,10 @@ sap.ui.define(
     "../model/formatter",
     "../model/errors",
     "sap/ui/core/format/NumberFormat",
-    "sap/ui/core/format/DateFormat"
+    "sap/ui/core/format/DateFormat",
+    "sap/ui/model/json/JSONModel"
   ],
-  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors, NumberFormat, DateFormat) {
+  function (Controller, UIComponent, History, Messaging, MessageBox, MessagePopover, MessageItem, formatter, errors, NumberFormat, DateFormat, JSONModel) {
     "use strict";
 
     var SHORT_DAY = DateFormat.getDateInstance({ pattern: "dd/MM", UTC: true });
@@ -137,6 +138,45 @@ sap.ui.define(
               );
             }.bind(this)
           );
+      },
+
+      // ---------------------------------------------------------------- excluir a conta (#54)
+      // No perfil e em "Criar grupo" (conta sem grupo). Pede a senha; deu certo,
+      // a sessão acaba e o app volta para o login.
+
+      onOpenDeleteAccount: function () {
+        if (!this.getModel("deleteAccount")) {
+          this.setModel(new JSONModel(), "deleteAccount");
+        }
+        this.getModel("deleteAccount").setData({ password: "" });
+        this._pDeleteAccount = this._pDeleteAccount || this.loadFragment({ name: "futebol.common.view.DeleteAccountDialog" });
+        this._pDeleteAccount.then(function (oDialog) {
+          oDialog.open();
+        });
+      },
+
+      onCancelDeleteAccount: function () {
+        this.byId("deleteAccountDialog").close();
+      },
+
+      onConfirmDeleteAccount: function () {
+        var oDialog = this.byId("deleteAccountDialog");
+        oDialog.setBusy(true);
+        this.accountAction("deleteAccount", { password: this.getModel("deleteAccount").getProperty("/password") }).then(
+          function () {
+            oDialog.setBusy(false);
+            oDialog.close();
+            MessageBox.success(this.getText("deleteAccount.done"), {
+              onClose: function () {
+                window.location.replace("/player/#/login");
+                window.location.reload();
+              }
+            });
+          }.bind(this),
+          function () {
+            oDialog.setBusy(false); // o erro (senha errada, último admin) já apareceu
+          }
+        );
       },
 
       /** Botão de olho dentro do campo de senha: mostra ou esconde o texto. */

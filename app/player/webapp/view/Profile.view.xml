@@ -56,6 +56,16 @@
           </smartForm:Group>
         </smartForm:SmartForm>
         <Text text="{i18n>profile.fixedHint}" wrapping="true" class="ftHint sapUiSmallMargin"/>
+
+        <!-- Sair do grupo e excluir a conta (#54; exigência das lojas). -->
+        <Title text="{i18n>profile.account}" level="H3" class="sapUiSmallMarginTop sapUiSmallMarginBegin"/>
+        <Text text="{i18n>profile.accountHint}" wrapping="true" class="ftHint sapUiSmallMargin"/>
+        <HBox wrap="Wrap" class="sapUiSmallMarginBegin sapUiSmallMarginBottom">
+          <Button id="btnLeaveGroup" text="{i18n>profile.leaveGroup}"
+            icon="sap-icon://log" press=".onLeaveGroup" class="sapUiSmallMarginEnd sapUiTinyMarginBottom"/>
+          <Button id="btnDeleteAccount" text="{i18n>profile.deleteAccount}" icon="sap-icon://delete" type="Reject"
+            press=".onOpenDeleteAccount" class="sapUiTinyMarginBottom"/>
+        </HBox>
       </VBox>
     </f:content>
     <f:footer>

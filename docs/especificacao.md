@@ -1558,6 +1558,13 @@ Decidido em 21/12/2026: o app deixa de ser de um grupo só e abre para outros gr
 - **Marca:** login, cadastro e e-mails de conta usam a marca do app; dentro do app vale a marca do grupo (nome, cor e logo da Central de Configurações).
 - **Jobs (#36):** o tick roda cada job para cada grupo ativo, com `forGroup`. O aviso de expiração do banco vai para quem administra o app (`SystemInfo`), não para os admins de cada grupo.
 
+- **Como ficou (#52 a #54):**
+  - **Meus grupos** (menu do avatar, nos dois apps): os grupos da conta, com o papel em cada um e o atual, os convites pendentes e "Criar grupo". Trocar recarrega o app no outro grupo, com a marca dele.
+  - **Um nome só por grupo:** o nome da Central de Configurações é o de "Meus grupos" e dos convites; "restaurar padrões" não renomeia o grupo.
+  - **Aviso de expiração do banco:** vai para quem administra o app, a conta com o e-mail de `APP_OWNER_EMAIL` (no grupo em que ela é admin), que também é a única a ver o banner do painel. Sem a variável, ou se o e-mail não é admin de nenhum grupo, vale o de antes: os admins do primeiro grupo.
+  - **Sair do grupo** (perfil): o membro fica inativo, e o histórico e o caixa continuam. O único admin de um grupo com outros membros ativos precisa passar o admin antes. Grupo sem nenhum membro ativo passa a `DELETED` (some de "Meus grupos" e dos jobs).
+  - **Excluir a conta** (perfil, e "Criar grupo" para conta sem grupo): pede a senha; a mesma regra do último admin vale para todos os grupos da conta, antes de mudar qualquer coisa. Conta e membros viram "Conta excluída" e "Jogador removido" (e-mail e CPF trocados por valores que não identificam, o que libera os dois para um cadastro novo); apaga foto, comprovantes, notificações, convites, links pendentes e e-mails ainda na fila; as sessões abertas caem. Os valores do caixa e o histórico (presenças, gols, votos) ficam sem o nome. O admin não reativa nem renomeia quem excluiu a conta. O histórico de auditoria fica como está (registro do grupo).
+
 ### 11.6 Fora deste épico
 - PWA, Play Store (TWA ou Capacitor) e App Store (Capacitor): épico próprio, depois deste.
 - Cobrar os grupos pelo uso do app (planos, assinatura nas lojas).

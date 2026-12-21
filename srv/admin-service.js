@@ -170,6 +170,8 @@ async function protectAccount(req) {
   }
   const shared = ACCOUNT_SHARED.filter(changed);
   if (!shared.length) return;
+  const account = await SELECT.one.from('futebol.Accounts', player.account_ID).columns('deletedAt');
+  if (account?.deletedAt) return req.reject(403, 'A pessoa excluiu a conta: os dados dela não voltam', shared[0]);
   if (await inOtherGroup(player.account_ID, currentGroup())) {
     return req.reject(403, `${player.fullName} também participa de outro grupo: nome, apelido e telefone só a própria pessoa muda, no perfil`, shared[0]);
   }
@@ -207,6 +209,11 @@ async function addPlayerFigures(result, req) {
     const accounts = await SELECT.from('futebol.Players').columns('ID', 'account_ID').where({ ID: { in: rows.map((r) => r.ID) } });
     const accountOf = new Map(accounts.map((a) => [a.ID, a.account_ID]));
     const shared = await sharedAccounts([...accountOf.values()], currentGroup());
+    // Conta excluída (#54): nada mais é editável.
+    const accountIds = [...new Set([...accountOf.values()].filter(Boolean))];
+    if (accountIds.length) {
+      for (const a of await SELECT.from('futebol.Accounts').columns('ID').where({ ID: { in: accountIds }, deletedAt: { '!=': null } })) shared.add(a.ID);
+    }
     for (const r of rows) {
       const account = accountOf.get(r.ID);
       r.accountFieldControl = account ? 1 : 3;

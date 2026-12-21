@@ -41,4 +41,16 @@ service AccountService {
     // Aceita o convite: o membro convidado passa a ser desta conta (sem criar
     // outra) e a sessão já troca para o grupo.
     action   joinGroup(invitationId : UUID)     returns SwitchResult;
+
+    // Sai do grupo da sessão (#54): o membro fica inativo; o caixa e o histórico
+    // ficam. O único admin de um grupo com outros membros passa o admin antes.
+    action   leaveGroup()                           returns LeaveResult;
+
+    // Exclui a conta (#54; exigência das lojas): confere a senha, anonimiza a
+    // conta e os membros em todos os grupos e encerra a sessão.
+    action   deleteAccount(password : String(100));
+
+    type LeaveResult {
+        hasGroup : Boolean; // a sessão foi para outro grupo da conta
+    }
 }
