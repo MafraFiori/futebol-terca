@@ -30,16 +30,11 @@ O `render.yaml` (Blueprint) cria o banco Postgres e o Web Service, os dois no pl
 4. **Apply**. O primeiro deploy leva alguns minutos: `npm ci`, build dos apps UI5, criação das tabelas e start.
 5. Abra a URL do serviço: `/` leva ao app do jogador e `/health` deve responder `{"status":"ok"}`.
 
-**Primeiro admin:** em produção não existe o admin de desenvolvimento. Até a tela de cadastro de jogadores (#12, #13), crie o primeiro admin direto no banco (Render → futebol-db → Connect → PSQL Command):
-```sql
--- gere o hash localmente: node -e "require('bcryptjs').hash('SUA-SENHA',12).then(console.log)"
-insert into futebol_Players (ID, fullName, email, cpf, birthDate, status, isAdmin, passwordHash, mustChangePassword, loginAttempts)
-values (gen_random_uuid(), 'Seu Nome', 'seu@email.com', '00000000000', '1990-01-01', 'ACTIVE', true, '<hash>', false, 0);
-```
+**Primeiro admin:** em produção não existe o admin de desenvolvimento, e não precisa de SQL: abra `https://<seu-serviço>.onrender.com/player/`, toque em **Criar conta**, confirme o e-mail pelo link (precisa do e-mail configurado, veja "E-mail pela API do Gmail") e, na tela **Criar grupo**, crie o grupo. Quem cria o grupo é o admin dele.
 
 **Manter acordado (opcional):** o serviço gratuito dorme depois de 15 min sem uso e leva ~1 min para acordar. Um ping em `https://<seu-serviço>.onrender.com/health` a cada 14 min (cron-job.org ou UptimeRobot, gratuitos) evita a espera. Sempre ligado, ele usa ~744 h das 750 h gratuitas do mês, então mantenha só este serviço gratuito no workspace.
 
-**Limites do plano gratuito** (seção 9.5 da especificação): o banco **expira 30 dias depois de criado** (a data fica em `Settings.dbCreatedAt`; veja "Renovação do banco" abaixo), o disco do serviço é apagado a cada deploy e o SMTP é bloqueado (por isso o e-mail sai pela API do Gmail).
+**Limites do plano gratuito** (seção 9.5 da especificação): o banco **expira 30 dias depois de criado** (a data fica em `SystemInfo.dbCreatedAt`; veja "Renovação do banco" abaixo), o disco do serviço é apagado a cada deploy e o SMTP é bloqueado (por isso o e-mail sai pela API do Gmail).
 
 **Como o start funciona:** `npm run start:prod` (`srv/start.js`) converte a `DATABASE_URL` nas credenciais do CAP, atualiza o schema do banco (`schema_evolution: auto`) e sobe o servidor. Se o schema falhar, o servidor não sobe e o deploy anterior continua no ar.
 
