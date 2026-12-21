@@ -23,6 +23,9 @@ service AdminService {
         virtual null as attendanceRate      : Integer,
         virtual null as openAmount          : Decimal(9, 2),
         virtual null as pendingInvitationUntil : Timestamp,
+        // Campos da conta (#51, decisão M6): 1 só leitura, 3 editável.
+        virtual null as accountFieldControl    : Integer, // e-mail, CPF e nascimento
+        virtual null as personalFieldControl   : Integer, // nome, apelido e telefone
         // Da conta (#49): só leitura aqui.
         account.mustChangePassword as mustChangePassword : Boolean,
         account.lgpdAcceptedAt     as lgpdAcceptedAt     : Timestamp,
@@ -54,7 +57,10 @@ service AdminService {
 
     // Senha temporária: aparece uma única vez para o admin; o banco guarda só o hash.
     type TemporaryPassword {
-        password : String;
+        password    : String;
+        // Conta também em outro grupo (#51): sem senha temporária; o link de
+        // criar senha nova foi para este e-mail.
+        resetSentTo : String;
     }
 
     // Eventos (#14; seção 5.3). Status muda só pelas actions; ao criar, os

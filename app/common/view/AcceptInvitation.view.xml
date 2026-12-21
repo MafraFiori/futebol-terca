@@ -7,28 +7,39 @@
     <FlexBox justifyContent="Center" alignItems="Center" class="ftAuthCenter">
       <f:Card class="ftAuthCard">
         <f:header>
-          <card:Header title="{= ${branding>/groupName} || ${i18n>appTitle} }" subtitle="{i18n>auth.invite.subtitle}" iconSrc="{= ${branding>/logoUrl} || 'sap-icon://soccer' }" iconDisplayShape="Circle"/>
+          <card:Header title="{= ${branding>/groupName} || ${i18n>appTitle} }" subtitle="{invite>/subtitle}" iconSrc="{= ${branding>/logoUrl} || 'sap-icon://soccer' }" iconDisplayShape="Circle"/>
         </f:header>
         <f:content>
           <VBox class="ftAuthBody" width="100%">
-            <Text text="{i18n>auth.invite.intro}" class="sapUiSmallMarginBottom"/>
-            <smartForm:SmartForm editable="true">
-              <smartForm:layout><smartForm:ColumnLayout columnsM="1" columnsL="1" columnsXL="1"/></smartForm:layout>
-              <smartForm:Group>
-                <smartForm:GroupElement label="{i18n>auth.newPassword}">
-                  <Input id="firstField" value="{newPassword}" type="Password" required="true" showValueHelp="true"
-                    valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword"/>
-                </smartForm:GroupElement>
-                <smartForm:GroupElement label="{i18n>auth.confirmation}">
-                  <Input value="{confirmation}" type="Password" required="true" showValueHelp="true"
-                    valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword" submit=".onAccept"/>
-                </smartForm:GroupElement>
-                <smartForm:GroupElement>
-                  <smartField:SmartField value="{lgpdAccepted}"/>
-                </smartForm:GroupElement>
-              </smartForm:Group>
-            </smartForm:SmartForm>
-            <Button text="{i18n>auth.invite.submit}" type="Emphasized" width="100%" press=".onAccept" class="sapUiSmallMarginTop"/>
+            <BusyIndicator visible="{invite>/loading}"/>
+            <MessageStrip text="{invite>/error}" type="Error" showIcon="true" visible="{= !!${invite>/error} }"/>
+            <Link text="{i18n>auth.backToLogin}" press=".onGoLogin" visible="{= !!${invite>/error} }" class="sapUiSmallMarginTop ftAuthLink"/>
+            <VBox visible="{= !${invite>/loading} &amp;&amp; !${invite>/error} }" width="100%">
+              <Text text="{= ${invite>/hasAccount} ? ${i18n>auth.invite.introAccount} : ${i18n>auth.invite.intro} }" class="sapUiSmallMarginBottom"/>
+              <smartForm:SmartForm editable="true">
+                <smartForm:layout><smartForm:ColumnLayout columnsM="1" columnsL="1" columnsXL="1"/></smartForm:layout>
+                <smartForm:Group>
+                  <!-- Já tem conta (#51): só a senha dela. -->
+                  <smartForm:GroupElement label="{i18n>auth.password}" visible="{invite>/hasAccount}">
+                    <Input value="{password}" type="Password" required="true" showValueHelp="true"
+                      valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword" submit=".onAccept"/>
+                  </smartForm:GroupElement>
+                  <smartForm:GroupElement label="{i18n>auth.newPassword}" visible="{= !${invite>/hasAccount} }">
+                    <Input id="firstField" value="{newPassword}" type="Password" required="true" showValueHelp="true"
+                      valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword"/>
+                  </smartForm:GroupElement>
+                  <smartForm:GroupElement label="{i18n>auth.confirmation}" visible="{= !${invite>/hasAccount} }">
+                    <Input value="{confirmation}" type="Password" required="true" showValueHelp="true"
+                      valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword" submit=".onAccept"/>
+                  </smartForm:GroupElement>
+                  <smartForm:GroupElement>
+                    <smartField:SmartField value="{lgpdAccepted}"/>
+                  </smartForm:GroupElement>
+                </smartForm:Group>
+              </smartForm:SmartForm>
+              <Button text="{= ${invite>/hasAccount} ? ${i18n>auth.invite.submitAccount} : ${i18n>auth.invite.submit} }" type="Emphasized" width="100%" press=".onAccept" class="sapUiSmallMarginTop"/>
+              <Link text="{i18n>auth.login.forgot}" press=".onGoForgot" visible="{invite>/hasAccount}" class="sapUiSmallMarginTop ftAuthLink"/>
+            </VBox>
           </VBox>
         </f:content>
       </f:Card>

@@ -19,8 +19,6 @@ annotate futebol.Players with {
     playerType           @title: 'Tipo';
     status               @title: 'Status';
     isAdmin              @title: 'Administrador';
-    mustChangePassword   @title: 'Trocar senha no próximo login';
-    lgpdAcceptedAt       @title: 'Aceitou os termos em';
     acceptedTermsVersion @title: 'Versão dos termos aceita';
     rating               @title: 'Rating';
     absences             @title: 'Faltas';
@@ -71,8 +69,9 @@ annotate AdminService.Players with @(
     rating               @readonly;
     totalGames           @readonly;
     absences             @readonly;
-    mustChangePassword   @readonly;
-    lgpdAcceptedAt       @readonly;
+    // Da conta (#49): só no AdminService.
+    mustChangePassword   @readonly  @title: 'Trocar senha no próximo login';
+    lgpdAcceptedAt       @readonly  @title: 'Aceitou os termos em';
     acceptedTermsVersion @readonly;
     photoUrl             @readonly;
 
@@ -82,6 +81,16 @@ annotate AdminService.Players with @(
     birthDate            @mandatory;
 
     statusCriticality    @UI.Hidden;
+    accountFieldControl  @UI.Hidden;
+    personalFieldControl @UI.Hidden;
+
+    // Dados da conta da pessoa (#51, decisão M6): o servidor também recusa.
+    email                @Common.FieldControl: accountFieldControl;
+    cpf                  @Common.FieldControl: accountFieldControl;
+    birthDate            @Common.FieldControl: accountFieldControl;
+    fullName             @Common.FieldControl: personalFieldControl;
+    nickname             @Common.FieldControl: personalFieldControl;
+    phone                @Common.FieldControl: personalFieldControl;
     attendanceRate       @title: '% presença'  @Measures.Unit: '%';
     openAmount           @title: 'Pendência (R$)';
     pendingInvitationUntil @title: 'Convite válido até';

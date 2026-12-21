@@ -25,6 +25,8 @@ import { register as registerAuditLog } from './lib/audit-log.js';
 import { localDate, isValidTimeZone } from './lib/time.js';
 import { audit, auditChanges } from './lib/audit.js';
 import { maskCpf } from './lib/me.js';
+import { inOtherGroup, sharedAccounts, updatePersonal } from './lib/accounts.js';
+import { currentGroup } from './lib/group-scope.js';
 
 const { SELECT, INSERT } = cds.ql;
 
@@ -80,6 +82,8 @@ export default class AdminService extends cds.ApplicationService {
     });
 
     this.before(['CREATE', 'UPDATE'], Players, validatePlayer);
+    this.before('UPDATE', Players, protectAccount);
+    this.after('UPDATE', Players, syncAccount);
     auditChanges(this, Players, 'Players', PLAYER_AUDIT);
     this.after('READ', Players, addPlayerFigures);
 
@@ -143,6 +147,36 @@ async function validatePlayer(req) {
   }
 }
 
+// Dados da conta da pessoa (decisão M6, #51). E-mail, CPF e nascimento são da
+// conta e nenhum admin muda; nome, apelido e telefone o admin muda só se a
+// conta estiver apenas no grupo dele, e aí a mudança vai para a conta.
+const ACCOUNT_LOCKED = ['email', 'cpf', 'birthDate'];
+const ACCOUNT_SHARED = ['fullName', 'nickname', 'phone'];
+const accountChange = new WeakMap();
+
+async function protectAccount(req) {
+  const id = req.params?.at(-1)?.ID ?? req.params?.at(-1) ?? req.data.ID;
+  const player = await SELECT.one.from('futebol.Players', id).columns('account_ID', ...ACCOUNT_LOCKED, ...ACCOUNT_SHARED);
+  if (!player?.account_ID) return; // convidado: os dados ainda são do cadastro do admin
+  const changed = (f) => f in req.data && (req.data[f] ?? null) !== (player[f] ?? null);
+
+  const locked = ACCOUNT_LOCKED.filter(changed);
+  if (locked.length) {
+    return req.reject(403, `E-mail, CPF e nascimento são da conta de ${player.fullName}: só a própria pessoa muda`, locked[0]);
+  }
+  const shared = ACCOUNT_SHARED.filter(changed);
+  if (!shared.length) return;
+  if (await inOtherGroup(player.account_ID, currentGroup())) {
+    return req.reject(403, `${player.fullName} também participa de outro grupo: nome, apelido e telefone só a própria pessoa muda, no perfil`, shared[0]);
+  }
+  accountChange.set(req, { accountId: player.account_ID, data: Object.fromEntries(shared.map((f) => [f, req.data[f]])) });
+}
+
+async function syncAccount(_result, req) {
+  const change = accountChange.get(req);
+  if (change) await updatePersonal(change.accountId, change.data);
+}
+
 /**
  * Colunas calculadas da lista (#12), só quando pedidas no $select:
  * - statusCriticality: cor do status;
@@ -162,6 +196,19 @@ async function addPlayerFigures(result, req) {
   const wants = (name) => selects(req, name);
 
   if (wants('statusCriticality')) for (const r of rows) r.statusCriticality = STATUS_CRITICALITY[r.status] ?? 0;
+
+  // Controle dos campos da conta na tela (#51; Common.FieldControl): 1 = só
+  // leitura, 3 = editável. Mesma regra do protectAccount.
+  if (wants('accountFieldControl') || wants('personalFieldControl')) {
+    const accounts = await SELECT.from('futebol.Players').columns('ID', 'account_ID').where({ ID: { in: rows.map((r) => r.ID) } });
+    const accountOf = new Map(accounts.map((a) => [a.ID, a.account_ID]));
+    const shared = await sharedAccounts([...accountOf.values()], currentGroup());
+    for (const r of rows) {
+      const account = accountOf.get(r.ID);
+      r.accountFieldControl = account ? 1 : 3;
+      r.personalFieldControl = account && shared.has(account) ? 1 : 3;
+    }
+  }
 
   const ids = rows.map((r) => r.ID);
   if (wants('openAmount')) {

@@ -1,8 +1,17 @@
 // Controller do App.view.xml dos dois apps (issue #8): ToolPage, menu lateral
 // e menu do avatar. O menu e o cabeçalho somem nas rotas públicas (login...).
 sap.ui.define(
-  ["./BaseController", "sap/ui/Device", "sap/ui/model/json/JSONModel", "sap/ui/model/Filter", "sap/ui/model/FilterOperator", "sap/m/MessageToast"],
-  function (BaseController, Device, JSONModel, Filter, FilterOperator, MessageToast) {
+  [
+    "./BaseController",
+    "sap/ui/Device",
+    "sap/ui/model/json/JSONModel",
+    "sap/ui/model/Filter",
+    "sap/ui/model/FilterOperator",
+    "sap/m/MessageToast",
+    "sap/m/MessageBox",
+    "../model/invitations"
+  ],
+  function (BaseController, Device, JSONModel, Filter, FilterOperator, MessageToast, MessageBox, invitations) {
     "use strict";
 
     return BaseController.extend("futebol.common.controller.AppController", {
@@ -86,6 +95,9 @@ sap.ui.define(
         // Sem menu nas telas públicas e na conta ainda sem grupo ("Criar grupo", #50).
         var bNoGroup = this.getModel("session").getProperty("/hasGroup") === false;
         this._oAppView.setProperty("/chrome", !this.getOwnerComponent().isPublicRoute(sRoute) && !bNoGroup);
+        if (this._oAppView.getProperty("/chrome")) {
+          this._offerInvitations();
+        }
         this._refreshUnread();
         if (!this._iGameDayRead || Date.now() - this._iGameDayRead > 60000) {
           this._refreshGameDay();
@@ -98,6 +110,35 @@ sap.ui.define(
         if (this._menuHasItem(sRoute)) {
           this._oAppView.setProperty("/selectedKey", sRoute);
         }
+      },
+
+      // Convite de outro grupo para esta conta (#51): pergunta uma vez por aba, na
+      // primeira tela do app. "Depois" deixa o convite valendo até expirar.
+      _offerInvitations: function () {
+        if (this._bInvitationsChecked) {
+          return;
+        }
+        this._bInvitationsChecked = true;
+        invitations.load().then(
+          function (aList) {
+            var oInvitation = invitations.unseen(aList)[0];
+            if (!oInvitation) {
+              return;
+            }
+            invitations.markSeen([oInvitation]);
+            var sJoin = this.getText("invitations.join");
+            MessageBox.confirm(this.getText("invitations.offer", [oInvitation.groupName]), {
+              title: this.getText("invitations.title"),
+              actions: [sJoin, this.getText("invitations.later")],
+              emphasizedAction: sJoin,
+              onClose: function (sAction) {
+                if (sAction === sJoin) {
+                  invitations.join(oInvitation.ID).catch(this.showError.bind(this));
+                }
+              }.bind(this)
+            });
+          }.bind(this)
+        );
       },
 
       _onBypassed: function () {

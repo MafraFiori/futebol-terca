@@ -89,34 +89,39 @@
       <uxap:ObjectPageSection title="{i18n>player.section.data}" titleUppercase="false">
         <uxap:subSections>
           <uxap:ObjectPageSubSection>
-            <smartForm:SmartForm id="playerForm" editable="{detailView>/editable}" validationMode="Async">
-              <smartForm:layout>
-                <smartForm:ColumnLayout columnsM="2" columnsL="3" columnsXL="3"/>
-              </smartForm:layout>
-              <smartForm:Group label="{i18n>player.group.personal}">
-                <smartForm:GroupElement><smartField:SmartField value="{fullName}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{nickname}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{email}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{cpf}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{birthDate}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{phone}"/></smartForm:GroupElement>
-              </smartForm:Group>
-              <smartForm:Group label="{i18n>player.group.team}">
-                <smartForm:GroupElement><smartField:SmartField value="{playerType}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{position}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{fieldRole}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{initialRating}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{absences}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{suspendedUntil}"/></smartForm:GroupElement>
-              </smartForm:Group>
-              <smartForm:Group label="{i18n>player.group.account}">
-                <smartForm:GroupElement><smartField:SmartField value="{status}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{isAdmin}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{totalGames}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{lgpdAcceptedAt}"/></smartForm:GroupElement>
-                <smartForm:GroupElement><smartField:SmartField value="{acceptedTermsVersion}"/></smartForm:GroupElement>
-              </smartForm:Group>
-            </smartForm:SmartForm>
+            <VBox width="100%">
+              <!-- Campos da conta travados (#51, decisão M6): diz o porquê só na edição. -->
+              <MessageStrip text="{i18n>player.accountHint}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
+                visible="{= ${detailView>/editable} &amp;&amp; ${accountFieldControl} === 1 }"/>
+              <smartForm:SmartForm id="playerForm" editable="{detailView>/editable}" validationMode="Async">
+                <smartForm:layout>
+                  <smartForm:ColumnLayout columnsM="2" columnsL="3" columnsXL="3"/>
+                </smartForm:layout>
+                <smartForm:Group label="{i18n>player.group.personal}">
+                  <smartForm:GroupElement><smartField:SmartField value="{fullName}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{nickname}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{email}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{cpf}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{birthDate}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{phone}"/></smartForm:GroupElement>
+                </smartForm:Group>
+                <smartForm:Group label="{i18n>player.group.team}">
+                  <smartForm:GroupElement><smartField:SmartField value="{playerType}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{position}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{fieldRole}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{initialRating}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{absences}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{suspendedUntil}"/></smartForm:GroupElement>
+                </smartForm:Group>
+                <smartForm:Group label="{i18n>player.group.account}">
+                  <smartForm:GroupElement><smartField:SmartField value="{status}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{isAdmin}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{totalGames}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{lgpdAcceptedAt}"/></smartForm:GroupElement>
+                  <smartForm:GroupElement><smartField:SmartField value="{acceptedTermsVersion}"/></smartForm:GroupElement>
+                </smartForm:Group>
+              </smartForm:SmartForm>
+            </VBox>
           </uxap:ObjectPageSubSection>
         </uxap:subSections>
       </uxap:ObjectPageSection>

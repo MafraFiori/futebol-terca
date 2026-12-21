@@ -6,13 +6,13 @@
 import cds from '@sap/cds';
 import { issueSession, clearSession } from './lib/auth.js';
 import { hashPassword, verifyPassword } from './lib/password.js';
-import { newToken, hashToken, resetLink, verificationLink } from './lib/tokens.js';
+import { newToken, hashToken, verificationLink } from './lib/tokens.js';
+import { newPasswordReset, sendPasswordReset } from './lib/password-reset.js';
 import { send } from './lib/mailer.js';
-import { emailVerification, passwordReset } from './lib/mail-templates.js';
+import { emailVerification } from './lib/mail-templates.js';
 import { isValidCpf, normalizeCpf } from './lib/cpf.js';
-import * as settings from './lib/settings.js';
 import { allGroups, forGroup } from './lib/group-scope.js';
-import { defaultGroup, PERSONAL } from './lib/accounts.js';
+import { defaultGroup, joinByInvitation, PERSONAL } from './lib/accounts.js';
 import { APP_BRAND } from './lib/branding.js';
 import { EMAIL_VERIFICATION_HOURS, LOGIN_LOCK_MINUTES, MAX_LOGIN_ATTEMPTS, MIN_PASSWORD_LENGTH, RESET_VALIDITY_MINUTES } from './lib/account-policy.js';
 
@@ -132,19 +132,22 @@ export default class AuthService extends cds.ApplicationService {
       return startSession(req, await SELECT.one.from(ACCOUNTS, reset.account_ID));
     });
 
+    // A tela do convite (#51) pergunta antes: com conta, pede só a senha dela.
+    // Quem tem o token já provou que lê aquele e-mail, então isso não revela nada.
+    this.on('invitationInfo', async (req) => {
+      const invitation = await invitationByToken(req.data.token);
+      if (!invitation) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
+      const account = await SELECT.one.from(ACCOUNTS).columns('ID').where`tolower(email) = ${invitation.email.toLowerCase()}`;
+      return { groupName: invitation.groupName, hasAccount: !!account };
+    });
+
     this.on('acceptInvitation', async (req) => {
       const { token, password, lgpdAccepted } = req.data;
       checkPasswordPolicy(req, password);
       if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
       if (req.errors) return;
 
-      const invitation = await allGroups(() =>
-        SELECT.one
-          .from('futebol.Invitations as i')
-          .columns('i.ID', 'i.player_ID', 'i.group_ID')
-          .where`i.tokenHash = ${hashToken(token ?? '')} and i.acceptedAt is null and i.expiresAt > ${now()}
-               and i.player.status = 'INVITED'`,
-      );
+      const invitation = await invitationByToken(token);
       if (!invitation) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
       return forGroup(invitation.group_ID, () => acceptInGroup(req, invitation, password));
     });
@@ -154,10 +157,10 @@ export default class AuthService extends cds.ApplicationService {
 }
 
 /**
- * Aceite do convite, já no grupo dele. Sem conta com o e-mail do convite, a
- * conta nasce com os dados que o admin cadastrou e a senha escolhida. Com conta,
- * a senha precisa ser a dela: o convite só junta a conta ao grupo (#51 leva
- * isso para dentro do app).
+ * Aceite do convite pelo link do e-mail, já no grupo dele. Sem conta com o
+ * e-mail do convite, a conta nasce com os dados que o admin cadastrou e a senha
+ * escolhida. Com conta, a senha precisa ser a dela: o convite só junta a conta
+ * ao grupo (dentro do app, sem senha, é o AccountService.joinGroup, #51).
  */
 async function acceptInGroup(req, invitation, password) {
   const player = await SELECT.one.from('futebol.Players', invitation.player_ID).columns('ID', ...PERSONAL);
@@ -165,9 +168,6 @@ async function acceptInGroup(req, invitation, password) {
   if (account && !(await verifyPassword(String(password ?? ''), account.passwordHash))) {
     return req.reject(400, 'Você já tem conta com este e-mail. Use a senha dela para aceitar o convite', 'password');
   }
-
-  const accepted = await UPDATE('futebol.Invitations', invitation.ID).with({ acceptedAt: now() }).where({ acceptedAt: null });
-  if (!accepted) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
 
   if (!account) {
     const ID = cds.utils.uuid();
@@ -177,21 +177,25 @@ async function acceptInGroup(req, invitation, password) {
       passwordHash: await hashPassword(password),
       mustChangePassword: false,
       lgpdAcceptedAt: now(),
-      // O link chegou no e-mail: ele está confirmado.
-      emailVerifiedAt: now(),
     });
     account = await SELECT.one.from(ACCOUNTS, ID);
   }
-  // O membro passa a mostrar os dados da conta (que pode já existir, com outro nome).
-  await UPDATE('futebol.Players', player.ID).with({
-    ...Object.fromEntries(PERSONAL.map((k) => [k, account[k]])),
-    account_ID: account.ID,
-    status: 'ACTIVE',
-    acceptedTermsVersion: await settings.get('termsVersion'),
-  });
-  // O convite chegou no e-mail: ele está confirmado (#50).
-  await UPDATE(ACCOUNTS, account.ID).with({ lastGroup_ID: invitation.group_ID, emailVerifiedAt: account.emailVerifiedAt ?? now() });
+  // Conta criada acima some no rollback do reject.
+  if (!(await joinByInvitation(invitation, account))) {
+    return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
+  }
   return startSession(req, { ...account, lastGroup_ID: invitation.group_ID });
+}
+
+/** Convite válido do token (com o grupo), ou undefined. */
+function invitationByToken(token) {
+  return allGroups(() =>
+    SELECT.one
+      .from('futebol.Invitations as i')
+      .columns('i.ID', 'i.player_ID', 'i.group_ID', 'i.group.name as groupName', 'i.player.email as email')
+      .where`i.tokenHash = ${hashToken(token ?? '')} and i.acceptedAt is null and i.expiresAt > ${now()}
+             and i.player.status = 'INVITED' and i.group.status = 'ACTIVE'`,
+  );
 }
 
 async function checkCredentials(tx, email, password) {
@@ -332,26 +336,9 @@ async function createPasswordReset({ email, cpf, birthDate }) {
     .where`account_ID = ${account.ID} and usedAt is null and expiresAt > ${minutesFromNow(RESET_VALIDITY_MINUTES - RESET_COOLDOWN_MINUTES)}`;
   if (recent) return;
 
-  // Só o link mais novo vale.
-  await DELETE.from('futebol.PasswordResets').where({ account_ID: account.ID, usedAt: null });
-  const { token, tokenHash } = newToken();
-  await INSERT.into('futebol.PasswordResets').entries({
-    account_ID: account.ID,
-    tokenHash,
-    expiresAt: minutesFromNow(RESET_VALIDITY_MINUTES),
-  });
-  return {
-    to: account.email,
-    name: account.nickname || account.fullName,
-    token,
-    minutes: RESET_VALIDITY_MINUTES,
-    // E-mail da conta, não de um grupo: vai com o nome do app.
-    groupName: APP_BRAND.groupName,
-  };
+  return newPasswordReset(account);
 }
 
-function sendLater({ to, name, token, minutes, groupName }) {
-  Promise.resolve()
-    .then(async () => send({ to, ...(await passwordReset({ name, link: resetLink(token), minutes, groupName })) }))
-    .catch((err) => LOG.error('Falha ao enviar o e-mail de redefinição de senha:', err.message));
+function sendLater(mail) {
+  sendPasswordReset(mail).catch((err) => LOG.error('Falha ao enviar o e-mail de redefinição de senha:', err.message));
 }

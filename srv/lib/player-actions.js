@@ -11,6 +11,9 @@ import * as settings from './settings.js';
 import { audit as auditLog } from './audit.js';
 import { excuseAbsence } from './standing.js';
 import { MIN_PASSWORD_LENGTH } from './account-policy.js';
+import { inOtherGroup } from './accounts.js';
+import { currentGroup } from './group-scope.js';
+import { newPasswordReset, sendPasswordReset } from './password-reset.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const PLAYERS = 'futebol.Players';
@@ -36,8 +39,23 @@ export function register(srv) {
       return req.reject(400, 'Só jogador ativo tem senha. Para convidado, reenvie o convite');
     }
     if (!player.account_ID) return req.reject(400, 'Só jogador ativo tem senha. Para convidado, reenvie o convite');
+
+    // Conta também usada em outro grupo (decisão M6, #51): o admin daqui não
+    // pode trocar a senha dela. Sai o link de "criar senha nova" para o e-mail
+    // da conta, e a senha atual continua valendo até a pessoa usar o link.
+    if (await inOtherGroup(player.account_ID, currentGroup())) {
+      const account = await SELECT.one.from('futebol.Accounts', player.account_ID).columns('ID', 'email', 'fullName', 'nickname');
+      try {
+        await sendPasswordReset(await newPasswordReset(account));
+      } catch (err) {
+        cds.log('admin').error('Falha ao enviar o e-mail de redefinição:', err.message);
+        return req.reject(502, 'Não foi possível enviar o e-mail. Tente de novo em instantes');
+      }
+      await audit('SEND_PASSWORD_RESET', player.ID, {});
+      return { password: null, resetSentTo: account.email };
+    }
+
     const password = temporaryPassword(MIN_PASSWORD_LENGTH);
-    // A senha é da conta (#49); o #51 restringe isto à conta que só está neste grupo.
     await UPDATE('futebol.Accounts', player.account_ID).with({
       passwordHash: await hashPassword(password),
       mustChangePassword: true,
@@ -50,7 +68,7 @@ export function register(srv) {
     await DELETE.from('futebol.PasswordResets').where({ account_ID: player.account_ID, usedAt: null });
     // Nunca vai a senha para o histórico nem para o log.
     await audit('RESET_PASSWORD', player.ID, {});
-    return { password };
+    return { password, resetSentTo: null };
   });
 
   srv.on('makeAdmin', Players, async (req) => {

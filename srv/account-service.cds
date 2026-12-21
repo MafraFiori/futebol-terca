@@ -28,4 +28,17 @@ service AccountService {
     // sessão para ele. Dia e hora do jogo vão para a Central de Configurações.
     action   createGroup(name : String(60), defaultWeekday : Integer, defaultTime : Time,
                          timeZone : String(40))   returns NewGroupResult;
+
+    type InvitationInfo {
+        ID        : UUID;
+        groupName : String(60);
+        expiresAt : Timestamp;
+    }
+
+    // Convites válidos para o e-mail da conta, em qualquer grupo (#51; seção 11.5).
+    function myInvitations()                    returns many InvitationInfo;
+
+    // Aceita o convite: o membro convidado passa a ser desta conta (sem criar
+    // outra) e a sessão já troca para o grupo.
+    action   joinGroup(invitationId : UUID)     returns SwitchResult;
 }

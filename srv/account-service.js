@@ -1,7 +1,7 @@
 // Handlers do AccountService (multi-grupo, #49; seção 11.4).
 import cds from '@sap/cds';
 import { issueSession } from './lib/auth.js';
-import { memberships, membershipIn, PERSONAL } from './lib/accounts.js';
+import { joinByInvitation, memberships, membershipIn, pendingInvitations, PERSONAL } from './lib/accounts.js';
 import { createGroup } from './lib/seed.js';
 import { forGroup } from './lib/group-scope.js';
 import * as settings from './lib/settings.js';
@@ -30,6 +30,24 @@ export default class AccountService extends cds.ApplicationService {
       await UPDATE('futebol.Accounts', account).with({ lastGroup_ID: member.group_ID });
       if (req.http?.res) await issueSession(req.http.res, account, member.group_ID);
       return { isAdmin: !!member.isAdmin };
+    });
+
+    this.on('myInvitations', async (req) => {
+      const account = await SELECT.one.from('futebol.Accounts', req.user.attr.account).columns('email');
+      return (await pendingInvitations(account?.email)).map(({ ID, groupName, expiresAt }) => ({ ID, groupName, expiresAt }));
+    });
+
+    this.on('joinGroup', async (req) => {
+      const accountId = req.user.attr.account;
+      const account = await SELECT.one.from('futebol.Accounts', accountId);
+      // Só convite para o e-mail desta conta; o de outra pessoa dá o mesmo 404.
+      const invitation = (await pendingInvitations(account?.email)).find((i) => i.ID === req.data.invitationId);
+      if (!invitation || !(await joinByInvitation(invitation, account))) {
+        return req.reject(404, 'Convite não encontrado ou expirado. Peça um novo ao administrador');
+      }
+      if (req.http?.res) await issueSession(req.http.res, accountId, invitation.group_ID);
+      const member = await membershipIn(accountId, invitation.group_ID);
+      return { isAdmin: !!member?.isAdmin };
     });
 
     this.on('createGroup', async (req) => {

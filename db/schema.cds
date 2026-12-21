@@ -191,6 +191,7 @@ type AuditActions : String(40) enum {
     @title: 'Convidou jogador' INVITE_PLAYER;
     @title: 'Reenviou convite' RESEND_INVITATION;
     @title: 'Redefiniu senha' RESET_PASSWORD;
+    @title: 'Enviou link de senha nova' SEND_PASSWORD_RESET;
     @title: 'Tornou administrador' MAKE_ADMIN;
     @title: 'Removeu administrador' REMOVE_ADMIN;
     @title: 'Inativou jogador' DEACTIVATE_PLAYER;

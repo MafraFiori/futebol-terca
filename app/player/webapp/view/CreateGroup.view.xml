@@ -12,7 +12,20 @@
         </f:header>
         <f:content>
           <VBox class="ftAuthBody" width="100%">
-            <Text text="{i18n>createGroup.intro}" class="sapUiSmallMarginBottom"/>
+            <!-- Convites para esta conta (#51): entrar num grupo que já existe. -->
+            <VBox visible="{= ${newGroup>/invitations}.length > 0 }" width="100%" class="sapUiSmallMarginBottom">
+              <Title text="{i18n>createGroup.invitations}" level="H3"/>
+              <List items="{newGroup>/invitations}" showSeparators="Inner" backgroundDesign="Transparent">
+                <CustomListItem>
+                  <HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginTopBottom">
+                    <Text text="{newGroup>groupName}"/>
+                    <Button text="{i18n>createGroup.join}" type="Emphasized" press=".onJoin"/>
+                  </HBox>
+                </CustomListItem>
+              </List>
+              <Text text="{i18n>createGroup.orCreate}" class="sapUiSmallMarginTop"/>
+            </VBox>
+            <Text text="{i18n>createGroup.intro}" class="sapUiSmallMarginBottom" visible="{= !${newGroup>/invitations}.length }"/>
             <Label text="{i18n>createGroup.name}" labelFor="groupName" required="true"/>
             <Input id="groupName" value="{newGroup>/name}" maxLength="60" placeholder="{i18n>createGroup.namePlaceholder}" submit=".onCreate"/>
             <Label text="{i18n>createGroup.weekday}" labelFor="weekday" class="sapUiSmallMarginTop"/>

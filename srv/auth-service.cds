@@ -35,6 +35,15 @@ service AuthService {
     action resetPassword(token : String(100), newPassword : String(100))   returns LoginResult;
     action acceptInvitation(token : String(100), password : String(100), lgpdAccepted : Boolean) returns LoginResult;
 
+    // Antes do aceite (#51): o grupo do convite e se o e-mail já tem conta (aí a
+    // tela pede a senha dela em vez de criar uma). Action, e não function, para o
+    // token não ir na URL (e para os logs).
+    type InvitationInfo {
+        groupName  : String(60);
+        hasAccount : Boolean;
+    }
+    action invitationInfo(token : String(100)) returns InvitationInfo;
+
     // Cadastro (#50; seção 11.5). A resposta é sempre a mesma, para não revelar
     // quem já tem conta; a conta só entra depois de confirmar o e-mail pelo link.
     action signUp(fullName : String(120), email : String(120), cpf : String(14), birthDate : Date,

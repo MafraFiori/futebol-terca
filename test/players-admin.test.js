@@ -91,7 +91,10 @@ describe("cadastro pelo admin", () => {
   test("edita: pode manter o próprio e-mail; CPF inválido é recusado; status não muda por aqui", async () => {
     const url = `${PLAYERS}(${ids.ana})`;
     expect((await PATCH(url, { email: "ana@x.com", nickname: "Ana" }, admin)).status).toBe(200);
-    expect((await PATCH(url, { cpf: "123" }, admin)).status).toBe(400);
+    // Ana tem conta: CPF é da conta e o admin não muda (#51). No convidado, CPF inválido dá 400.
+    expect((await PATCH(url, { cpf: "123" }, admin)).status).toBe(403);
+    const invited = await POST(PLAYERS, newPlayer({ email: "convidado@x.com", cpf: "10000791989" }), admin);
+    expect((await PATCH(`${PLAYERS}(${invited.data.ID})`, { cpf: "123" }, admin)).status).toBe(400);
 
     await PATCH(url, { status: "INACTIVE" }, admin);
     const row = await cds.db.run(SELECT.one.from("futebol.Players", ids.ana).columns("status", "nickname"));

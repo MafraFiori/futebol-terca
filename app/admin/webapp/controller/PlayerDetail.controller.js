@@ -115,11 +115,18 @@ sap.ui.define(
       },
 
       onResetPassword: function () {
-        this._confirm("player.confirmResetPassword", "player.resetPassword").then(
+        // Conta também em outro grupo (#51, decisão M6): o servidor não gera senha
+        // temporária e manda o link de senha nova para o e-mail da pessoa.
+        var bShared = this.getView().getBindingContext().getProperty("personalFieldControl") === 1;
+        this._confirm(bShared ? "player.confirmSendReset" : "player.confirmResetPassword", "player.resetPassword").then(
           function () {
             return this._run("Players_resetPassword").then(
               function (oResult) {
-                ResultDialogs.temporaryPassword(this, this._name(), oResult.password);
+                if (oResult && oResult.password) {
+                  ResultDialogs.temporaryPassword(this, this._name(), oResult.password);
+                } else {
+                  MessageBox.success(this.getText("player.resetSent", [this._name(), oResult && oResult.resetSentTo]));
+                }
               }.bind(this)
             );
           }.bind(this)
