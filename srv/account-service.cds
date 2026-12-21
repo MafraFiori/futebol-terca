@@ -19,4 +19,13 @@ service AccountService {
 
     // Troca o grupo da sessão (regrava o cookie) e lembra dele no próximo login.
     action   switchGroup(groupId : UUID) returns SwitchResult;
+
+    type NewGroupResult {
+        groupId : UUID;
+    }
+
+    // Cria um grupo (#50; seção 11.5) com quem chamou como admin e já troca a
+    // sessão para ele. Dia e hora do jogo vão para a Central de Configurações.
+    action   createGroup(name : String(60), defaultWeekday : Integer, defaultTime : Time,
+                         timeZone : String(40))   returns NewGroupResult;
 }

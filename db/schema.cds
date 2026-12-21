@@ -251,8 +251,9 @@ type GroupStatus : String(10) enum {
 // tem a associação `group` (aspect grouped) e é filtrado pelo grupo atual na
 // camada de banco (srv/lib/group-scope.js): nenhuma consulta precisa filtrar à mão.
 entity Groups : cuid, managed {
-    name   : String(60) not null;
-    status : GroupStatus default 'ACTIVE';
+    name    : String(60) not null;
+    status  : GroupStatus default 'ACTIVE';
+    owner   : Association to Accounts; // quem criou pelo app (#50); vazio nos grupos do seed
 }
 
 // @cds.api.ignore: o grupo nunca aparece na API (OData). Quem decide o grupo é
@@ -336,6 +337,15 @@ entity Invitations : cuid, managed, grouped {
     tokenHash  : String(100);
     expiresAt  : Timestamp;
     acceptedAt : Timestamp;
+}
+
+// Confirmação do e-mail de quem se cadastrou sozinho (#50; seção 11.5). Sem
+// confirmar, a conta não entra: ninguém ocupa o e-mail de outra pessoa.
+entity EmailVerifications : cuid {
+    account   : Association to Accounts;
+    tokenHash : String(100);
+    expiresAt : Timestamp;
+    usedAt    : Timestamp;
 }
 
 entity PasswordResets : cuid { // da conta, não do grupo

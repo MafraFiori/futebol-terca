@@ -96,3 +96,13 @@ export function formatInstant(instant, timeZone) {
     .format(new Date(instant))
     .replace(',', '');
 }
+
+/** Nome de fuso IANA que o Node conhece (ex.: America/Sao_Paulo)? */
+export function isValidTimeZone(name) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}

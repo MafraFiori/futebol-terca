@@ -253,6 +253,25 @@ export async function invitation({ name, link, days, groupName = DEFAULT_GROUP }
   return render(await loadTemplate('INVITATION'), { nome: name, link, validade, grupo: groupName });
 }
 
+// E-mails só da conta (#50): não são de um grupo, então não ficam em
+// EmailTemplates (que é por grupo e editável pelo admin) e não têm regra de aviso.
+export const ACCOUNT_TEMPLATES = {
+  EMAIL_VERIFICATION: {
+    subject: 'Confirme o seu e-mail — {{grupo}}',
+    buttonText: 'Confirmar e-mail',
+    body: P(
+      'Olá, {{nome}}!',
+      'Falta pouco para a sua conta no app {{grupo}} ficar pronta. Confirme o seu e-mail no botão abaixo.',
+      'O link vale por {{validade}}. Se não foi você que se cadastrou, ignore este e-mail: sem a confirmação, a conta não é criada.',
+    ),
+  },
+};
+
+/** Link de confirmação do e-mail de quem se cadastrou (#50). */
+export function emailVerification({ name, link, hours, groupName = DEFAULT_GROUP }) {
+  return render(ACCOUNT_TEMPLATES.EMAIL_VERIFICATION, { nome: name, link, validade: `${hours} horas`, grupo: groupName });
+}
+
 /** Link de redefinição de senha pedido em "Esqueci a senha" (#6). */
 export async function passwordReset({ name, link, minutes, groupName = DEFAULT_GROUP }) {
   return render(await loadTemplate('PASSWORD_RESET'), { nome: name, link, validade: `${minutes} minutos`, grupo: groupName });

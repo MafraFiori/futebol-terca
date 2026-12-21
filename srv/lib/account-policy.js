@@ -7,3 +7,5 @@ export const LOGIN_LOCK_MINUTES = 15;
 export const RESET_VALIDITY_MINUTES = 30; // link de "esqueci a senha"
 export const SESSION_DAYS = 7; // sessão sem uso expira
 export const MIN_PASSWORD_LENGTH = 8;
+export const EMAIL_VERIFICATION_HOURS = 24; // link de confirmação do cadastro (#50)
+export const MAX_OWNED_GROUPS = 10; // grupos que uma conta pode criar (contra abuso, #50)

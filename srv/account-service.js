@@ -1,9 +1,14 @@
 // Handlers do AccountService (multi-grupo, #49; seção 11.4).
 import cds from '@sap/cds';
 import { issueSession } from './lib/auth.js';
-import { memberships, membershipIn } from './lib/accounts.js';
+import { memberships, membershipIn, PERSONAL } from './lib/accounts.js';
+import { createGroup } from './lib/seed.js';
+import { forGroup } from './lib/group-scope.js';
+import * as settings from './lib/settings.js';
+import { MAX_OWNED_GROUPS } from './lib/account-policy.js';
+import { isValidTimeZone } from './lib/time.js';
 
-const { UPDATE } = cds.ql;
+const { SELECT, INSERT, UPDATE } = cds.ql;
 
 export default class AccountService extends cds.ApplicationService {
   init() {
@@ -27,6 +32,55 @@ export default class AccountService extends cds.ApplicationService {
       return { isAdmin: !!member.isAdmin };
     });
 
+    this.on('createGroup', async (req) => {
+      const data = checkNewGroup(req);
+      if (req.errors) return;
+      const accountId = req.user.attr.account;
+      const owned = await SELECT.one.from('futebol.Groups').columns('count(1) as n').where({ owner_ID: accountId, status: 'ACTIVE' });
+      if (Number(owned?.n ?? 0) >= MAX_OWNED_GROUPS) {
+        return req.reject(409, `Você já criou ${MAX_OWNED_GROUPS} grupos, o máximo por conta`);
+      }
+
+      const { name, ...groupSettings } = data;
+      const groupId = await createGroup({ name, owner_ID: accountId, settings: groupSettings });
+      // Quem criou vira o primeiro admin, com os dados da conta.
+      const account = await SELECT.one.from('futebol.Accounts', accountId).columns(...PERSONAL);
+      await forGroup(groupId, async () =>
+        INSERT.into('futebol.Players').entries({
+          ...account,
+          account_ID: accountId,
+          status: 'ACTIVE',
+          isAdmin: true,
+          playerType: 'MONTHLY',
+          acceptedTermsVersion: await settings.get('termsVersion'),
+        }),
+      );
+      await UPDATE('futebol.Accounts', accountId).with({ lastGroup_ID: groupId });
+      if (req.http?.res) await issueSession(req.http.res, accountId, groupId);
+      return { groupId };
+    });
+
     return super.init();
   }
+}
+
+/** Confere nome, dia, hora e fuso do grupo novo; devolve os dados limpos. */
+function checkNewGroup(req) {
+  const name = String(req.data.name ?? '').trim().replace(/\s+/g, ' ');
+  if (name.length < 3 || name.length > 60) req.error(400, 'Dê um nome ao grupo (de 3 a 60 letras)', 'name');
+  const data = { name };
+  const { defaultWeekday, defaultTime, timeZone } = req.data;
+  if (defaultWeekday != null) {
+    if (!Number.isInteger(defaultWeekday) || defaultWeekday < 1 || defaultWeekday > 7) req.error(400, 'Escolha o dia do jogo', 'defaultWeekday');
+    else data.defaultWeekday = defaultWeekday;
+  }
+  if (defaultTime != null) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(defaultTime)) req.error(400, 'Informe a hora do jogo', 'defaultTime');
+    else data.defaultTime = defaultTime.length === 5 ? `${defaultTime}:00` : defaultTime;
+  }
+  if (timeZone != null) {
+    if (!isValidTimeZone(timeZone)) req.error(400, 'Fuso horário inválido', 'timeZone');
+    else data.timeZone = timeZone;
+  }
+  return data;
 }

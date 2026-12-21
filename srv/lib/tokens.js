@@ -27,3 +27,4 @@ export function appBaseUrl() {
 
 export const resetLink = (token) => `${appBaseUrl()}/player/#/redefinir/${token}`;
 export const invitationLink = (token) => `${appBaseUrl()}/player/#/convite/${token}`;
+export const verificationLink = (token) => `${appBaseUrl()}/player/#/confirmar-email/${token}`;

@@ -6,14 +6,15 @@
 import cds from '@sap/cds';
 import { issueSession, clearSession } from './lib/auth.js';
 import { hashPassword, verifyPassword } from './lib/password.js';
-import { newToken, hashToken, resetLink } from './lib/tokens.js';
+import { newToken, hashToken, resetLink, verificationLink } from './lib/tokens.js';
 import { send } from './lib/mailer.js';
-import { passwordReset } from './lib/mail-templates.js';
+import { emailVerification, passwordReset } from './lib/mail-templates.js';
+import { isValidCpf, normalizeCpf } from './lib/cpf.js';
 import * as settings from './lib/settings.js';
 import { allGroups, forGroup } from './lib/group-scope.js';
 import { defaultGroup, PERSONAL } from './lib/accounts.js';
 import { APP_BRAND } from './lib/branding.js';
-import { LOGIN_LOCK_MINUTES, MAX_LOGIN_ATTEMPTS, MIN_PASSWORD_LENGTH, RESET_VALIDITY_MINUTES } from './lib/account-policy.js';
+import { EMAIL_VERIFICATION_HOURS, LOGIN_LOCK_MINUTES, MAX_LOGIN_ATTEMPTS, MIN_PASSWORD_LENGTH, RESET_VALIDITY_MINUTES } from './lib/account-policy.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const LOG = cds.log('auth');
@@ -27,6 +28,8 @@ export const RESET_COOLDOWN_MINUTES = 2;
 // assim a resposta não revela quais e-mails estão cadastrados.
 const INVALID = 'E-mail ou senha inválidos';
 const LOCKED = 'Muitas tentativas. Tente de novo em alguns minutos';
+const UNVERIFIED = 'Confirme o seu e-mail antes de entrar: use o link que enviamos. Não chegou? Faça o cadastro de novo para receber outro';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default class AuthService extends cds.ApplicationService {
   init() {
@@ -40,6 +43,8 @@ export default class AuthService extends cds.ApplicationService {
       const result = await cds.db.tx((tx) => checkCredentials(tx, email, password));
 
       if (result.error === 'LOCKED') return req.reject(429, LOCKED);
+      // Só depois da senha certa: quem não sabe a senha não descobre que a conta existe.
+      if (result.error === 'UNVERIFIED') return req.reject(403, UNVERIFIED);
       if (result.error) return req.reject(401, INVALID);
       return startSession(req, result.account);
     });
@@ -80,6 +85,26 @@ export default class AuthService extends cds.ApplicationService {
       if (email) req.on('succeeded', () => sendLater(email));
     });
 
+    this.on('signUp', async (req) => {
+      const data = checkSignUp(req);
+      if (req.errors) return;
+      const mail = await signUp(data);
+      // Como no "Esqueci a senha": o e-mail sai depois da resposta, e a resposta
+      // é a mesma com e sem e-mail, para o tempo não revelar quem tem conta.
+      if (mail) req.on('succeeded', () => sendVerificationLater(mail));
+    });
+
+    this.on('verifyEmail', async (req) => {
+      const verification = await SELECT.one
+        .from('futebol.EmailVerifications')
+        .columns('ID', 'account_ID')
+        .where`tokenHash = ${hashToken(req.data.token ?? '')} and usedAt is null and expiresAt > ${now()}`;
+      const used = verification && (await UPDATE('futebol.EmailVerifications', verification.ID).with({ usedAt: now() }).where({ usedAt: null }));
+      if (!used) return req.reject(400, 'Link inválido ou expirado. Faça o cadastro de novo para receber outro');
+      await UPDATE(ACCOUNTS, verification.account_ID).with({ emailVerifiedAt: now() });
+      return startSession(req, await SELECT.one.from(ACCOUNTS, verification.account_ID));
+    });
+
     this.on('resetPassword', async (req) => {
       const { token, newPassword } = req.data;
       checkPasswordPolicy(req, newPassword);
@@ -101,6 +126,8 @@ export default class AuthService extends cds.ApplicationService {
         lockedUntil: null,
         // Quem pediu o link pode estar tirando alguém da conta: as outras sessões caem.
         sessionsValidAfter: now(),
+        // O link chegou no e-mail: ele está confirmado (#50).
+        emailVerifiedAt: now(),
       });
       return startSession(req, await SELECT.one.from(ACCOUNTS, reset.account_ID));
     });
@@ -162,7 +189,8 @@ async function acceptInGroup(req, invitation, password) {
     status: 'ACTIVE',
     acceptedTermsVersion: await settings.get('termsVersion'),
   });
-  await UPDATE(ACCOUNTS, account.ID).with({ lastGroup_ID: invitation.group_ID });
+  // O convite chegou no e-mail: ele está confirmado (#50).
+  await UPDATE(ACCOUNTS, account.ID).with({ lastGroup_ID: invitation.group_ID, emailVerifiedAt: account.emailVerifiedAt ?? now() });
   return startSession(req, { ...account, lastGroup_ID: invitation.group_ID });
 }
 
@@ -170,7 +198,7 @@ async function checkCredentials(tx, email, password) {
   const account = await tx.run(
     SELECT.one
       .from(ACCOUNTS)
-      .columns('ID', 'mustChangePassword', 'passwordHash', 'loginAttempts', 'lockedUntil', 'lastGroup_ID')
+      .columns('ID', 'mustChangePassword', 'passwordHash', 'loginAttempts', 'lockedUntil', 'lastGroup_ID', 'emailVerifiedAt')
       .where`tolower(email) = ${email}`,
   );
 
@@ -197,7 +225,68 @@ async function checkCredentials(tx, email, password) {
   if (account.loginAttempts || account.lockedUntil) {
     await tx.run(UPDATE(ACCOUNTS, account.ID).with({ loginAttempts: 0, lockedUntil: null }));
   }
+  if (!account.emailVerifiedAt) return { error: 'UNVERIFIED' };
   return { account };
+}
+
+/** Confere os dados do cadastro; devolve os dados limpos (erros vão em req.errors). */
+function checkSignUp(req) {
+  const fullName = String(req.data.fullName ?? '').trim().replace(/\s+/g, ' ');
+  const email = String(req.data.email ?? '').trim().toLowerCase();
+  const cpf = normalizeCpf(req.data.cpf);
+  const { birthDate, password, lgpdAccepted } = req.data;
+  if (fullName.length < 3 || fullName.length > 120) req.error(400, 'Informe o seu nome completo', 'fullName');
+  if (!EMAIL.test(email) || email.length > 120) req.error(400, 'Informe um e-mail válido', 'email');
+  if (!isValidCpf(cpf)) req.error(400, 'CPF inválido. Confira os números', 'cpf');
+  const born = /^\d{4}-\d{2}-\d{2}$/.test(String(birthDate ?? '')) && Date.parse(birthDate);
+  if (!born || born > Date.now() || born < Date.parse('1900-01-01')) req.error(400, 'Informe a data de nascimento', 'birthDate');
+  checkPasswordPolicy(req, password);
+  if (lgpdAccepted !== true) req.error(400, 'Para criar a conta, aceite os termos de uso', 'lgpdAccepted');
+  return { fullName, email, cpf, birthDate, password };
+}
+
+/**
+ * Grava (ou refaz) o cadastro ainda não confirmado e devolve o e-mail a enviar.
+ * Não devolve nada quando o e-mail ou o CPF já são de uma conta confirmada, ou
+ * quando já saiu um link há menos de RESET_COOLDOWN_MINUTES: a resposta da
+ * action é a mesma, e quem já tem conta usa o "Esqueci a senha".
+ */
+async function signUp({ fullName, email, cpf, birthDate, password }) {
+  const taken = await SELECT.from(ACCOUNTS)
+    .columns('ID', 'email', 'emailVerifiedAt')
+    .where`tolower(email) = ${email} or cpf = ${cpf}`;
+  if (taken.some((a) => a.emailVerifiedAt)) return;
+
+  // Cadastro anterior sem confirmar (com este e-mail ou este CPF): quem confirmar o
+  // e-mail é o dono. O do mesmo e-mail é refeito; o de outro e-mail com o CPF sai.
+  const same = taken.find((a) => a.email.toLowerCase() === email);
+  for (const other of taken.filter((a) => a !== same)) {
+    await DELETE.from('futebol.EmailVerifications').where({ account_ID: other.ID });
+    await DELETE.from(ACCOUNTS, other.ID);
+  }
+  if (same) {
+    const recent = await SELECT.one
+      .from('futebol.EmailVerifications')
+      .columns('ID')
+      .where`account_ID = ${same.ID} and usedAt is null and expiresAt > ${minutesFromNow(EMAIL_VERIFICATION_HOURS * 60 - RESET_COOLDOWN_MINUTES)}`;
+    if (recent) return;
+  }
+
+  const ID = same?.ID ?? cds.utils.uuid();
+  const account = { fullName, email, cpf, birthDate, passwordHash: await hashPassword(password), lgpdAcceptedAt: now() };
+  if (same) await UPDATE(ACCOUNTS, ID).with(account);
+  else await INSERT.into(ACCOUNTS).entries({ ID, ...account });
+
+  await DELETE.from('futebol.EmailVerifications').where({ account_ID: ID, usedAt: null });
+  const { token, tokenHash } = newToken();
+  await INSERT.into('futebol.EmailVerifications').entries({ account_ID: ID, tokenHash, expiresAt: minutesFromNow(EMAIL_VERIFICATION_HOURS * 60) });
+  return { to: email, name: fullName.split(' ')[0], token };
+}
+
+function sendVerificationLater({ to, name, token }) {
+  Promise.resolve()
+    .then(() => send({ to, ...emailVerification({ name, link: verificationLink(token), hours: EMAIL_VERIFICATION_HOURS, groupName: APP_BRAND.groupName }) }))
+    .catch((err) => LOG.error('Falha ao enviar o e-mail de confirmação do cadastro:', err.message));
 }
 
 const now = () => new Date().toISOString();

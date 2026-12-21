@@ -142,8 +142,8 @@ async function seedGroupData(db, settings = {}) {
  * Quem cria vira admin no fluxo de criar grupo (#50), não aqui.
  * @returns o ID do grupo
  */
-export async function createGroup({ ID = cds.utils.uuid(), name, settings = {} }, db = cds.db) {
-  await db.run(INSERT.into('futebol.Groups').entries({ ID, name, status: 'ACTIVE' }));
+export async function createGroup({ ID = cds.utils.uuid(), name, owner_ID = null, settings = {} }, db = cds.db) {
+  await db.run(INSERT.into('futebol.Groups').entries({ ID, name, owner_ID, status: 'ACTIVE' }));
   await forGroup(ID, () => seedGroupData(db, { groupName: name, ...settings }));
   LOG.info('grupo criado:', name);
   return ID;

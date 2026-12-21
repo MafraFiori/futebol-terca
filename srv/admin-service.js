@@ -22,7 +22,7 @@ import { register as registerEventTypes } from './lib/event-types.js';
 import { TIEBREAKERS, tiebreakers } from './lib/rankings.js';
 import { register as registerSettingsScreen } from './lib/settings-screen.js';
 import { register as registerAuditLog } from './lib/audit-log.js';
-import { localDate } from './lib/time.js';
+import { localDate, isValidTimeZone } from './lib/time.js';
 import { audit, auditChanges } from './lib/audit.js';
 import { maskCpf } from './lib/me.js';
 
@@ -238,7 +238,7 @@ async function validateSettings(req, old) {
   if (value('ratingMethod') === 'LAST_N' && value('lastNGames') == null) {
     req.error(400, 'Informe quantos jogos entram no rating', 'lastNGames');
   }
-  if ('timeZone' in data && data.timeZone != null && !isTimeZone(data.timeZone)) {
+  if ('timeZone' in data && data.timeZone != null && !isValidTimeZone(data.timeZone)) {
     req.error(400, 'Fuso horário inválido. Use o nome IANA, ex.: America/Sao_Paulo', 'timeZone');
   }
   const criteria = String(data.rankingTiebreaker ?? '').split(',').filter((c) => c.trim());
@@ -257,15 +257,6 @@ async function validateSettings(req, old) {
     for (const f of PIX_FIELDS) {
       if (data[f] != null && !ok.has(data[f])) req.error(400, 'Escolha uma chave PIX ativa', f);
     }
-  }
-}
-
-function isTimeZone(name) {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: name });
-    return true;
-  } catch {
-    return false;
   }
 }
 

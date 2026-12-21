@@ -15,6 +15,7 @@ service AuthService {
     @cds.persistence.skip
     entity Credentials {
         key ID           : UUID;
+            fullName     : String(120) @title: 'Nome completo';
             email        : String(120) @title: 'E-mail';
             password     : String(100) @title: 'Senha';
             cpf          : String(14)  @title: 'CPF';
@@ -33,6 +34,13 @@ service AuthService {
     // As duas abaixo já iniciam a sessão (grava o cookie), como o login.
     action resetPassword(token : String(100), newPassword : String(100))   returns LoginResult;
     action acceptInvitation(token : String(100), password : String(100), lgpdAccepted : Boolean) returns LoginResult;
+
+    // Cadastro (#50; seção 11.5). A resposta é sempre a mesma, para não revelar
+    // quem já tem conta; a conta só entra depois de confirmar o e-mail pelo link.
+    action signUp(fullName : String(120), email : String(120), cpf : String(14), birthDate : Date,
+                  password : String(100), lgpdAccepted : Boolean);
+    // Confirma o e-mail pelo link e já inicia a sessão (ainda sem grupo).
+    action verifyEmail(token : String(100))                                 returns LoginResult;
 
     // Troca de senha de quem está logado (diálogo do mustChangePassword, #9; perfil, #16).
     // Fica aqui, e não no PlayerService, porque o app do admin também precisa dela.

@@ -71,7 +71,8 @@ export async function insertMember(row) {
   if (row.status !== 'INVITED') {
     const existing = await SELECT.one.from('futebol.Accounts').columns('ID').where({ email: row.email });
     accountId = existing?.ID ?? row.accountId ?? ID;
-    if (!existing) await cds.ql.INSERT.into('futebol.Accounts').entries({ ID: accountId, ...accountData });
+    // Conta de dev e de teste já nasce com o e-mail confirmado (#50).
+    if (!existing) await cds.ql.INSERT.into('futebol.Accounts').entries({ ID: accountId, emailVerifiedAt: new Date().toISOString(), ...accountData });
   }
   await cds.ql.INSERT.into('futebol.Players').entries({ ...memberData, ID, account_ID: accountId });
   return { playerId: ID, accountId };
