@@ -5,15 +5,32 @@ import { addDays } from './time.js';
 import { allGroups } from './group-scope.js';
 
 /**
- * Data de criação do banco (SystemInfo, do app e não de um grupo) e se o grupo
- * atual é o "dono" do app: o primeiro criado. Até o #53, só os admins dele veem
- * o aviso e o banner, e não os de todo grupo.
+ * Data de criação do banco (SystemInfo, do app e não de um grupo) e quem
+ * administra o app (#53; seção 11.5): o banco é um só, então o aviso de
+ * expiração vai para uma pessoa, e não para os admins de todo grupo.
+ * - APP_OWNER_EMAIL definido: o membro admin com esse e-mail (no primeiro grupo
+ *   em que ele é admin) recebe o aviso e vê o banner do painel;
+ * - sem ele (ou se o e-mail não é admin de nenhum grupo): os admins do primeiro
+ *   grupo criado, como antes.
+ * @returns {{ dbCreatedAt, owner: boolean, ownerMember: string|null }}
+ *   owner: o grupo atual é o que recebe; ownerMember: só esse membro recebe
  */
 export async function dbInfo(groupId) {
   return allGroups(async () => {
-    const info = await cds.db.run(cds.ql.SELECT.one.from('futebol.SystemInfo', 1).columns('dbCreatedAt'));
-    const first = await cds.db.run(cds.ql.SELECT.one.from('futebol.Groups').columns('ID').where({ status: 'ACTIVE' }).orderBy('createdAt', 'ID'));
-    return { dbCreatedAt: info?.dbCreatedAt ?? null, owner: !!groupId && first?.ID === groupId };
+    const { SELECT } = cds.ql;
+    const info = await cds.db.run(SELECT.one.from('futebol.SystemInfo', 1).columns('dbCreatedAt'));
+    const email = String(process.env.APP_OWNER_EMAIL ?? '').trim().toLowerCase();
+    const member =
+      email &&
+      (await cds.db.run(
+        SELECT.one
+          .from('futebol.Players')
+          .columns('ID', 'group_ID')
+          .where`tolower(email) = ${email} and isAdmin = true and status = 'ACTIVE' and group.status = 'ACTIVE'`
+          .orderBy('createdAt', 'ID'),
+      ));
+    const first = member ? { ID: member.group_ID } : await cds.db.run(SELECT.one.from('futebol.Groups').columns('ID').where({ status: 'ACTIVE' }).orderBy('createdAt', 'ID'));
+    return { dbCreatedAt: info?.dbCreatedAt ?? null, owner: !!groupId && first?.ID === groupId, ownerMember: member?.ID ?? null };
   });
 }
 

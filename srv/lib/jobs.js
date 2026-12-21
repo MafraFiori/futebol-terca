@@ -201,7 +201,8 @@ const MILESTONES = [25, 23, 20];
 
 async function warnDbExpiry(now, s) {
   const expiry = dbExpiry(s.db.dbCreatedAt, localDate(now, s.timeZone));
-  const admins = await ids(SELECT.from('futebol.Players').columns('ID').where({ isAdmin: true, status: 'ACTIVE' }));
+  // Quem administra o app (APP_OWNER_EMAIL, #53); sem ele, os admins do grupo.
+  const admins = s.db.ownerMember ? [s.db.ownerMember] : await ids(SELECT.from('futebol.Players').columns('ID').where({ isAdmin: true, status: 'ACTIVE' }));
   const left = expiry.daysLeft > 0 ? `${expiry.daysLeft} dia(s)` : 'hoje';
   await notify(admins, 'DB_EXPIRING', {
     title: expiry.daysLeft > 0 ? `O banco de dados expira em ${left}` : 'O banco de dados expirou',
@@ -268,7 +269,7 @@ const JOBS = [
   { name: 'limparComprovantes', key: (now, s) => today(now, s).slice(0, 7), run: cleanReceipts },
   {
     name: 'avisarExpiracaoBanco',
-    // Só no grupo dono do app (o primeiro): o banco é um só (dbInfo, #53).
+    // Só no grupo de quem administra o app: o banco é um só (dbInfo, #53).
     key: (now, s) => {
       const expiry = s.db.owner && daily(now, s) && dbExpiry(s.db.dbCreatedAt, today(now, s));
       return expiry ? `${s.db.dbCreatedAt}:${MILESTONES.find((d) => expiry.age >= d)}` : null;

@@ -41,6 +41,8 @@ services:
         generateValue: true
       - key: APP_BASE_URL # ex.: https://futebol-terca.onrender.com (links dos e-mails)
         sync: false
+      - key: APP_OWNER_EMAIL # quem administra o app: recebe o aviso de expiração do banco (#53)
+        sync: false
       - key: MAIL_PROVIDER
         value: gmail
       - key: MAIL_FROM # ex.: Futebol de Terça <futeboldeterca.xxx@gmail.com>

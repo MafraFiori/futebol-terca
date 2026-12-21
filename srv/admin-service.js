@@ -28,7 +28,7 @@ import { maskCpf } from './lib/me.js';
 import { inOtherGroup, sharedAccounts, updatePersonal } from './lib/accounts.js';
 import { currentGroup } from './lib/group-scope.js';
 
-const { SELECT, INSERT } = cds.ql;
+const { SELECT, INSERT, UPDATE } = cds.ql;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -108,6 +108,10 @@ export default class AdminService extends cds.ApplicationService {
 
     this.after('UPDATE', Settings, async (_result, req) => {
       invalidateNowAndAtEnd();
+      // Um nome só (#53): o da Central é o que aparece em "Meus grupos" e nos convites.
+      if (typeof req.data.groupName === 'string' && req.data.groupName.trim()) {
+        await UPDATE('futebol.Groups', currentGroup()).with({ name: req.data.groupName.trim() });
+      }
       const changes = diff(previous.get(req), req.data);
       if (!changes.length) return;
       await INSERT.into('futebol.AuditLog').entries({

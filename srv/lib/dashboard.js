@@ -62,7 +62,9 @@ export async function kpis(now = Date.now()) {
   const active = await SELECT.one.from('futebol.Players').columns('count(1) as n').where({ status: 'ACTIVE' });
 
   const db = await dbInfo(currentGroup());
-  const expiry = db.owner ? dbExpiry(db.dbCreatedAt, today) : null;
+  // Banner só para quem recebe o aviso (#53): com APP_OWNER_EMAIL, só essa pessoa.
+  const mine = db.owner && (!db.ownerMember || db.ownerMember === cds.context?.user?.id);
+  const expiry = mine ? dbExpiry(db.dbCreatedAt, today) : null;
 
   return {
     ...row,

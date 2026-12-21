@@ -10,7 +10,8 @@ const GROUP = /^@UI\.FieldGroup#(\w+)\.Data$/;
 const HISTORY_LIMIT = 200; // registros do AuditLog lidos; o histórico completo é a Auditoria
 
 // O padrão é 1, mas a versão dos termos só pode aumentar.
-const KEEP = new Set(['termsVersion']);
+// Restaurar padrões não renomeia o grupo (o padrão é o nome do app, #53).
+const KEEP = new Set(['termsVersion', 'groupName']);
 
 /** Grupos da tela: { General: ['groupName', ...] }, lidos dos @UI.FieldGroup. */
 export function groupsOf(entity) {

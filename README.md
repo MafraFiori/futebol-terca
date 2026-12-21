@@ -25,6 +25,7 @@ O `render.yaml` (Blueprint) cria o banco Postgres e o Web Service, os dois no pl
 2. **New → Blueprint** → escolha o repositório. O Render lê o `render.yaml` e mostra o banco `futebol-db` e o serviço `futebol-terca`.
 3. Preencha as variáveis marcadas como "sync: false":
    - `APP_BASE_URL`: o endereço do serviço, `https://futebol-terca.onrender.com` (confirme o nome final depois do primeiro deploy e ajuste se for diferente).
+   - `APP_OWNER_EMAIL`: o seu e-mail (o da conta que é admin do grupo). Só você recebe o aviso de que o banco gratuito vai expirar e vê o banner no painel; os admins de outros grupos, não.
    - `MAIL_FROM` e `GMAIL_*`: veja "E-mail pela API do Gmail" abaixo. Dá para deixar em branco no começo: o app funciona, só não envia e-mail.
    - `JWT_SECRET`, `JOB_SECRET` e `DATABASE_URL` são preenchidos pelo Render.
 4. **Apply**. O primeiro deploy leva alguns minutos: `npm ci`, build dos apps UI5, criação das tabelas e start.
