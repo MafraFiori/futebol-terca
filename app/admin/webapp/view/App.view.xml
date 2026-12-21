@@ -50,6 +50,7 @@
     <tnt:dependents>
       <Menu id="userMenu" itemSelected=".onUserMenuAction">
         <MenuItem text="{i18n>userMenu.player}" icon="sap-icon://person-placeholder" custom:action="player"/>
+        <MenuItem text="{i18n>userMenu.groups}" icon="sap-icon://group" custom:action="groups"/>
         <MenuItem text="{i18n>userMenu.logout}" icon="sap-icon://log" custom:action="logout"/>
       </Menu>
     </tnt:dependents>

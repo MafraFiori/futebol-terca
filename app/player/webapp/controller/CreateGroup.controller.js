@@ -52,6 +52,10 @@ sap.ui.define(
         });
       },
 
+      onBack: function () {
+        window.history.back();
+      },
+
       onLogout: function () {
         this.getOwnerComponent().logout();
       }

@@ -8,7 +8,7 @@
     <FlexBox justifyContent="Center" alignItems="Center" class="ftAuthCenter">
       <f:Card class="ftAuthCard">
         <f:header>
-          <card:Header title="{i18n>createGroup.title}" subtitle="{i18n>createGroup.subtitle}" iconSrc="sap-icon://group" iconDisplayShape="Circle"/>
+          <card:Header title="{i18n>createGroup.title}" subtitle="{= ${session>/hasGroup} ? ${i18n>createGroup.subtitleMore} : ${i18n>createGroup.subtitle} }" iconSrc="sap-icon://group" iconDisplayShape="Circle"/>
         </f:header>
         <f:content>
           <VBox class="ftAuthBody" width="100%">
@@ -42,7 +42,8 @@
             <TimePicker id="time" value="{newGroup>/time}" valueFormat="HH:mm" displayFormat="HH:mm" width="100%"/>
             <Text text="{i18n>createGroup.after}" class="sapUiSmallMarginTop"/>
             <Button text="{i18n>createGroup.submit}" type="Emphasized" width="100%" press=".onCreate" class="sapUiSmallMarginTop"/>
-            <Link text="{i18n>createGroup.logout}" press=".onLogout" class="sapUiSmallMarginTop ftAuthLink"/>
+            <Link text="{i18n>createGroup.logout}" press=".onLogout" class="sapUiSmallMarginTop ftAuthLink" visible="{= !${session>/hasGroup} }"/>
+            <Link text="{i18n>createGroup.back}" press=".onBack" class="sapUiSmallMarginTop ftAuthLink" visible="{= !!${session>/hasGroup} }"/>
           </VBox>
         </f:content>
       </f:Card>

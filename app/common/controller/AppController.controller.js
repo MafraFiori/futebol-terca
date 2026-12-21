@@ -190,8 +190,86 @@ sap.ui.define(
           window.location.assign("/player/");
         } else if (sAction === "feedback") {
           this._openFeedback();
+        } else if (sAction === "groups") {
+          this._openGroups();
         } else {
           this.navTo(sAction);
+        }
+      },
+
+      // ---------------------------------------------------------------- meus grupos (#52)
+
+      _openGroups: function () {
+        var oModel = this.getModel("groups");
+        if (!oModel) {
+          oModel = new JSONModel();
+          this.setModel(oModel, "groups");
+        }
+        oModel.setData({ busy: true, groups: [], invitations: [] });
+        this._pGroups = this._pGroups || this.loadFragment({ name: "futebol.common.view.GroupsDialog" });
+        this._pGroups.then(function (oDialog) {
+          oDialog.open();
+        });
+        Promise.all([
+          fetch("/odata/v4/account/myGroups()", { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (oRes) {
+            return oRes.ok ? oRes.json() : { value: [] };
+          }),
+          invitations.load()
+        ]).then(function (aResults) {
+          oModel.setData({ busy: false, groups: aResults[0].value || [], invitations: aResults[1] });
+        });
+      },
+
+      onGroupsClose: function () {
+        this.byId("groupsDialog").close();
+      },
+
+      // Trocar de grupo regrava o cookie; a página recarrega no início do app,
+      // com a marca e os dados do outro grupo. No app do admin, quem não é admin
+      // do outro grupo vai para a área do jogador (guard).
+      onSwitchGroup: function (oEvent) {
+        var sGroupId = oEvent.getSource().getBindingContext("groups").getProperty("ID");
+        this.getModel("groups").setProperty("/busy", true);
+        fetch("/odata/v4/account/switchGroup", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ groupId: sGroupId })
+        }).then(
+          function (oRes) {
+            if (oRes.ok) {
+              window.location.replace(window.location.pathname + "#/");
+              window.location.reload();
+              return;
+            }
+            this.getModel("groups").setProperty("/busy", false);
+            return oRes.text().then(
+              function (sText) {
+                this.showError({ statusCode: oRes.status, responseText: sText });
+              }.bind(this)
+            );
+          }.bind(this)
+        );
+      },
+
+      onJoinInvitedGroup: function (oEvent) {
+        var sId = oEvent.getSource().getBindingContext("groups").getProperty("ID");
+        this.getModel("groups").setProperty("/busy", true);
+        invitations.join(sId).catch(
+          function (oError) {
+            this.getModel("groups").setProperty("/busy", false);
+            this.showError(oError);
+          }.bind(this)
+        );
+      },
+
+      // "Criar grupo" é tela do app do jogador.
+      onCreateGroup: function () {
+        this.byId("groupsDialog").close();
+        if (this.getRouter().getRoute("createGroup")) {
+          this.navTo("createGroup");
+        } else {
+          window.location.assign("/player/#/criar-grupo");
         }
       },
 
