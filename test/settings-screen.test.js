@@ -28,7 +28,7 @@ beforeAll(async () => {
 test("todo parâmetro do Settings está em um grupo, com rótulo", () => {
   const { Settings } = cds.services.AdminService.entities;
   const grouped = Object.values(groupsOf(Settings)).flat();
-  const skip = new Set(["ID", "logo", "logoMimeType", "createdAt", "createdBy", "modifiedAt", "modifiedBy"]);
+  const skip = new Set(["ID", "group", "group_ID", "logo", "logoMimeType", "createdAt", "createdBy", "modifiedAt", "modifiedBy"]);
   const all = Object.values(cds.model.definitions["futebol.Settings"].elements).filter((e) => !skip.has(e.name) && !e.isAssociation).map((e) => e.name);
   expect([...grouped].sort()).toEqual([...all].sort());
   expect(Object.keys(groupsOf(Settings))).toHaveLength(14);

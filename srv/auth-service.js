@@ -6,6 +6,7 @@ import { newToken, hashToken, resetLink } from './lib/tokens.js';
 import { send } from './lib/mailer.js';
 import { passwordReset } from './lib/mail-templates.js';
 import * as settings from './lib/settings.js';
+import { allGroups, forGroup } from './lib/group-scope.js';
 
 const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
 const LOG = cds.log('auth');
@@ -36,7 +37,7 @@ export default class AuthService extends cds.ApplicationService {
       if (result.error) return req.reject(401, INVALID);
 
       const { player } = result;
-      if (req.http?.res) await issueSession(req.http.res, player.ID);
+      if (req.http?.res) await forGroup(player.group_ID, () => issueSession(req.http.res, player.ID));
       return { mustChangePassword: !!player.mustChangePassword, isAdmin: !!player.isAdmin };
     });
 
@@ -78,14 +79,23 @@ export default class AuthService extends cds.ApplicationService {
 
     this.on('resetPassword', async (req) => {
       const { token, newPassword } = req.data;
+      // O jogador do link (e o grupo dele) vem antes da regra da senha, que é do grupo.
+      const reset = await allGroups(() =>
+        SELECT.one
+          .from('futebol.PasswordResets as r')
+          .columns('r.ID', 'r.player_ID', 'r.player.group_ID as group_ID')
+          .where`r.tokenHash = ${hashToken(token ?? '')} and r.usedAt is null and r.expiresAt > ${now()}
+               and r.player.status = 'ACTIVE'`,
+      );
+      if (reset) return forGroup(reset.group_ID, () => finishReset(req, reset, newPassword));
+      await checkPasswordPolicyDefault(req, newPassword);
+      if (req.errors) return;
+      return req.reject(400, 'Link inválido ou expirado. Peça um novo em "Esqueci a senha"');
+    });
+
+    async function finishReset(req, reset, newPassword) {
       await checkPasswordPolicy(req, newPassword);
       if (req.errors) return;
-
-      const reset = await SELECT.one
-        .from('futebol.PasswordResets as r')
-        .columns('r.ID', 'r.player_ID')
-        .where`r.tokenHash = ${hashToken(token ?? '')} and r.usedAt is null and r.expiresAt > ${now()}
-               and r.player.status = 'ACTIVE'`;
       // Marca como usado só se ainda não estava: dois cliques no mesmo link ao
       // mesmo tempo, só um passa.
       const used = reset && (await UPDATE('futebol.PasswordResets', reset.ID).with({ usedAt: now() }).where({ usedAt: null }));
@@ -100,19 +110,31 @@ export default class AuthService extends cds.ApplicationService {
         sessionsValidAfter: now(),
       });
       return startSession(req, reset.player_ID);
-    });
+    }
 
     this.on('acceptInvitation', async (req) => {
       const { token, password, lgpdAccepted } = req.data;
+      const invitation = await allGroups(() =>
+        SELECT.one
+          .from('futebol.Invitations as i')
+          .columns('i.ID', 'i.player_ID', 'i.group_ID')
+          .where`i.tokenHash = ${hashToken(token ?? '')} and i.acceptedAt is null and i.expiresAt > ${now()}
+               and i.player.status = 'INVITED'`,
+      );
+      if (!invitation) {
+        await checkPasswordPolicyDefault(req, password);
+        if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
+        if (req.errors) return;
+        return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
+      }
+      return forGroup(invitation.group_ID, () => finishInvitation(req, invitation, password, lgpdAccepted));
+    });
+
+    async function finishInvitation(req, invitation, password, lgpdAccepted) {
       await checkPasswordPolicy(req, password);
       if (lgpdAccepted !== true) req.error(400, 'Para entrar, aceite os termos de uso', 'lgpdAccepted');
       if (req.errors) return;
 
-      const invitation = await SELECT.one
-        .from('futebol.Invitations as i')
-        .columns('i.ID', 'i.player_ID')
-        .where`i.tokenHash = ${hashToken(token ?? '')} and i.acceptedAt is null and i.expiresAt > ${now()}
-               and i.player.status = 'INVITED'`;
       const accepted =
         invitation && (await UPDATE('futebol.Invitations', invitation.ID).with({ acceptedAt: now() }).where({ acceptedAt: null }));
       if (!accepted) return req.reject(400, 'Convite inválido ou expirado. Peça um novo ao administrador');
@@ -125,25 +147,30 @@ export default class AuthService extends cds.ApplicationService {
         acceptedTermsVersion: await settings.get('termsVersion'),
       });
       return startSession(req, invitation.player_ID);
-    });
+    }
 
     return super.init();
   }
 }
 
 async function checkCredentials(tx, email, password) {
-  const player = await tx.run(
-    SELECT.one
-      .from('futebol.Players')
-      .columns('ID', 'status', 'isAdmin', 'mustChangePassword', 'passwordHash', 'loginAttempts', 'lockedUntil')
-      .where`tolower(email) = ${email}`,
+  const player = await allGroups(() =>
+    tx.run(
+      SELECT.one
+        .from('futebol.Players')
+        .columns('ID', 'group_ID', 'status', 'isAdmin', 'mustChangePassword', 'passwordHash', 'loginAttempts', 'lockedUntil')
+        .where`tolower(email) = ${email}`,
+    ),
   );
 
   if (!player?.passwordHash || player.status !== 'ACTIVE') {
     await verifyPassword(password, null); // gasta o mesmo tempo de uma senha de verdade
     return { error: 'INVALID' };
   }
+  return forGroup(player.group_ID, () => checkPassword(tx, player, password));
+}
 
+async function checkPassword(tx, player, password) {
   // Bloqueado: recusa sem nem testar a senha, senão o bloqueio não segura força bruta.
   if (player.lockedUntil && new Date(player.lockedUntil) > new Date()) return { error: 'LOCKED' };
 
@@ -170,11 +197,16 @@ async function checkCredentials(tx, email, password) {
 const now = () => new Date().toISOString();
 const minutesFromNow = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-async function checkPasswordPolicy(req, password) {
-  const minPasswordLength = await settings.get('minPasswordLength');
+async function checkPasswordPolicy(req, password, minPasswordLength) {
+  minPasswordLength ??= await settings.get('minPasswordLength');
   if (typeof password !== 'string' || password.length < minPasswordLength) {
     req.error(400, `A senha precisa ter pelo menos ${minPasswordLength} caracteres`, 'password');
   }
+}
+
+/** Sem grupo ainda (link inválido): confere com o padrão do modelo, para a resposta ser a mesma. */
+function checkPasswordPolicyDefault(req, password) {
+  return checkPasswordPolicy(req, password, settings.defaults().minPasswordLength);
 }
 
 async function startSession(req, playerId) {
@@ -193,12 +225,17 @@ async function createPasswordReset({ email, cpf, birthDate }) {
   cpf = String(cpf ?? '').replace(/\D/g, ''); // aceita com ou sem pontuação
   if (!email || !cpf || !birthDate) return;
 
-  const player = await SELECT.one
-    .from('futebol.Players')
-    .columns('ID', 'fullName', 'nickname', 'email')
-    .where`tolower(email) = ${email} and cpf = ${cpf} and birthDate = ${birthDate} and status = 'ACTIVE'`;
+  const player = await allGroups(() =>
+    SELECT.one
+      .from('futebol.Players')
+      .columns('ID', 'group_ID', 'fullName', 'nickname', 'email')
+      .where`tolower(email) = ${email} and cpf = ${cpf} and birthDate = ${birthDate} and status = 'ACTIVE'`,
+  );
   if (!player) return;
+  return forGroup(player.group_ID, () => newPasswordReset(player));
+}
 
+async function newPasswordReset(player) {
   // Limite por jogador: o rate limit por IP só conta falhas, e esta action
   // sempre responde 200. Sem isso daria para encher a caixa de alguém.
   const resetMinutes = await settings.get('resetValidityMinutes');

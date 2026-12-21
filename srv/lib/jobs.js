@@ -15,7 +15,8 @@ import { audit } from './audit.js';
 import * as settings from './settings.js';
 import { fillSpots, loadEvent, lockEvent } from './attendance.js';
 import { generateMonthlyFees, money } from './charges.js';
-import { dbExpiry } from './db-expiry.js';
+import { dbExpiry, dbInfo } from './db-expiry.js';
+import { allGroups, forGroup } from './group-scope.js';
 import { applyTypeDefaults, insertLinkedEvent, publishEvent } from './event-actions.js';
 import { closeEventList } from './event-charges.js';
 import { flushOutbox, notify, quietUntil } from './notify.js';
@@ -199,7 +200,7 @@ async function finishSocial(eventId, now, s) {
 const MILESTONES = [25, 23, 20];
 
 async function warnDbExpiry(now, s) {
-  const expiry = dbExpiry(s.dbCreatedAt, localDate(now, s.timeZone));
+  const expiry = dbExpiry(s.db.dbCreatedAt, localDate(now, s.timeZone));
   const admins = await ids(SELECT.from('futebol.Players').columns('ID').where({ isAdmin: true, status: 'ACTIVE' }));
   const left = expiry.daysLeft > 0 ? `${expiry.daysLeft} dia(s)` : 'hoje';
   await notify(admins, 'DB_EXPIRING', {
@@ -267,9 +268,10 @@ const JOBS = [
   { name: 'limparComprovantes', key: (now, s) => today(now, s).slice(0, 7), run: cleanReceipts },
   {
     name: 'avisarExpiracaoBanco',
+    // Só no grupo dono do app (o primeiro): o banco é um só (dbInfo, #53).
     key: (now, s) => {
-      const expiry = daily(now, s) && dbExpiry(s.dbCreatedAt, today(now, s));
-      return expiry ? `${s.dbCreatedAt}:${MILESTONES.find((d) => expiry.age >= d)}` : null;
+      const expiry = s.db.owner && daily(now, s) && dbExpiry(s.db.dbCreatedAt, today(now, s));
+      return expiry ? `${s.db.dbCreatedAt}:${MILESTONES.find((d) => expiry.age >= d)}` : null;
     },
     run: warnDbExpiry,
   },
@@ -282,14 +284,15 @@ async function saveRun(job, data) {
   if (!changed) await INSERT.into(JOB_RUNS).entries({ job, ...data });
 }
 
-async function runJob(job, now) {
+async function runJob(job, now, db) {
   const at = now.toISOString();
+  const getAll = async () => ({ ...(await settings.getAll()), db });
   if (job.list) {
-    const items = await privileged(async () => job.list(now, await settings.getAll()));
+    const items = await privileged(async () => job.list(now, await getAll()));
     const errors = [];
     for (const id of items) {
       try {
-        await privileged(async () => job.run(id, now, await settings.getAll()));
+        await privileged(async () => job.run(id, now, await getAll()));
       } catch (err) {
         LOG.error(`${job.name} falhou no evento ${id}:`, err.message);
         errors.push(err.message);
@@ -301,7 +304,7 @@ async function runJob(job, now) {
     return result;
   }
   return privileged(async () => {
-    const s = await settings.getAll();
+    const s = await getAll();
     if (job.when && !job.when(now, s)) return null;
     const key = job.key ? job.key(now, s) : undefined;
     if (job.key && !key) return null;
@@ -328,21 +331,32 @@ export function tick(now = new Date()) {
   return next;
 }
 
+/**
+ * Cada job, em cada grupo ativo (multi-grupo, #48), no fuso e na configuração
+ * do grupo. Com mais de um grupo, o resultado de um job é o do último grupo em
+ * que ele rodou; a falha diz o grupo.
+ */
 async function runAll(now) {
   const ran = {};
   const failed = {};
-  for (const job of JOBS) {
-    try {
-      const result = await runJob(job, now);
-      if (result) ran[job.name] = result;
-    } catch (err) {
-      LOG.error(`${job.name} falhou:`, err);
-      failed[job.name] = err.message;
-      if (!job.list) {
-        const lastError = String(err.message).slice(0, 500);
-        await privileged(() => saveRun(job.name, { lastRunAt: now.toISOString(), lastError })).catch(() => {});
+  const groups = await allGroups(() => cds.db.run(SELECT.from('futebol.Groups').columns('ID', 'name').where({ status: 'ACTIVE' }).orderBy('createdAt', 'ID')));
+  for (const group of groups) {
+    await forGroup(group.ID, async () => {
+      const db = await dbInfo(group.ID);
+      for (const job of JOBS) {
+        try {
+          const result = await runJob(job, now, db);
+          if (result) ran[job.name] = result;
+        } catch (err) {
+          LOG.error(`${job.name} falhou no grupo ${group.name}:`, err);
+          failed[job.name] = groups.length > 1 ? `${group.name}: ${err.message}` : err.message;
+          if (!job.list) {
+            const lastError = String(err.message).slice(0, 500);
+            await privileged(() => saveRun(job.name, { lastRunAt: now.toISOString(), lastError })).catch(() => {});
+          }
+        }
       }
-    }
+    });
   }
   await flushOutbox(); // e-mails destes jobs e os que esperavam o horário silencioso
   return { ran, failed };

@@ -31,7 +31,7 @@ async function restoreDefaults(req) {
   const data = {};
   for (const f of fields) if (f in defaults && !KEEP.has(f) && defaults[f] !== current[f]) data[f] = defaults[f];
   // Pelo serviço, e não direto no banco: valida e grava no histórico como uma edição.
-  if (Object.keys(data).length) await this.update(Settings, 1).with(data);
+  if (Object.keys(data).length) await this.update(Settings).with(data).where({ ID: 1 });
   return Object.keys(data).length;
 }
 

@@ -13,7 +13,6 @@ annotate AdminService.Settings with @(
         { Value: durationMin },
         { Value: defaultLocation },
         { Value: timeZone },
-        { Value: dbCreatedAt },
     ]},
     UI.FieldGroup #EventTypes: { Label: 'Tipos de evento', Data: [
         { Value: groupedCharges },
@@ -153,7 +152,6 @@ annotate AdminService.Settings with @(
     durationMin @title: 'Duração (minutos)';
     defaultLocation @title: 'Local padrão';
     timeZone @title: 'Fuso horário (nome IANA)';
-    dbCreatedAt @title: 'Banco de dados criado em'  @Core.Computed;
     groupedCharges @title: 'Uma cobrança só com o jogador e os convidados';
     autoSchedule @title: 'Criar jogos automaticamente';
     weeksAhead @title: 'Semanas à frente';

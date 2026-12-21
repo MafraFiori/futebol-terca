@@ -89,7 +89,7 @@ export default class AdminService extends cds.ApplicationService {
 
     this.before('UPDATE', Settings, async (req) => {
       // Lê pelo modelo do banco: a projeção do serviço não traz o logo.
-      const old = await SELECT.one.from(ENTITY, 1);
+      const old = await SELECT.one.from(ENTITY);
       if (!old) return req.reject(404, 'Configurações não encontradas');
       previous.set(req, old);
       await validateSettings(req, old);
@@ -98,7 +98,7 @@ export default class AdminService extends cds.ApplicationService {
     // Multa ligada agora: só vale para o que vencer daqui em diante (#35).
     this.before('UPDATE', Settings, async (req) => {
       if (!req.data.lateFee) return;
-      const old = await SELECT.one.from(ENTITY, 1).columns('lateFee', 'timeZone');
+      const old = await SELECT.one.from(ENTITY).columns('lateFee', 'timeZone');
       if (old && !old.lateFee) req.data.lateFeeSince = localDate(new Date(), old.timeZone);
     });
 

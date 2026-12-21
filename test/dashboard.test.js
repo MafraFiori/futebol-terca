@@ -126,7 +126,7 @@ describe("números do topo", () => {
   test("banco perto de expirar (#37): aviso a partir do dia 20", async () => {
     const created = (days) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
     const read = async (days) => {
-      await cds.db.run(UPDATE("futebol.Settings", 1).set({ dbCreatedAt: created(days) }));
+      await cds.db.run(UPDATE("futebol.SystemInfo", 1).set({ dbCreatedAt: created(days) })); // do app, não do grupo (#48)
       invalidate();
       return (await GET(`${ADMIN}/DashboardKpis(1)`, S.adm)).data;
     };

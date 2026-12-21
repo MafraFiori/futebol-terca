@@ -240,13 +240,41 @@ entity FixedValues {
         text : String(60);
 }
 
+// ---------- Grupos (multi-grupo, seção 11) ----------
+@assert.range
+type GroupStatus : String(10) enum {
+    @title: 'Ativo' ACTIVE;
+    @title: 'Excluído' DELETED;
+}
+
+// Um grupo de futebol. Tudo o que é do grupo (jogadores, eventos, caixa...)
+// tem a associação `group` (aspect grouped) e é filtrado pelo grupo atual na
+// camada de banco (srv/lib/group-scope.js): nenhuma consulta precisa filtrar à mão.
+entity Groups : cuid, managed {
+    name   : String(60) not null;
+    status : GroupStatus default 'ACTIVE';
+}
+
+// @cds.api.ignore: o grupo nunca aparece na API (OData). Quem decide o grupo é
+// a sessão, e o cliente não tem como mandar outro.
+aspect grouped {
+    group : Association to Groups not null @cds.api.ignore;
+}
+
+// Dados do app, sem grupo (seção 11.2). Uma linha só (ID = 1), criada pelo seed.
+@cds.singleton
+entity SystemInfo {
+    key ID          : Integer default 1;
+        dbCreatedAt : Date; // Postgres free do Render expira 30 dias depois (#37)
+}
+
 // E-mail e CPF únicos também no banco; o AdminService confere antes, com
 // mensagem amigável (srv/admin-service.js).
 @assert.unique: {
     email: [email],
     cpf  : [cpf],
 }
-entity Players : cuid, managed {
+entity Players : cuid, managed, grouped {
     fullName             : String(120) not null;
     nickname             : String(40);
     email                : String(120) not null; // unique
@@ -279,7 +307,7 @@ entity Players : cuid, managed {
                                on charges.player = $self;
 }
 
-entity Invitations : cuid, managed {
+entity Invitations : cuid, managed, grouped {
     player     : Association to Players;
     tokenHash  : String(100);
     expiresAt  : Timestamp;
@@ -295,7 +323,7 @@ entity PasswordResets : cuid {
 
 // ---------- Configuração ----------
 
-entity PixKeys : cuid, managed {
+entity PixKeys : cuid, managed, grouped {
     description  : String(60);
     keyType      : PixKeyTypes;
     keyValue     : String(77);
@@ -310,9 +338,11 @@ entity PixKeys : cuid, managed {
 // faltar e o AdminService recusa gravar null nele ("Restaurar padrões" grava o
 // padrão). Campo sem `default` (ex.: valores em R$, "a definir") pode ser vazio.
 // Leitura nos handlers: settings.get('<campo>') (srv/lib/settings.js).
-@cds.singleton // uma única linha; campos agrupados por @UI.FieldGroup (ver seção 7.0)
+// Uma linha por grupo (multi-grupo, seção 11.2), lida sempre pelo grupo atual.
+@cds.singleton // para o app: uma única linha (a do grupo); campos agrupados por @UI.FieldGroup (ver seção 7.0)
 entity Settings : managed {
-    key ID                          : Integer default 1;
+    key group                       : Association to Groups @cds.api.ignore;
+    key ID                          : Integer default 1; // na API, a chave continua Settings(1)
         // Geral
         groupName                   : String(60)    default 'Futebol de Terça';
         logo                        : LargeBinary @Core.MediaType: logoMimeType;
@@ -533,14 +563,12 @@ entity Settings : managed {
         @assert.range: [1, _]
         termsVersion                : Integer       default 1;
         requireReacceptance         : Boolean       default true;
-        // Infra (somente leitura na tela)
-        @readonly
-        dbCreatedAt                 : Date;
 }
 
 // Matriz tipo de aviso x canal (#23; seção 3.4). Uma linha por tipo, criada
 // pelo seed (srv/lib/seed.js); o admin só liga e desliga os canais.
 entity NotificationRules : managed {
+    key group            : Association to Groups @cds.api.ignore;
     key notificationType : NotificationTypes;
         inApp            : Boolean default true;
         email            : Boolean default false;
@@ -550,6 +578,7 @@ entity NotificationRules : managed {
 // separados por linha em branco, com variáveis {{nome}}, {{data}}, {{valor}},
 // {{link}}... (srv/lib/mail-templates.js). O layout (cores, botão) é do app.
 entity EmailTemplates : managed {
+    key group        : Association to Groups @cds.api.ignore;
     key templateType : NotificationTypes;
         subject      : String(150) not null;
         body         : LargeString not null;
@@ -572,7 +601,7 @@ entity EmailOutbox : cuid, managed {
 
 // ---------- Eventos ----------
 // Tipos de evento cadastráveis pelo admin (seção 7.0.1)
-entity EventTypes : cuid, managed {
+entity EventTypes : cuid, managed, grouped {
     name                      : String(60) not null; // "Jogo de terça", "Churrasco", "Confraternização de fim de ano"
     category                  : EventCategories not null; // MATCH tem vagas linha/goleiro e votação
     icon                      : String(40); // sap-icon://...
@@ -591,7 +620,7 @@ entity EventTypes : cuid, managed {
                                     on defaultPrices.eventType = $self;
 }
 
-entity EventTypePrices : cuid { // faixas padrão do tipo
+entity EventTypePrices : cuid, grouped { // faixas padrão do tipo
     eventType   : Association to EventTypes;
     description : String(40); // Jogador, Convidado, Criança até 12...
     amount      : Decimal(9, 2);
@@ -599,7 +628,7 @@ entity EventTypePrices : cuid { // faixas padrão do tipo
     sortOrder   : Integer;
 }
 
-entity Events : cuid, managed {
+entity Events : cuid, managed, grouped {
     eventType            : Association to EventTypes not null;
     title                : String(80);
     description          : String(1000);
@@ -644,7 +673,7 @@ entity Events : cuid, managed {
                                on votes.event = $self;
 }
 
-entity Attendances : cuid, managed {
+entity Attendances : cuid, managed, grouped {
     event              : Association to Events not null;
     player             : Association to Players; // jogador cadastrado (nulo se for convidado)
     guest              : Association to Guests; // convidado (nulo se for jogador)
@@ -665,7 +694,7 @@ entity Attendances : cuid, managed {
 }
 // unique (event, player) e (event, guest); exatamente um de player/guest preenchido
 
-entity EventPrices : cuid { // faixas de preço do evento (copiadas do tipo, editáveis)
+entity EventPrices : cuid, grouped { // faixas de preço do evento (copiadas do tipo, editáveis)
     event       : Association to Events;
     description : String(40);
     amount      : Decimal(9, 2);
@@ -674,7 +703,7 @@ entity EventPrices : cuid { // faixas de preço do evento (copiadas do tipo, edi
 }
 
 // ---------- Convidados ----------
-entity Guests : cuid, managed {
+entity Guests : cuid, managed, grouped {
     name      : String(120) not null;
     phone     : String(20);
     // Responsável pela cobrança. Vazio só quando o admin inclui alguém "sem
@@ -684,7 +713,7 @@ entity Guests : cuid, managed {
 }
 
 // ---------- Dia do jogo: sorteio ----------
-entity Teams : cuid {
+entity Teams : cuid, grouped {
     event         : Association to Events;
     number        : Integer; // 1, 2, 3 (3 = time de espera, se houver)
     name          : String(30); // "Time Laranja"
@@ -696,7 +725,7 @@ entity Teams : cuid {
                         on members.team = $self;
 }
 
-entity DrawLogs : cuid, managed {
+entity DrawLogs : cuid, managed, grouped {
     event      : Association to Events;
     drawNumber : Integer; // 1º, 2º... (resorteios ficam visíveis)
     mode       : DrawModes;
@@ -708,14 +737,14 @@ entity DrawLogs : cuid, managed {
     published  : Boolean default false;
 }
 
-entity DrawConstraints : cuid, managed { // restrições opcionais do sorteio
+entity DrawConstraints : cuid, managed, grouped { // restrições opcionais do sorteio
     playerA        : Association to Players;
     playerB        : Association to Players;
     constraintType : DrawConstraintTypes;
     active         : Boolean default true;
 }
 
-entity Matches : cuid, managed { // opcional: partidas da noite
+entity Matches : cuid, managed, grouped { // opcional: partidas da noite
     event  : Association to Events;
     number : Integer;
     teamA  : Association to Teams;
@@ -725,7 +754,7 @@ entity Matches : cuid, managed { // opcional: partidas da noite
 }
 
 // ---------- Artilharia e assistências ----------
-entity Goals : cuid, managed {
+entity Goals : cuid, managed, grouped {
     event         : Association to Events not null;
     match         : Association to Matches; // opcional
     scorer        : Association to Attendances; // jogador ou convidado que marcou (nulo se gol contra)
@@ -743,7 +772,7 @@ entity Goals : cuid, managed {
 // Rankings e médias (#33): calculados na leitura em srv/lib/rankings.js, só com gol VALID
 
 // ---------- Financeiro ----------
-entity Charges : cuid, managed {
+entity Charges : cuid, managed, grouped {
     player          : Association to Players not null;
     chargeType      : ChargeTypes not null;
     referenceMonth  : String(7); // AAAA-MM (mensalidade)
@@ -768,7 +797,7 @@ entity Charges : cuid, managed {
     cashMonth       : String(7); // AAAA-MM em que o dinheiro entrou no caixa (aprovação, no fuso do grupo)
 }
 
-entity Expenses : cuid, managed { // caixa do grupo (#21)
+entity Expenses : cuid, managed, grouped { // caixa do grupo (#21)
     expenseDate        : Date not null;
     description        : String(120) not null;
     category           : ExpenseCategories not null;
@@ -787,6 +816,7 @@ entity Expenses : cuid, managed { // caixa do grupo (#21)
 view CashflowRows as
         select from Charges {
             key ID,
+                group.ID    as group_ID,
                 cashMonth,
                 event.ID    as event_ID,
                 'INCOME'    as kind     : String(10),
@@ -800,6 +830,7 @@ view CashflowRows as
     union all
         select from Expenses {
             key ID,
+                group.ID    as group_ID,
                 cashMonth,
                 event.ID    as event_ID,
                 'EXPENSE'   as kind     : String(10),
@@ -821,13 +852,15 @@ view CashflowEntries as
     };
 
 // Saldo do caixa (seção 4.1): arrecadado (cobranças aprovadas) − despesas.
-// Uma linha só (ID = 1), com zero quando ainda não há movimento.
+// Uma linha por grupo (ID = 1 no grupo atual), com zero quando ainda não há
+// movimento: por isso parte de Groups, e não das linhas do caixa.
 view Balance as
-    select from CashflowRows {
-        key 1                          as ID      : Integer,
-            coalesce(sum(income), 0)   as income  : Decimal(11, 2),
-            coalesce(sum(expense), 0)  as expense : Decimal(11, 2),
-            coalesce(sum(net), 0)      as balance : Decimal(11, 2)
+    select from Groups as g {
+        key 1                                                                               as ID      : Integer,
+            g.ID                                                                            as group_ID,
+            coalesce((select sum(c.income) from CashflowRows as c where c.group_ID = g.ID), 0)  as income  : Decimal(11, 2),
+            coalesce((select sum(c.expense) from CashflowRows as c where c.group_ID = g.ID), 0) as expense : Decimal(11, 2),
+            coalesce((select sum(c.net) from CashflowRows as c where c.group_ID = g.ID), 0)     as balance : Decimal(11, 2)
     };
 
 // ---------- Painel (#24; seção 7.1) ----------
@@ -839,6 +872,7 @@ view Balance as
 view AttendanceFacts as
     select from Attendances {
         key ID,
+            group.ID        as group_ID,
             event.ID        as event_ID,
             event.eventDate as eventDate,
             event.title     as eventTitle,
@@ -854,6 +888,7 @@ view AttendanceFacts as
 view OpenChargeFacts as
     select from Charges {
         key ID,
+            group.ID                                     as group_ID,
             player.ID                                    as player_ID,
             status,
             dueDate,
@@ -865,7 +900,7 @@ view OpenChargeFacts as
 // ---------- Votação (#22; seções 5.2 e 5.4) ----------
 // Cédula: uma por jogador cadastrado que confirmou a partida, criada ao abrir
 // a votação. Diz quem já votou (submittedAt); as notas não ficam aqui.
-entity Ballots : cuid {
+entity Ballots : cuid, grouped {
     event       : Association to Events not null;
     voter       : Association to Players not null;
     submittedAt : Timestamp;
@@ -876,7 +911,7 @@ entity Ballots : cuid {
 
 // Rascunho da cédula: um colega por linha (nunca o próprio eleitor). Existe só
 // enquanto a cédula não é enviada: no envio vira Votes e é apagado.
-entity BallotItems : cuid {
+entity BallotItems : cuid, grouped {
     ballot      : Association to Ballots not null;
     ratedPlayer : Association to Players not null;
     @assert.range: [1, 5]
@@ -886,7 +921,7 @@ entity BallotItems : cuid {
 
 // Voto definitivo. Anônimo: sem eleitor (só com anonymousVotes desligado) e sem
 // managed/createdAt, que permitiriam ligar o voto à cédula pela hora do envio.
-entity Votes : cuid {
+entity Votes : cuid, grouped {
     event       : Association to Events not null;
     voter       : Association to Players; // vazio com votos anônimos (padrão)
     ratedPlayer : Association to Players not null;
@@ -900,6 +935,7 @@ view GameRatingRows as
     select from Votes {
         key event.ID                                          as event_ID  : UUID,
         key ratedPlayer.ID                                    as player_ID : UUID,
+            group.ID                                          as group_ID  : UUID,
             cast(avg(rating) as Decimal(4, 2))                as average   : Decimal(4, 2),
             count(1)                                          as votes     : Integer,
             sum(case when mvp = true then 1 else 0 end)       as mvpVotes  : Integer
@@ -908,7 +944,8 @@ view GameRatingRows as
         event.votingClosedAt is not null
     group by
         event.ID,
-        ratedPlayer.ID;
+        ratedPlayer.ID,
+        group.ID;
 
 // As linhas acima com o jogador e o evento (nome na tela do admin).
 view GameRatings as
@@ -928,16 +965,19 @@ view GameRatings as
 view PlayerRatings as
     select from GameRatingRows {
         key player_ID,
+            group_ID,
             cast(avg(average) as Decimal(4, 2)) as rating : Decimal(4, 2),
             count(1)                            as games  : Integer
     }
     group by
-        player_ID;
+        player_ID,
+        group_ID;
 
-// Seção 4.1: o último jogo realizado.
+// Seção 4.1: o último jogo realizado (de cada grupo).
 view LastMatch as
-    select from Events {
+    select from Events as m {
         key ID,
+            group.ID as group_ID,
             title,
             eventDate,
             startTime,
@@ -954,10 +994,11 @@ view LastMatch as
             where
                     e.status             = 'COMPLETED'
                 and e.eventType.category = 'MATCH'
+                and e.group.ID           = m.group.ID
         );
 
 // ---------- Notificações / auditoria ----------
-entity Notifications : cuid, managed {
+entity Notifications : cuid, managed, grouped {
     player : Association to Players;
     type   : NotificationTypes;
     title  : String(80);
@@ -967,7 +1008,7 @@ entity Notifications : cuid, managed {
 }
 
 // Retorno do grupo sobre o app (#38): problema ou ideia, enviado pelo jogador.
-entity Feedbacks : cuid, managed {
+entity Feedbacks : cuid, managed, grouped {
     player   : Association to Players not null;
     text     : String(1000) not null;
     screen   : String(100); // tela em que estava
@@ -977,6 +1018,7 @@ entity Feedbacks : cuid, managed {
 
 // Última execução de cada job do tick (#36; srv/lib/jobs.js).
 entity JobRuns {
+    key group      : Association to Groups;
     key job        : String(40);
         lastRunAt  : Timestamp;
         lastKey    : String(40); // dia, mês ou marco já processado: não roda de novo
@@ -984,9 +1026,18 @@ entity JobRuns {
         lastError  : String(500);
 }
 
-entity AuditLog : cuid, managed {
+entity AuditLog : cuid, managed, grouped {
     action     : AuditActions;
     entityName : String(40);
     entityKey  : String(36);
     details    : LargeString;
 }
+
+// group_ID das views: fora da API, como o `group` das entidades (aspect grouped).
+annotate CashflowRows with { group_ID @cds.api.ignore; };
+annotate Balance with { group_ID @cds.api.ignore; };
+annotate AttendanceFacts with { group_ID @cds.api.ignore; };
+annotate OpenChargeFacts with { group_ID @cds.api.ignore; };
+annotate GameRatingRows with { group_ID @cds.api.ignore; };
+annotate PlayerRatings with { group_ID @cds.api.ignore; };
+annotate LastMatch with { group_ID @cds.api.ignore; };

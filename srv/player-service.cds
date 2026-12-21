@@ -15,6 +15,7 @@ service PlayerService {
     @Capabilities: { InsertRestrictions.Insertable: false, DeleteRestrictions.Deletable: false }
     @restrict: [{ grant: [ 'READ', 'UPDATE' ], where: 'ID = $user' }]
     entity Me as projection on futebol.Players {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         ID, fullName, nickname, email, phone, position, fieldRole,
         playerType, status, isAdmin, rating, totalGames, photoUrl,
         // Início (#16; seção 6.3). O CPF só sai mascarado (***.456.789-**):
@@ -41,6 +42,7 @@ service PlayerService {
     // nada de segurança, PIX (vem na cobrança) ou parâmetros internos do sorteio.
     @readonly
     entity PublicSettings as projection on futebol.Settings {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         ID, groupName, accentColor, defaultWeekday, defaultTime, timeZone, durationMin, defaultLocation,
         // Presença
         defaultOutfieldSlots, defaultGoalkeeperSlots, confirmationDeadlineHours,
@@ -71,6 +73,7 @@ service PlayerService {
     // Os campos virtuais dizem o que ele pode fazer agora e, se não pode, por quê.
     @restrict: [{ grant: ['READ', 'confirm', 'decline', 'selfCheckIn'], where: 'player_ID = $user' }]
     entity MyEvents as projection on futebol.Attendances {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             player.ID                  as player_ID,
             event.ID                   as eventId,
@@ -137,6 +140,7 @@ service PlayerService {
     // (DECLINED) não aparece. A cobrança deles sai no nome dele.
     @restrict: [{ grant: ['READ', 'removeGuest'], where: 'host_ID = $user' }]
     entity MyGuests as projection on futebol.Attendances {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             guest.invitedBy.ID    as host_ID,
             guest.ID              as guestId,
@@ -195,6 +199,7 @@ service PlayerService {
     // /charges/:id/receipt (srv/lib/receipts.js) e depois vem o informPayment.
     @restrict: [{ grant: ['READ', 'informPayment'], where: 'player_ID = $user' }]
     entity MyCharges as projection on futebol.Charges {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             player.ID              as player_ID,
             chargeType,
@@ -236,6 +241,7 @@ service PlayerService {
     // chamado (filtro no player-service.js). Quem recusou ou não respondeu não aparece.
     @readonly
     entity EventAttendees as projection on futebol.Attendances {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             event.ID        as eventId,
             // Convidado (#27): o nome dele no lugar do jogador, e quem trouxe.
@@ -257,6 +263,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity GameDays as projection on futebol.Events {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             title,
             eventDate,
@@ -286,6 +293,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity GameDayPeople as projection on futebol.Attendances {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             event.ID        as eventId,
             player.ID       as player_ID,
@@ -309,6 +317,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity GameDayTeams as projection on futebol.Teams {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             event.ID as eventId,
             number,
@@ -321,6 +330,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity GameDayTeamMembers as projection on futebol.Attendances {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             event.ID  as eventId,
             team.ID   as team_ID,
@@ -337,6 +347,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity GameDayPlayers as projection on futebol.Players {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             coalesce(nickname, fullName) as name : String(120),
             fullName,
@@ -395,6 +406,7 @@ service PlayerService {
     @readonly
     @restrict: [{ grant: 'READ', where: 'voter_ID = $user' }]
     entity MyBallots as projection on futebol.Ballots {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             voter.ID              as voter_ID,
             event.ID              as eventId,
@@ -417,6 +429,7 @@ service PlayerService {
         { grant: 'UPDATE', to: 'Player' },
     ]
     entity BallotItems as projection on futebol.BallotItems {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             ballot.ID                as ballot_ID,
             ballot.voter.ID          as voter_ID,
@@ -446,6 +459,7 @@ service PlayerService {
     @readonly
     @restrict: [{ grant: 'READ', where: 'player_ID = $user' }]
     entity MyMatchRatings as projection on futebol.GameRatings {
+        group_ID, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key event_ID,
         key player_ID,
             event.title     as eventTitle,
@@ -458,6 +472,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity PostGames as projection on futebol.Events {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             title,
             eventDate,
@@ -477,6 +492,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity PostGamePeople as projection on futebol.Attendances {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             event.ID  as eventId,
             player.ID as player_ID,
@@ -492,6 +508,7 @@ service PlayerService {
     @readonly
     @cds.redirection.target: false
     entity GameGoals as projection on futebol.Goals {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             event.ID     as eventId,
             scorer.ID    as scorer_ID,
@@ -575,12 +592,13 @@ service PlayerService {
 
     // Tipos de jogo, para o filtro dos rankings.
     @readonly
-    entity MatchTypes as projection on futebol.EventTypes { key ID, name } where category = 'MATCH';
+    entity MatchTypes as projection on futebol.EventTypes { key ID, name, group } where category = 'MATCH';
 
     // Notificações (#23; seção 6.7): os avisos do próprio jogador, gravados por
     // srv/lib/notify.js. O sino conta as não lidas ($count com isRead eq false).
     @restrict: [{ grant: ['READ', 'markAsRead'], where: 'player_ID = $user' }]
     entity MyNotifications as projection on futebol.Notifications {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             player.ID as player_ID,
             type,

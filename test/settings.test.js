@@ -68,7 +68,9 @@ describe("padrões e seed", () => {
       termsVersion: 1,
     });
     expect(row.monthlyFee).toBeNull(); // "a definir"
-    expect(row.dbCreatedAt).toBe(new Date().toISOString().slice(0, 10));
+    // A data do banco é do app, não do grupo (#48).
+    const info = await cds.db.run(SELECT.one.from("futebol.SystemInfo", 1));
+    expect(info.dbCreatedAt).toBe(new Date().toISOString().slice(0, 10));
   });
 
   test("settings.get devolve o parâmetro, com Decimal como número", async () => {

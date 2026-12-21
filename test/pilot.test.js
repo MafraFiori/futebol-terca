@@ -36,12 +36,13 @@ test("só conta quem respondeu pelo app; votos na semana do jogo; pagamento com 
   const day = future(2);
   const event = { ID: id(), eventType_ID: match, title: "Jogo", eventDate: day, startTime: "20:00:00", status: "OPEN", outfieldSlots: 10, goalkeeperSlots: 2, chargeMode: "FREE" };
   const att = Object.fromEntries(NAMES.map((n) => [n, id()]));
-  await cds.db.run([
+  // Um por vez: o filtro por grupo confere que a presença aponta para um evento que já existe.
+  for (const q of [
     INSERT.into("futebol.Events").entries(event),
     INSERT.into("futebol.Attendances").entries(NAMES.map((n) => ({ ID: att[n], event_ID: event.ID, player_ID: ids[n], status: n === "adm" ? "CONFIRMED" : "PENDING" }))),
     INSERT.into("futebol.Ballots").entries([{ ID: id(), event_ID: event.ID, voter_ID: ids.ana, submittedAt: new Date().toISOString() }, { ID: id(), event_ID: event.ID, voter_ID: ids.bia }]),
     INSERT.into("futebol.Charges").entries([null, "image/png"].map((receiptMimeType) => ({ ID: id(), player_ID: ids.ana, chargeType: "OTHER", amount: 1, status: "REPORTED", receiptMimeType, reportedAt: `${day}T15:00:00.000Z` }))),
-  ]);
+  ]) await cds.db.run(q);
   const week = async () => (await adoption(new Date(`${day}T15:00:00Z`)))[0];
   expect(await week()).toMatchObject({ weekStart: mondayOf(day), invited: 3, answered: 0, majority: false, voters: 2, votes: 1, votesRate: 50, payments: 2, receipts: 1 });
   expect((await POST(`/odata/v4/player/MyEvents(${att.ana})/PlayerService.confirm`, {}, S.ana)).status).toBe(200);

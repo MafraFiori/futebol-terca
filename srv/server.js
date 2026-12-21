@@ -16,7 +16,8 @@ import { uploadCover, deleteCover, downloadCover } from './lib/event-cover.js';
 import { deletePhoto, downloadPhoto, uploadPhoto } from './lib/profile.js';
 import { branding, uploadLogo, deleteLogo, downloadLogo } from './lib/branding.js';
 import { tickHandler } from './lib/jobs.js';
-import { seedSettings, seedEventTypes, seedNotifications } from './lib/seed.js';
+import { seedGroups, DEV_GROUP } from './lib/seed.js';
+import { enable as enableGroupScope, forGroup } from './lib/group-scope.js';
 import { flushOutbox } from './lib/notify.js';
 import { watch } from './lib/settings.js';
 
@@ -86,7 +87,7 @@ function authRateLimit() {
 async function health(_req, res) {
   res.set('Cache-Control', 'no-store');
   try {
-    await cds.db.run(SELECT.one.from('futebol.Settings').columns('ID'));
+    await cds.db.run(SELECT.one.from('futebol.SystemInfo').columns('ID'));
     res.json({ status: 'ok' });
   } catch (err) {
     LOG.error('health: banco indisponível:', err.message);
@@ -199,13 +200,13 @@ function serveApps(app) {
   if (cds.env.production) app.get('/', (_req, res) => res.redirect('/player/'));
 }
 
-// Seed das configurações (issue #11; seção 4.0) e cache do Settings limpo a
-// cada gravação. Roda em todo ambiente: dev e testes também precisam da linha ID = 1.
+// Filtro por grupo no banco (multi-grupo, #48; seção 11.3), seed de cada grupo
+// (issue #11; seção 4.0) e cache do Settings limpo a cada gravação. Roda em todo
+// ambiente: dev e testes também precisam de um grupo com as configurações.
 cds.on('served', async () => {
+  enableGroupScope(cds.db);
   watch(cds.db);
-  await seedSettings(cds.db);
-  await seedEventTypes(cds.db);
-  await seedNotifications(cds.db);
+  await seedGroups(cds.db);
 });
 
 // Fila de e-mails dos avisos (#23): além do envio ao fim de cada ação, uma
@@ -225,6 +226,7 @@ cds.on('served', async () => {
   const { DEV_ADMIN_EMAIL: email, DEV_ADMIN_PASSWORD: password } = process.env;
   if (!email || !password || cds.env.production || cds.env.profiles.includes('test')) return;
 
+  await forGroup(DEV_GROUP, async () => {
   const exists = await cds.db.run(SELECT.one.from('futebol.Players').columns('ID').where({ email }));
   if (exists) return;
   await cds.db.run(
@@ -239,4 +241,5 @@ cds.on('served', async () => {
     }),
   );
   LOG.info('admin de desenvolvimento criado:', email);
+  });
 });

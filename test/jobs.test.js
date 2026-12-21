@@ -184,7 +184,7 @@ test("limparComprovantes: só aprovada e antiga", async () => {
 });
 
 test("aviso do banco: nos dias 20, 23 e 25, só para admins", async () => {
-  await set({ dbCreatedAt: iso("03-01") });
+  await cds.db.run(UPDATE("futebol.SystemInfo", 1).set({ dbCreatedAt: iso("03-01") })); // do app, não do grupo (#48)
   for (let d = 10; d <= 31; d++) await tick(at(`03-${d}`, "09:00"));
   const notes = await all("Notifications", { type: "DB_EXPIRING" });
   expect(notes.map((n) => n.title).sort()).toEqual(["O banco de dados expira em 10 dia(s)", "O banco de dados expira em 5 dia(s)", "O banco de dados expira em 7 dia(s)"]);

@@ -5,16 +5,20 @@
 // na memória; qualquer gravação no Settings limpa o cache (watch() no banco e
 // o after UPDATE do AdminService), então mudar um parâmetro vale na hora, sem
 // reiniciar o servidor.
+//
+// Multi-grupo (#48): cada grupo tem a sua linha (chave group_ID) e o seu cache.
+// A leitura já sai filtrada pelo grupo atual (srv/lib/group-scope.js).
 import cds from '@sap/cds';
+import { currentGroup } from './group-scope.js';
 
 const { SELECT } = cds.ql;
 
 export const ENTITY = 'futebol.Settings';
 
 // Fora do cache e do get(): imagem e dados de controle.
-const SKIP = new Set(['ID', 'logo', 'createdAt', 'createdBy', 'modifiedAt', 'modifiedBy']);
+const SKIP = new Set(['group', 'group_ID', 'ID', 'logo', 'createdAt', 'createdBy', 'modifiedAt', 'modifiedBy']);
 
-let cache = null; // Promise da linha já normalizada
+const cache = new Map(); // grupo → Promise da linha já normalizada
 
 function definition() {
   const entity = (cds.db?.model ?? cds.model)?.definitions[ENTITY];
@@ -42,8 +46,8 @@ export function normalize(element, value) {
 }
 
 async function load() {
-  const row = await cds.db.run(SELECT.one.from(ENTITY, 1));
-  if (!row) throw new Error('Settings sem a linha ID = 1 (o seed roda no served)');
+  const row = await cds.db.run(SELECT.one.from(ENTITY));
+  if (!row) throw new Error('Grupo sem a linha de Settings (criada em createGroup, srv/lib/seed.js)');
   const values = {};
   for (const e of parameters()) values[e.name] = normalize(e, row[e.name]);
   return Object.freeze(values);
@@ -51,15 +55,17 @@ async function load() {
 
 /** Todos os parâmetros de uma vez (somente leitura). */
 export function getAll() {
-  if (!cache) {
+  const group = currentGroup();
+  if (!group) return Promise.reject(new Error('Configurações lidas sem grupo atual (use forGroup)'));
+  if (!cache.has(group)) {
     const pending = load();
-    cache = pending;
+    cache.set(group, pending);
     // Falhou (banco fora do ar)? Não guarda o erro: a próxima chamada tenta de novo.
     pending.catch(() => {
-      if (cache === pending) cache = null;
+      if (cache.get(group) === pending) cache.delete(group);
     });
   }
-  return cache;
+  return cache.get(group);
 }
 
 /** Valor de um parâmetro. Nome errado é bug de código, então lança na hora. */
@@ -71,7 +77,7 @@ export async function get(name) {
 
 /** Limpa o cache: a próxima leitura vai ao banco. */
 export function invalidate() {
-  cache = null;
+  cache.clear();
 }
 
 /**

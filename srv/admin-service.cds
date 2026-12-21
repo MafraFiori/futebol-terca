@@ -333,6 +333,7 @@ service AdminService {
         }
         into {
             key ID,
+                group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
                 createdAt,
                 createdBy,
                 // Sem jogador por trás (jobs, comandos): foi o sistema.
@@ -347,7 +348,7 @@ service AdminService {
 
     // Quem já aparece na auditoria, para o filtro.
     @readonly
-    entity AuditAuthors as select from AuditEntries distinct { key authorName };
+    entity AuditAuthors as select from AuditEntries distinct { key authorName, group };
 
     // Restrições do sorteio (#34; seção 7.0.2): pares que jogam juntos ou separados.
     entity DrawConstraints as projection on futebol.DrawConstraints {
@@ -423,6 +424,7 @@ service AdminService {
     // Retorno dos jogadores sobre o app (#38). O admin só marca como resolvido.
     @Capabilities: { InsertRestrictions.Insertable: false, DeleteRestrictions.Deletable: false }
     entity Feedbacks as projection on futebol.Feedbacks {
+        group, // o filtro por grupo precisa dele (srv/lib/group-scope.js)
         key ID,
             @readonly player.fullName as playerName : String(120),
             @readonly text,

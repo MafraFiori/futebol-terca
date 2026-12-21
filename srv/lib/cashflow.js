@@ -81,7 +81,7 @@ function pick(data, fields) {
  */
 async function pixKeyUses(id, withHistory) {
   const uses = [];
-  const s = await SELECT.one.from('futebol.Settings', 1);
+  const s = await SELECT.one.from('futebol.Settings');
   for (const [field, label] of Object.entries(SETTINGS_PIX)) {
     if (s?.[field] === id) uses.push(`chave da ${label} nas configurações`);
   }

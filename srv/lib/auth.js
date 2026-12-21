@@ -10,6 +10,7 @@ import cds from '@sap/cds';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
 import * as settings from './settings.js';
+import { allGroups, forGroup } from './group-scope.js';
 
 const { SELECT } = cds.ql;
 
@@ -70,8 +71,11 @@ export default async function auth(req, res, next) {
 
   // Busca papel e status no banco a cada request (e não no token), para que
   // inativar um jogador ou tirar o admin valha na hora, sem esperar o token expirar.
-  const player = await cds.db.run(
-    SELECT.one.from('futebol.Players').columns('ID', 'isAdmin', 'status', 'sessionsValidAfter').where({ ID: payload.sub }),
+  // O jogador é procurado em todos os grupos: é ele que diz qual é o grupo da sessão.
+  const player = await allGroups(() =>
+    cds.db.run(
+      SELECT.one.from('futebol.Players').columns('ID', 'group_ID', 'isAdmin', 'status', 'sessionsValidAfter').where({ ID: payload.sub }),
+    ),
   );
   if (!player || player.status !== 'ACTIVE' || issuedBefore(payload, player.sessionsValidAfter)) {
     clearSession(res);
@@ -79,13 +83,16 @@ export default async function auth(req, res, next) {
   }
 
   const roles = player.isAdmin ? ['Player', 'Admin'] : ['Player'];
-  req.user = new cds.User({ id: player.ID, roles });
-  // Fora dos serviços CAP (ex.: GET /auth/me no server.js) não há cds.context.
+  // attr.group: o grupo atual, que o filtro do banco usa (srv/lib/group-scope.js).
+  req.user = new cds.User({ id: player.ID, roles, attr: { group: player.group_ID } });
+  // Rotas do Express fora dos serviços CAP (foto, comprovante, /auth/me) não
+  // têm cds.context: cria um, para o filtro de grupo valer nelas também.
   if (cds.context) cds.context.user = req.user;
+  else cds.context = { user: req.user };
 
   // Refresh deslizante: quem usa o app não é deslogado depois de 7 dias.
   const ageHours = (Date.now() / 1000 - payload.iat) / 3600;
-  if (ageHours > REFRESH_AFTER_HOURS) await issueSession(res, player.ID);
+  if (ageHours > REFRESH_AFTER_HOURS) await forGroup(player.group_ID, () => issueSession(res, player.ID));
 
   next();
 }
