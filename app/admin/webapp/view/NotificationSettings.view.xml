@@ -1,0 +1,54 @@
+<!-- Configurações → Notificações (issue #23; seções 3.4 e 7.0). Em cima, a matriz
+     tipo de aviso x canal (NotificationRules), editável na tabela com Editar /
+     Salvar. Embaixo, os modelos de e-mail (EmailTemplates): tocar na linha abre
+     o modelo para editar, testar ou voltar ao padrão. -->
+<mvc:View controllerName="futebol.admin.controller.NotificationSettings"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.notificationSettings}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <VBox>
+        <MessageStrip text="{i18n>notificationSettings.hint}" showIcon="true" class="sapUiSmallMarginBottom"/>
+
+        <smartTable:SmartTable id="stRules" entitySet="NotificationRules"
+          tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+          enableAutoBinding="true" header="{i18n>notificationSettings.rules}" showRowCount="false"
+          useInfoToolbar="Off" editable="{settingsView>/editingRules}" useTablePersonalisation="false"
+          requestAtLeastFields="notificationType,notificationType_text">
+          <smartTable:customData>
+            <core:CustomData key="useSmartField" value="true"/>
+          </smartTable:customData>
+          <smartTable:customToolbar>
+            <OverflowToolbar design="Transparent">
+              <ToolbarSpacer/>
+              <Button id="btnEditRules" text="{i18n>action.edit}" icon="sap-icon://edit"
+                visible="{= !${settingsView>/editingRules} }" press=".onEditRules"/>
+              <Button id="btnSaveRules" text="{i18n>action.save}" type="Emphasized"
+                visible="{settingsView>/editingRules}" press=".onSaveRules"/>
+              <Button id="btnCancelRules" text="{i18n>action.cancel}"
+                visible="{settingsView>/editingRules}" press=".onCancelRules"/>
+            </OverflowToolbar>
+          </smartTable:customToolbar>
+          <Table id="tblRules" sticky="ColumnHeaders"/>
+        </smartTable:SmartTable>
+
+        <smartTable:SmartTable id="stTemplates" entitySet="EmailTemplates"
+          tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="false"
+          enableAutoBinding="true" header="{i18n>notificationSettings.templates}" showRowCount="false"
+          useInfoToolbar="Off" demandPopin="true" useTablePersonalisation="false" class="sapUiMediumMarginTop"
+          requestAtLeastFields="templateType,templateType_text,body,buttonText">
+          <Table id="tblTemplates" sticky="ColumnHeaders" itemPress=".onTemplatePress"
+            updateFinished=".onTemplatesUpdated"/>
+        </smartTable:SmartTable>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

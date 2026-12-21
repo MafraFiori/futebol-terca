@@ -1,0 +1,17 @@
+<!-- Excluir a conta (#54; exigência das lojas). Pede a senha. Modelo "deleteAccount". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="deleteAccountDialog" title="{i18n>deleteAccount.title}" contentWidth="26rem" class="sapUiContentPadding" type="Message" state="Error">
+    <VBox>
+      <Text text="{i18n>deleteAccount.intro}" wrapping="true" class="sapUiSmallMarginBottom"/>
+      <Label text="{i18n>deleteAccount.password}" labelFor="deleteAccountPassword" required="true"/>
+      <Input id="deleteAccountPassword" value="{deleteAccount>/password}" valueLiveUpdate="true" type="Password" showValueHelp="true"
+        valueHelpIconSrc="sap-icon://show" valueHelpRequest=".onTogglePassword"/>
+    </VBox>
+    <beginButton>
+      <Button text="{i18n>deleteAccount.confirm}" type="Reject" press=".onConfirmDeleteAccount" enabled="{= !!${deleteAccount>/password} }"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCancelDeleteAccount"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

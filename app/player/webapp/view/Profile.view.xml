@@ -1,0 +1,87 @@
+<!-- Meu perfil (issue #45; seção 6.7): foto, apelido, telefone e posição, que o
+     jogador muda sozinho; nome, e-mail e CPF só para conferir (quem muda é o
+     admin); e a troca de senha. -->
+<mvc:View controllerName="futebol.player.controller.Profile"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:u="sap.ui.unified"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
+  height="100%">
+  <f:DynamicPage id="page" showFooter="{profileView>/editable}" busyIndicatorDelay="200">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.profile}" level="H2"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnEdit" text="{i18n>action.edit}" icon="sap-icon://edit" type="Emphasized"
+            visible="{= !${profileView>/editable} }" press=".onEdit"/>
+          <Button id="btnPassword" text="{i18n>profile.changePassword}" icon="sap-icon://key"
+            visible="{= !${profileView>/editable} }" press=".onChangePassword"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:content>
+      <VBox>
+        <HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+          <Avatar id="photo" src="{photoUrl}" initials="{path: 'fullName', formatter: '.formatter.initials'}" displaySize="XL"
+            class="sapUiMediumMarginEnd sapUiSmallMarginBottom"/>
+          <VBox class="sapUiSmallMarginBottom">
+            <u:FileUploader id="photoUploader" buttonOnly="true" icon="sap-icon://camera"
+              buttonText="{= ${photoUrl} ? ${i18n>profile.photoChange} : ${i18n>profile.photoAdd} }"
+              fileType="jpg,jpeg,png,webp" mimeType="image/jpeg,image/png,image/webp"
+              typeMissmatch=".onPhotoWrongType" change=".onPhotoChange"/>
+            <Button id="btnRemovePhoto" text="{i18n>profile.photoRemove}" icon="sap-icon://delete" type="Transparent"
+              visible="{= !!${photoUrl} }" press=".onRemovePhoto"/>
+          </VBox>
+        </HBox>
+
+        <MessageStrip id="positionNote" text="{positionNote}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom"
+          visible="{= !!${positionNote} &amp;&amp; !${profileView>/editable} }"/>
+
+        <smartForm:SmartForm id="profileForm" editable="{profileView>/editable}" validationMode="Async" title="{i18n>profile.mine}">
+          <smartForm:layout><smartForm:ColumnLayout columnsM="1" columnsL="2" columnsXL="2"/></smartForm:layout>
+          <smartForm:Group>
+            <smartForm:GroupElement><smartField:SmartField id="nickname" value="{nickname}"/></smartForm:GroupElement>
+            <smartForm:GroupElement><smartField:SmartField id="phone" value="{phone}" placeholder="{i18n>profile.phoneExample}"/></smartForm:GroupElement>
+            <smartForm:GroupElement><smartField:SmartField id="position" value="{position}" mandatory="true"/></smartForm:GroupElement>
+          </smartForm:Group>
+        </smartForm:SmartForm>
+        <Text id="positionHint" text="{i18n>profile.positionHint}" wrapping="true" class="ftHint sapUiSmallMargin"/>
+
+        <smartForm:SmartForm id="fixedForm" editable="false" title="{i18n>profile.fixed}">
+          <smartForm:layout><smartForm:ColumnLayout columnsM="1" columnsL="2" columnsXL="2"/></smartForm:layout>
+          <smartForm:Group>
+            <smartForm:GroupElement><smartField:SmartField value="{fullName}"/></smartForm:GroupElement>
+            <smartForm:GroupElement><smartField:SmartField value="{email}"/></smartForm:GroupElement>
+            <smartForm:GroupElement><smartField:SmartField value="{maskedCpf}"/></smartForm:GroupElement>
+            <smartForm:GroupElement><smartField:SmartField value="{birthDate}"/></smartForm:GroupElement>
+          </smartForm:Group>
+        </smartForm:SmartForm>
+        <Text text="{i18n>profile.fixedHint}" wrapping="true" class="ftHint sapUiSmallMargin"/>
+        <!-- Dados da conta (#55): só a própria pessoa muda, com a senha. -->
+        <HBox wrap="Wrap" class="sapUiSmallMarginBegin sapUiSmallMarginBottom">
+          <Button id="btnAccountData" text="{i18n>profile.fixData}" icon="sap-icon://edit" press=".onOpenAccountData"
+            class="sapUiSmallMarginEnd sapUiTinyMarginBottom"/>
+          <Button id="btnChangeEmail" text="{i18n>profile.changeEmail}" icon="sap-icon://email" press=".onOpenEmailChange"
+            class="sapUiTinyMarginBottom"/>
+        </HBox>
+
+        <!-- Sair do grupo e excluir a conta (#54; exigência das lojas). -->
+        <Title text="{i18n>profile.account}" level="H3" class="sapUiSmallMarginTop sapUiSmallMarginBegin"/>
+        <Text text="{i18n>profile.accountHint}" wrapping="true" class="ftHint sapUiSmallMargin"/>
+        <HBox wrap="Wrap" class="sapUiSmallMarginBegin sapUiSmallMarginBottom">
+          <Button id="btnLeaveGroup" text="{i18n>profile.leaveGroup}"
+            icon="sap-icon://log" press=".onLeaveGroup" class="sapUiSmallMarginEnd sapUiTinyMarginBottom"/>
+          <Button id="btnDeleteAccount" text="{i18n>profile.deleteAccount}" icon="sap-icon://delete" type="Reject"
+            press=".onOpenDeleteAccount" class="sapUiTinyMarginBottom"/>
+        </HBox>
+      </VBox>
+    </f:content>
+    <f:footer>
+      <OverflowToolbar>
+        <ToolbarSpacer/>
+        <Button id="btnSave" text="{i18n>action.save}" type="Emphasized" press=".onSave"/>
+        <Button id="btnCancel" text="{i18n>action.cancel}" press=".onCancel"/>
+      </OverflowToolbar>
+    </f:footer>
+  </f:DynamicPage>
+</mvc:View>

@@ -1,0 +1,30 @@
+<!-- Decidir ou corrigir um gol (issue #32): organizador do dia ou admin. O gol
+     fica como está aqui ao validar. Modelo "post". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="correctDialog" title="{i18n>goals.correctTitle}" contentWidth="26rem">
+    <VBox class="sapUiSmallMargin">
+      <MessageStrip text="{post>/correct/reason}" type="Warning" showIcon="true" visible="{= !!${post>/correct/reason} }" class="sapUiSmallMarginBottom"/>
+      <CheckBox text="{i18n>goals.ownGoal}" selected="{post>/correct/ownGoal}" select=".onCorrectChange"
+        visible="{= !!${post>/game/ownGoals} || !!${post>/correct/wasOwnGoal} }"/>
+      <VBox visible="{= !(${post>/correct/ownGoal} &amp;&amp; ${post>/correct/wasOwnGoal}) }">
+        <Label text="{i18n>goals.scorer}" labelFor="correctScorer"/>
+        <Select id="correctScorer" items="{path: 'post>/people', templateShareable: false}" selectedKey="{post>/correct/scorerId}"
+          change=".onCorrectChange" width="100%">
+          <core:Item key="{post>ID}" text="{post>label}"/>
+        </Select>
+      </VBox>
+      <VBox visible="{= !${post>/correct/ownGoal} }" class="sapUiTinyMarginTop">
+        <Label text="{i18n>goals.assistant}" labelFor="correctAssistant"/>
+        <Select id="correctAssistant" items="{path: 'post>/correct/assistants', templateShareable: false}" selectedKey="{post>/correct/assistantId}" width="100%">
+          <core:Item key="{post>ID}" text="{post>name}"/>
+        </Select>
+      </VBox>
+      <Text text="{i18n>goals.correctHint}" wrapping="true" class="ftHint sapUiTinyMarginTop"/>
+    </VBox>
+    <buttons>
+      <Button id="btnGoalValid" text="{i18n>goals.validate}" type="Emphasized" press=".onGoalValid"/>
+      <Button id="btnGoalReject" text="{i18n>goals.reject}" type="Reject" press=".onGoalReject" visible="{= ${post>/correct/status} !== 'REJECTED' }"/>
+      <Button text="{i18n>action.cancel}" press=".onCorrectCancel"/>
+    </buttons>
+  </Dialog>
+</core:FragmentDefinition>

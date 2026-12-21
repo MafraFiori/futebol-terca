@@ -1,0 +1,20 @@
+<!-- Gerar mensalidades do mês (issues #18 e #20): uma por mensalista ativo, sem
+     duplicar quem já tem a da competência. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="generateDialog" title="{i18n>payments.generate}" contentWidth="26rem" escapeHandler=".onGenerateCancel">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Label text="{i18n>payments.month}" labelFor="monthPicker" required="true"/>
+        <DatePicker id="monthPicker" value="{generate>/month}" valueFormat="yyyy-MM" displayFormat="MM/yyyy" width="100%"/>
+        <Text text="{generate>/hint}" wrapping="true" class="sapUiSmallMarginTop ftHint"/>
+      </VBox>
+    </content>
+    <beginButton>
+      <Button id="btnGenerateOk" text="{i18n>payments.generateOk}" type="Emphasized" press=".onGenerateConfirm"
+        enabled="{= !!${generate>/month} }"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onGenerateCancel"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

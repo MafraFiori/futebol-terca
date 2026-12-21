@@ -1,0 +1,148 @@
+<!-- Detalhe da cobrança (issue #19; seção 6.6). Cabeçalho com valor em
+     destaque, situação e vencimento. Seções: Dados (SmartForm), Pagar com PIX
+     (QR, copia e cola com Copiar, favorecido e chave, passo a passo) e
+     Comprovante (UploadSet + "Informar pagamento"). -->
+<mvc:View controllerName="futebol.player.controller.ChargeDetail"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core"
+  xmlns:upload="sap.m.upload"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
+  height="100%">
+  <uxap:ObjectPageLayout id="page" upperCaseAnchorBar="false" useIconTabBar="false"
+    showTitleInHeaderContent="false" busyIndicatorDelay="200">
+    <uxap:headerTitle>
+      <uxap:ObjectPageDynamicHeaderTitle>
+        <uxap:breadcrumbs>
+          <Breadcrumbs>
+            <Link text="{i18n>route.charges}" press=".onGoCharges"/>
+          </Breadcrumbs>
+        </uxap:breadcrumbs>
+        <uxap:expandedHeading>
+          <Title text="{description}" wrapping="true"/>
+        </uxap:expandedHeading>
+        <uxap:snappedHeading>
+          <Title text="{description}" wrapping="true"/>
+        </uxap:snappedHeading>
+        <uxap:expandedContent>
+          <Text text="{chargeType_text}"/>
+        </uxap:expandedContent>
+        <uxap:snappedContent>
+          <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+        </uxap:snappedContent>
+      </uxap:ObjectPageDynamicHeaderTitle>
+    </uxap:headerTitle>
+    <uxap:headerContent>
+      <FlexBox wrap="Wrap" alignItems="Start">
+        <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>charge.amount}"/>
+          <Title id="amountHeader" text="{path: 'amount', formatter: '.moneyText'}" level="H3" titleStyle="H2"/>
+        </VBox>
+        <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>charge.status}"/>
+          <ObjectStatus id="statusHeader" text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+          <ObjectStatus text="{i18n>charge.overdue}" state="Error" icon="sap-icon://alert" visible="{= !!${overdue} }" class="sapUiTinyMarginTop"/>
+        </VBox>
+        <VBox class="sapUiSmallMarginBottom">
+          <Label text="{i18n>charge.dueDate}"/>
+          <Text text="{path: 'dueDate', type: 'sap.ui.model.odata.type.DateTime', formatOptions: {pattern: 'dd/MM/yyyy', UTC: true}, constraints: {displayFormat: 'Date'}}"/>
+        </VBox>
+      </FlexBox>
+    </uxap:headerContent>
+    <uxap:sections>
+      <uxap:ObjectPageSection id="secData" titleUppercase="false" title="{i18n>charge.section.data}">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartForm:SmartForm id="formCharge" editable="false">
+              <smartForm:layout>
+                <smartForm:ColumnLayout columnsM="2" columnsL="2" columnsXL="2"/>
+              </smartForm:layout>
+              <smartForm:Group>
+                <smartForm:GroupElement><smartField:SmartField value="{description}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{chargeType}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= !!${referenceMonth} }"><smartField:SmartField value="{referenceMonth}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= !!${eventTitle} }"><smartField:SmartField value="{eventTitle}"/></smartForm:GroupElement>
+              </smartForm:Group>
+              <smartForm:Group>
+                <smartForm:GroupElement><smartField:SmartField value="{amount}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{dueDate}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= !!${reportedAt} }"><smartField:SmartField value="{reportedAt}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= !!${approvedAt} }"><smartField:SmartField value="{approvedAt}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= !!${rejectionReason} }"><smartField:SmartField value="{rejectionReason}"/></smartForm:GroupElement>
+              </smartForm:Group>
+            </smartForm:SmartForm>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+
+      <uxap:ObjectPageSection id="secPix" titleUppercase="false" title="{i18n>charge.section.pix}" visible="{= !!${payable} }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <MessageStrip text="{i18n>charge.noPix}" type="Warning" showIcon="true" visible="{= !${pixCopyPaste} }"/>
+              <FlexBox id="pixCard" wrap="Wrap" alignItems="Start" visible="{= !!${pixCopyPaste} }" class="ftPixCard">
+                <VBox alignItems="Center" class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+                  <Title id="amountPix" text="{path: 'amount', formatter: '.moneyText'}" level="H3" titleStyle="H2"/>
+                  <Image id="qrImage" src="{qrCodeUrl}" width="14rem" height="14rem" alt="{i18n>charge.qrAlt}" class="sapUiSmallMarginTop"/>
+                </VBox>
+                <VBox class="sapUiSmallMarginBottom" width="100%" renderType="Bare" fitContainer="true">
+                  <Label text="{i18n>charge.copyPaste}" labelFor="pixCode"/>
+                  <HBox alignItems="Center" width="100%">
+                    <Input id="pixCode" value="{pixCopyPaste}" editable="false" width="100%">
+                      <layoutData><FlexItemData growFactor="1"/></layoutData>
+                    </Input>
+                    <Button id="btnCopy" text="{i18n>charge.copy}" icon="sap-icon://copy" type="Emphasized" press=".onCopy"
+                      class="sapUiTinyMarginBegin"/>
+                  </HBox>
+                  <Label text="{i18n>charge.receiver}" class="sapUiSmallMarginTop"/>
+                  <Text text="{pixReceiverName}"/>
+                  <Label text="{i18n>charge.key}" class="sapUiTinyMarginTop"/>
+                  <Text text="{pixKeyValue}"/>
+                  <Title text="{i18n>charge.howTo}" level="H5" class="sapUiSmallMarginTop sapUiTinyMarginBottom"/>
+                  <HBox alignItems="Center" class="sapUiTinyMarginBottom">
+                    <core:Icon src="sap-icon://copy" size="1.25rem" class="sapUiSmallMarginEnd"/>
+                    <Text text="{i18n>charge.step1}"/>
+                  </HBox>
+                  <HBox alignItems="Center" class="sapUiTinyMarginBottom">
+                    <core:Icon src="sap-icon://wallet" size="1.25rem" class="sapUiSmallMarginEnd"/>
+                    <Text text="{i18n>charge.step2}"/>
+                  </HBox>
+                  <HBox alignItems="Center">
+                    <core:Icon src="sap-icon://upload" size="1.25rem" class="sapUiSmallMarginEnd"/>
+                    <Text text="{i18n>charge.step3}"/>
+                  </HBox>
+                </VBox>
+              </FlexBox>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+
+      <uxap:ObjectPageSection id="secReceipt" titleUppercase="false" title="{i18n>charge.section.receipt}"
+        visible="{= ${status} !== 'CANCELLED' }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <MessageStrip id="rejectedStrip" type="Error" showIcon="true" class="sapUiSmallMarginBottom"
+                text="{parts: ['i18n>charge.rejected', 'rejectionReason'], formatter: '.formatMessage'}"
+                visible="{= ${status} === 'REJECTED' }"/>
+              <MessageStrip id="reportedStrip" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
+                text="{i18n>charge.reported}" visible="{= ${status} === 'REPORTED' }"/>
+              <MessageStrip type="Success" showIcon="true" class="sapUiSmallMarginBottom"
+                text="{i18n>charge.approved}" visible="{= ${status} === 'APPROVED' }"/>
+              <upload:UploadSet id="receiptSet" instantUpload="false" multiple="false"
+                uploadEnabled="{= !!${payable} }" uploadButtonInvisible="{= !${payable} }"
+                mediaTypes="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+                afterItemAdded=".onReceiptChosen" mediaTypeMismatch=".onWrongType"
+                noDataText="{i18n>receipt.none}" noDataDescription="{= ${payable} ? ${i18n>receipt.noneHint} : '' }"/>
+              <HBox justifyContent="End" class="sapUiSmallMarginTop" visible="{= !!${payable} }">
+                <Button id="btnInform" text="{i18n>charge.inform}" icon="sap-icon://paper-plane" type="Emphasized"
+                  enabled="{= !!${hasReceipt} || !${chargeDetailView>/requireReceipt} }" press=".onInform"/>
+              </HBox>
+              <Text text="{i18n>charge.informHint}" class="ftHint sapUiTinyMarginTop"
+                visible="{= !!${payable} &amp;&amp; !${hasReceipt} &amp;&amp; !!${chargeDetailView>/requireReceipt} }"/>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+    </uxap:sections>
+  </uxap:ObjectPageLayout>
+</mvc:View>

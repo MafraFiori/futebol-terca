@@ -1,0 +1,190 @@
+<!-- Detalhe do evento para o jogador (issue #15; seção 6.4). No cabeçalho: data
+     em destaque, minha resposta, barra de vagas e os botões Vou / Não vou com o
+     motivo quando estão desabilitados. Seções: Detalhes (SmartForm só leitura)
+     e Quem vai (AvatarGroup de goleiros e linha + SmartTable com a fila).
+     Meus convidados (#27): a lista dos que o jogador trouxe, com tirar, e o
+     botão "+ Levar convidado" (GuestDialog.fragment.xml). -->
+<mvc:View controllerName="futebol.player.controller.EventDetail"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core"
+  xmlns:smartForm="sap.ui.comp.smartform" xmlns:smartField="sap.ui.comp.smartfield"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <uxap:ObjectPageLayout id="page" upperCaseAnchorBar="false" useIconTabBar="false"
+    showTitleInHeaderContent="false" busyIndicatorDelay="200">
+    <uxap:headerTitle>
+      <uxap:ObjectPageDynamicHeaderTitle>
+        <uxap:breadcrumbs>
+          <Breadcrumbs>
+            <Link text="{i18n>route.agenda}" press=".onGoAgenda"/>
+          </Breadcrumbs>
+        </uxap:breadcrumbs>
+        <uxap:expandedHeading>
+          <Title text="{title}" wrapping="true"/>
+        </uxap:expandedHeading>
+        <uxap:snappedHeading>
+          <Title text="{title}" wrapping="true"/>
+        </uxap:snappedHeading>
+        <uxap:expandedContent>
+          <HBox alignItems="Center">
+            <core:Icon src="{= ${eventTypeIcon} || 'sap-icon://appointment' }" color="{= ${eventTypeColor} || 'Default' }" class="sapUiTinyMarginEnd"/>
+            <Text text="{eventTypeName}"/>
+          </HBox>
+        </uxap:expandedContent>
+        <uxap:snappedContent>
+          <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+        </uxap:snappedContent>
+      </uxap:ObjectPageDynamicHeaderTitle>
+    </uxap:headerTitle>
+    <uxap:headerContent>
+      <FlexBox wrap="Wrap" alignItems="Start">
+        <!-- Capa do evento (#25). -->
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= !!${hasCover} }">
+          <Image id="coverImage" src="{path: 'eventId', formatter: '.formatter.coverUrl'}" width="14rem" height="7.875rem"
+            mode="Background" backgroundSize="cover" class="ftCover" alt="{title}"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>event.when}"/>
+          <Title id="whenTitle" level="H3" wrapping="true"
+            text="{path: 'eventDate', type: 'sap.ui.model.odata.type.DateTime', formatOptions: {pattern: 'EEEE, d \'de\' MMMM', UTC: true}, constraints: {displayFormat: 'Date'}} · {path: 'startTime', type: 'sap.ui.model.odata.type.Time', formatOptions: {pattern: 'HH:mm'}}"/>
+          <Text text="{location}" visible="{= !!${location} }"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+          <Label text="{i18n>event.myAnswer}"/>
+          <ObjectStatus id="myStatus" text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+          <Text text="{i18n>event.queuePosition} {waitlistPosition}" visible="{= ${status} === 'WAITLIST' }"/>
+          <ObjectStatus text="{i18n>event.eventCancelled}" state="Error" icon="sap-icon://cancel"
+            visible="{= ${eventStatus} === 'CANCELLED' }" class="sapUiTinyMarginTop"/>
+        </VBox>
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" width="14rem">
+          <Label text="{i18n>event.spots}"/>
+          <!-- Amarela quando a vaga do jogador (na posição dele) acabou. -->
+          <ProgressIndicator id="spotsBar" visible="{= ${totalSlots} !== null }" percentValue="{slotsPercent}"
+            displayValue="{confirmedCount} / {totalSlots}"
+            state="{= ${confirmGoesToWaitlist} || ${spotsLeft} === 0 ? 'Warning' : 'None' }" displayOnly="true"/>
+          <Text id="spotsText" text="{parts: ['eventCategory', 'confirmedCount', 'totalSlots', 'spotsLeft', 'outfieldConfirmed', 'outfieldSlots', 'goalkeeperConfirmed', 'goalkeeperSlots'], formatter: '.spotsText'}"/>
+        </VBox>
+        <!-- #26: faixas de preço, estimativa do rateio ou "Gratuito"; e a faixa escolhida. -->
+        <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" width="18rem" visible="{= !!${priceInfo} }">
+          <Label text="{i18n>event.price}"/>
+          <Text id="priceInfo" text="{priceInfo}" wrapping="true"/>
+          <ObjectStatus text="{i18n>event.myTier} {priceTierName}" visible="{= !!${priceTierName} &amp;&amp; ${status} === 'CONFIRMED' }"
+            icon="sap-icon://tag" class="sapUiTinyMarginTop"/>
+        </VBox>
+        <VBox class="sapUiSmallMarginBottom" width="20rem">
+          <!-- #29: no dia, leva ao "Cheguei" e à lista de chegada. -->
+          <Button id="btnGameDay" text="{i18n>route.gameDay}" icon="sap-icon://soccer" type="Emphasized"
+            visible="{= !!${isGameDay} }" press=".onGameDay" class="sapUiTinyMarginBottom"/>
+          <!-- #32: lançar e conferir os gols. -->
+          <Button id="btnGoals" text="{i18n>goals.page}" icon="sap-icon://goal" press=".onGoals" class="sapUiTinyMarginBottom"
+            visible="{parts: ['eventCategory', 'eventStatus', 'eventDate'], formatter: '.formatter.hasGoals'}"/>
+          <HBox wrap="Wrap">
+            <Button id="btnGoing" icon="sap-icon://accept" type="Accept" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+              text="{= ${confirmGoesToWaitlist} ? ${i18n>agenda.joinWaitlist} : ${i18n>agenda.confirm} }"
+              enabled="{= !!${canConfirm} }" press=".onConfirm"/>
+            <Button id="btnNotGoing" icon="sap-icon://decline" type="Reject" text="{i18n>agenda.decline}"
+              enabled="{= !!${canDecline} }" press=".onDecline" class="sapUiTinyMarginBottom"/>
+          </HBox>
+          <Text id="presenceHint" wrapping="true" class="ftHint"
+            text="{parts: ['status', 'canConfirm', 'confirmHint', 'confirmGoesToWaitlist', 'canDecline', 'declineHint'], formatter: '.hint'}"/>
+          <Link id="detailGoCharges" text="{i18n>presence.goCharges}" visible="{= !!${paymentBlocked} }" press=".onGoCharges"/>
+        </VBox>
+      </FlexBox>
+    </uxap:headerContent>
+    <uxap:sections>
+      <uxap:ObjectPageSection title="{i18n>event.section.details}" titleUppercase="false">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <smartForm:SmartForm id="detailsForm" editable="false">
+              <smartForm:layout>
+                <smartForm:ColumnLayout columnsM="2" columnsL="3" columnsXL="3"/>
+              </smartForm:layout>
+              <smartForm:Group>
+                <smartForm:GroupElement><smartField:SmartField value="{eventDate}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{startTime}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{endTime}"/></smartForm:GroupElement>
+                <smartForm:GroupElement><smartField:SmartField value="{location}"/></smartForm:GroupElement>
+              </smartForm:Group>
+              <smartForm:Group>
+                <smartForm:GroupElement><smartField:SmartField value="{confirmationDeadline}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${eventCategory} === 'MATCH' }"><smartField:SmartField value="{outfieldSlots}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${eventCategory} === 'MATCH' }"><smartField:SmartField value="{goalkeeperSlots}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= ${eventCategory} !== 'MATCH' &amp;&amp; ${slots} !== null }"><smartField:SmartField value="{slots}"/></smartForm:GroupElement>
+                <smartForm:GroupElement visible="{= !!${description} }"><smartField:SmartField value="{description}"/></smartForm:GroupElement>
+              </smartForm:Group>
+            </smartForm:SmartForm>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <!-- Times (#31): depois de publicados. Não é a primeira seção porque só aparece
+           quando os times chegam, e a página abriria rolada na seguinte. -->
+      <uxap:ObjectPageSection id="teamsSection" title="{i18n>teams.section}" titleUppercase="false" visible="{= ${teams>/teams}.length > 0 }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <Button id="btnShareTeams" text="{i18n>teams.share}" icon="sap-icon://share-2" press=".onShareTeams" class="sapUiSmallMarginBottom"/>
+              <core:Fragment fragmentName="futebol.common.view.Teams" type="XML"/>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <uxap:ObjectPageSection id="whoSection" title="{i18n>event.section.who}" titleUppercase="false">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <FlexBox wrap="Wrap" alignItems="Start" class="sapUiSmallMarginBottom">
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom" visible="{= ${eventCategory} === 'MATCH' }">
+                  <Label text="{i18n>event.goalkeepers} ({detailView>/goalkeepers})"/>
+                  <f:AvatarGroup id="agGoalkeepers" groupType="Individual" avatarDisplaySize="S"/>
+                </VBox>
+                <VBox class="sapUiSmallMarginBottom">
+                  <Label text="{= ${eventCategory} === 'MATCH' ? ${i18n>event.outfield} : ${i18n>event.confirmedPeople} } ({detailView>/outfield})"/>
+                  <f:AvatarGroup id="agOutfield" groupType="Individual" avatarDisplaySize="S"/>
+                </VBox>
+              </FlexBox>
+              <smartTable:SmartTable id="stAttendees" entitySet="EventAttendees" tableType="ResponsiveTable"
+                useVariantManagement="false" useExportToExcel="false" enableAutoBinding="false"
+                header="{i18n>event.list}" showRowCount="true" demandPopin="true"
+                beforeRebindTable=".onBeforeRebindAttendees" requestAtLeastFields="playerNickname">
+                <Table growing="true" growingThreshold="40">
+                  <noData>
+                    <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                      title="{i18n>event.nobodyYet}" enableVerticalResponsiveness="true"/>
+                  </noData>
+                </Table>
+              </smartTable:SmartTable>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+      <uxap:ObjectPageSection id="guestsSection" title="{i18n>guests.section}" titleUppercase="false" visible="{= !!${guestRules} }">
+        <uxap:subSections>
+          <uxap:ObjectPageSubSection>
+            <VBox>
+              <MessageStrip id="guestRulesStrip" text="{guestRules}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
+              <List id="guestList" mode="Delete" delete=".onRemoveGuest" noDataText="{i18n>guests.none}"
+                items="{path: '/MyGuests', suspended: true, sorter: {path: 'name'}, templateShareable: false}">
+                <CustomListItem>
+                  <HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+                    <Avatar initials="{path: 'name', formatter: '.formatter.initials'}" displaySize="S" class="sapUiSmallMarginEnd"/>
+                    <VBox class="sapUiSmallMarginEnd">
+                      <Text text="{name}"/>
+                      <Text text="{= ${priceTierName} || ${position_text} }" class="ftHint"/>
+                    </VBox>
+                    <VBox>
+                      <ObjectStatus text="{status_text}" state="{path: 'statusCriticality', formatter: '.formatter.criticalityState'}" inverted="true"/>
+                      <Text text="{i18n>event.queuePosition} {waitlistPosition}"
+                        visible="{= ${status} === 'WAITLIST' }" class="ftHint"/>
+                    </VBox>
+                  </HBox>
+                </CustomListItem>
+              </List>
+              <Button id="btnAddGuest" text="{i18n>guests.add}" icon="sap-icon://add-employee" type="Emphasized"
+                enabled="{= ${guestsLeft} > 0 }" press=".onAddGuest" class="sapUiSmallMarginTop"/>
+              <Text id="guestHint" text="{guestHint}" visible="{= !!${guestHint} }" wrapping="true" class="ftHint sapUiTinyMarginTop"/>
+            </VBox>
+          </uxap:ObjectPageSubSection>
+        </uxap:subSections>
+      </uxap:ObjectPageSection>
+    </uxap:sections>
+  </uxap:ObjectPageLayout>
+</mvc:View>

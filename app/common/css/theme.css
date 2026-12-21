@@ -1,0 +1,332 @@
+/*
+ * Identidade visual (issue #8; seção 6.0.1): verde gramado sobre o tema Horizon.
+ * O Horizon usa variáveis CSS, então basta sobrescrever as de marca.
+ * ":root:root" tem especificidade maior que o ":root" do tema; sem isso, o CSS
+ * do tema, que carrega depois deste arquivo, venceria.
+ */
+:root:root {
+  /* Cor de destaque do grupo (#34): model/branding.js troca estas quatro. */
+  --ftAccent: #1B8A3A;
+  --ftAccentHover: #16752F;
+  --ftAccentActive: #125F26;
+  --ftAccentText: #FFFFFF;
+  --sapBrandColor: var(--ftAccent);
+  --sapHighlightColor: var(--ftAccent);
+  --sapSelectedColor: var(--ftAccent);
+  --sapActiveColor: var(--ftAccent);
+  --sapButton_Emphasized_Background: var(--ftAccent);
+  --sapButton_Emphasized_BorderColor: var(--ftAccent);
+  --sapButton_Emphasized_Hover_Background: var(--ftAccentHover);
+  --sapButton_Emphasized_Hover_BorderColor: var(--ftAccentHover);
+  --sapButton_Emphasized_Active_Background: var(--ftAccentActive);
+  --sapButton_Emphasized_Active_BorderColor: var(--ftAccentActive);
+  --sapButton_Emphasized_TextColor: var(--ftAccentText);
+  --sapButton_Emphasized_Hover_TextColor: var(--ftAccentText);
+  --sapButton_Emphasized_Active_TextColor: var(--ftAccentText);
+  --sapContent_FocusColor: var(--ftAccent);
+}
+
+/*
+ * Só no tema claro: links, item selecionado do menu e título também em verde.
+ * No escuro, o verde-escuro sobre fundo escuro ficaria ilegível; lá vale o
+ * padrão do Horizon. O UI5 põe a classe sapUiTheme-<tema> no <html>.
+ */
+html.sapUiTheme-sap_horizon:root {
+  --sapLinkColor: var(--ftAccentHover);
+  --sapLink_Hover_Color: var(--ftAccentActive);
+  --sapLink_Active_Color: var(--ftAccentActive);
+  --sapList_SelectionBorderColor: var(--ftAccent);
+  --sapList_SelectionBackgroundColor: color-mix(in srgb, var(--ftAccent) 9%, white);
+  --sapList_Hover_SelectionBackground: color-mix(in srgb, var(--ftAccent) 15%, white);
+}
+
+/* Título do ToolHeader sem quebrar em telas estreitas. */
+.ftAppTitle {
+  font-weight: bold;
+}
+
+html.sapUiTheme-sap_horizon .ftAppTitle {
+  color: var(--ftAccentHover);
+}
+
+/* ---------- Telas públicas: login, esqueci a senha, redefinir, convite (#9) ---------- */
+
+/* Fundo de gramado: faixas de corte claras e escuras sobre um gradiente verde. */
+.sapMPage.ftAuthPage > section {
+  background-color: #1B8A3A;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 4rem, transparent 4rem 8rem),
+    radial-gradient(circle at 50% 0%, #2FAE52 0%, #1B8A3A 45%, #0E5A24 100%);
+}
+
+.ftAuthCenter {
+  min-height: 100%;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.ftAuthCard {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.ftAuthBody {
+  padding: 0 1rem 1rem;
+  box-sizing: border-box;
+}
+
+.ftAuthLink {
+  align-self: center;
+}
+
+/* No celular o card ocupa a tela inteira (seção 6.2). */
+@media (max-width: 599px) {
+  .ftAuthCenter {
+    padding: 0;
+    align-items: stretch !important;
+  }
+
+  .ftAuthCard {
+    max-width: none;
+    min-height: 100%;
+    border-radius: 0;
+  }
+}
+
+/* Senha temporária (#13): grande e monoespaçada, para ditar ou copiar sem confusão. */
+.ftTempPassword.sapMText {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+/* Motivo de um botão desabilitado ou o que vai acontecer ao clicar (#15). */
+.ftHint.sapMText {
+  color: var(--sapContent_LabelColor);
+  font-size: var(--sapFontSmallSize);
+  margin-top: 0.25rem;
+}
+
+/* Card "Próximo jogo" vazio (#16): a mensagem ocupa a largura do card, centralizada. */
+.ftNoGame.sapMIllustratedMessage {
+  width: 100%;
+}
+
+/* Card do PIX no detalhe da cobrança (#19): QR e copia e cola lado a lado no
+   computador, um embaixo do outro no celular. */
+.ftPixCard > .sapMFlexItem:last-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+/* Prévia do comprovante no app admin (#20): a foto inteira, sem cortar. */
+.ftReceipt {
+  object-fit: contain;
+  object-position: left top;
+  cursor: zoom-in;
+  max-width: 40rem;
+}
+
+/* Aprovar / Rejeitar no rodapé do detalhe: alvo grande, também no celular. */
+.ftBigButton.sapMBtn {
+  min-width: 8rem;
+}
+
+/* Caixa (#21): valores do saldo um pouco maiores que o texto comum. */
+.ftBalanceValue .sapMObjectNumberText {
+  font-size: 1.25rem;
+}
+
+/* Votação (#22): cartões da cédula, estrelas grandes e o troféu do craque. */
+.ftBallot {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-bottom: 5rem; /* o rodapé flutuante (Enviar votos) não cobre o último cartão */
+}
+.ftBallotList .ftBallotCard {
+  background: var(--sapTile_Background);
+  border-radius: 0.75rem;
+  box-shadow: var(--sapContent_Shadow0);
+  margin-bottom: 0.5rem;
+}
+.ftBallotName {
+  flex: 1 1 8rem;
+  min-width: 8rem;
+}
+.ftBallotActions {
+  flex-wrap: nowrap;
+}
+.ftMvpButton[data-mvp="on"] .sapMBtnInner {
+  background: var(--sapButton_Attention_Background);
+  color: var(--sapButton_Attention_TextColor);
+}
+.ftVotingHint {
+  color: var(--sapContent_LabelColor);
+}
+
+/* Painel do admin (#24) */
+.ftDashWhen {
+  font-size: var(--sapFontLargeSize);
+  font-weight: bold;
+}
+.ftDashRank {
+  min-width: 1.75rem;
+  font-weight: bold;
+  color: var(--sapContent_LabelColor);
+}
+.ftDashName {
+  font-weight: bold;
+}
+.ftDashChart {
+  background: var(--sapGroup_ContentBackground);
+  border-radius: var(--sapElement_BorderCornerRadius);
+  padding: 0.5rem;
+}
+
+/* Capa do evento (#25): no cabeçalho do detalhe (admin) e no detalhe do jogador. */
+.ftCover {
+  border-radius: 0.5rem;
+}
+
+/* Dia do jogo (#29): "Cheguei" grande, fácil de tocar na quadra. */
+.ftGameDay {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+.ftArrivedButton.sapMBtn,
+.ftArrivedButton .sapMBtnInner {
+  height: 4.5rem;
+}
+.ftArrivedButton .sapMBtnInner {
+  border-radius: 1rem;
+}
+.ftArrivedButton .sapMBtnInner {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+.ftArrivedButton .sapMBtnContent,
+.ftArrivedButton .sapMBtnIcon {
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.ftArrivalName {
+  flex: 1 1 11rem;
+  min-width: 11rem;
+}
+
+/* Times (#31): colunas lado a lado, uma embaixo da outra no celular; a faixa do
+   topo é a cor do colete (nome livre da configuração; as conhecidas têm cor). */
+.ftGameDay .ftTeamsBox {
+  margin-bottom: 1rem;
+}
+.ftTeams {
+  gap: 0.75rem;
+  align-content: flex-start;
+}
+/* Escolhido para a troca. */
+.ftTeam .ftSwapIcon {
+  color: var(--sapInformativeElementColor);
+}
+.ftTeam li .ftTeamMember {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ftTeams > .sapMFlexItem {
+  flex: 1 1 13rem;
+  min-width: 13rem;
+  margin: 0;
+}
+.ftTeam {
+  --ftBib: var(--sapNeutralBorderColor);
+  box-sizing: border-box;
+  background: var(--sapTile_Background);
+  border: 1px solid var(--sapGroup_ContentBorderColor);
+  border-top: 0.5rem solid var(--ftBib);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.ftTeam[data-mine="on"] {
+  box-shadow: 0 0 0 2px var(--sapPositiveElementColor);
+}
+.ftTeam[data-bib="laranja"] { --ftBib: #F57C00; }
+.ftTeam[data-bib="verde"] { --ftBib: #2E9E4F; }
+.ftTeam[data-bib="azul"] { --ftBib: #1E6FD9; }
+.ftTeam[data-bib="vermelho"] { --ftBib: #D32F2F; }
+.ftTeam[data-bib="amarelo"] { --ftBib: #F9C513; }
+.ftTeam[data-bib="preto"] { --ftBib: #2B2B2B; }
+.ftTeam[data-bib="branco"] { --ftBib: #F2F2F2; }
+.ftTeam[data-bib="roxo"] { --ftBib: #7B3FB5; }
+.ftTeam[data-bib="rosa"] { --ftBib: #E85A9B; }
+.ftTeam[data-bib="cinza"] { --ftBib: #8A8F94; }
+.ftTeamHeader {
+  padding: 0.5rem 1rem 0;
+}
+.ftTeamHint.sapMText {
+  padding: 0 1rem 0.25rem;
+}
+/* A barra da troca acompanha a rolagem: no celular os times ficam um embaixo do outro. */
+.ftSwapBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  background: var(--sapInformationBackground);
+  border-radius: 0.5rem;
+}
+
+/* Gols (#32): mesma largura da votação; avatares do time para a assistência. */
+.ftGoals {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+@media (max-width: 599px) {
+  .ftGoals {
+    padding: 0 0.75rem; /* no celular, a Page não dá margem lateral */
+  }
+}
+.ftAssists {
+  gap: 0.5rem 0.25rem;
+  margin-top: 0.5rem;
+}
+.ftAssist {
+  padding: 0.25rem 0;
+  border-radius: 0.5rem;
+  border: 2px solid transparent;
+}
+.ftAssist[data-on="on"] {
+  border-color: var(--sapPositiveElementColor);
+  background: var(--sapSuccessBackground);
+}
+
+/* Rankings (#33): pódio com o campeão no meio e mais alto. */
+.ftNumber {
+  min-width: 5rem;
+}
+.ftPodium {
+  gap: 0.5rem;
+  padding: 1rem 0;
+}
+.ftPodium > .sapMFlexItem {
+  flex: 1 1 0;
+  max-width: 13rem;
+  min-width: 0;
+  margin: 0;
+}
+.ftPodiumCard {
+  --ftMedal: #B87333;
+  box-sizing: border-box;
+  padding: 0.75rem 0.5rem;
+  background: var(--sapTile_Background);
+  border: 1px solid var(--sapGroup_ContentBorderColor);
+  border-top: 0.375rem solid var(--ftMedal);
+  border-radius: 0.5rem;
+}
+.ftPodiumCard[data-place="1"] { --ftMedal: #D4A017; padding: 1.25rem 0.5rem; }
+.ftPodiumCard[data-place="2"] { --ftMedal: #9AA3AB; }
+.ftPodiumCard .sapMTitle {
+  max-width: 100%;
+}

@@ -1,0 +1,18 @@
+<!-- Contestar um gol (issue #32): o motivo é obrigatório. Modelo "post". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="disputeDialog" title="{i18n>goals.disputeTitle}" contentWidth="26rem">
+    <VBox class="sapUiSmallMargin">
+      <Text text="{post>/dispute/text}" wrapping="true" class="sapUiTinyMarginBottom"/>
+      <Label text="{i18n>goals.reason}" required="true" labelFor="disputeReason"/>
+      <TextArea id="disputeReason" value="{post>/dispute/reason}" valueLiveUpdate="true" maxLength="200" showExceededText="true" rows="3" width="100%"
+        placeholder="{i18n>goals.reasonHint}"/>
+    </VBox>
+    <beginButton>
+      <Button id="btnDisputeSave" text="{i18n>goals.dispute}" type="Emphasized" press=".onDisputeSave"
+        enabled="{= ${post>/dispute/reason}.trim().length > 0 &amp;&amp; ${post>/dispute/reason}.length &lt;= 200 }"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onDisputeCancel"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

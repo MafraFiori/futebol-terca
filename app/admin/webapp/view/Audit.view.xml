@@ -1,0 +1,49 @@
+<!-- Auditoria (issue #44; seção 7): tudo o que os admins e o sistema fizeram. Só
+     leitura: filtros (ação, quem, período), tabela do mais recente para o mais
+     antigo, e os detalhes num Dialog ao tocar na linha. -->
+<mvc:View controllerName="futebol.admin.controller.Audit"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f"
+  xmlns:smartFilterBar="sap.ui.comp.smartfilterbar"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" fitContent="true" headerExpanded="{= !${device>/system/phone} }">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="{i18n>route.audit}" level="H2"/>
+        </f:heading>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <smartFilterBar:SmartFilterBar id="sfbAudit" entitySet="AuditEntries"
+          persistencyKey="futebol.admin.audit.filter" useToolbar="false"
+          showClearOnFB="true" liveMode="{device>/system/phone}" clear=".onClearFilters">
+          <smartFilterBar:controlConfiguration>
+            <smartFilterBar:ControlConfiguration key="period" groupId="_BASIC" label="{i18n>audit.period}"
+              visibleInAdvancedArea="true" index="30">
+              <smartFilterBar:customControl>
+                <DateRangeSelection id="periodFilter" displayFormat="dd/MM/yyyy" change=".onPeriodChange"/>
+              </smartFilterBar:customControl>
+            </smartFilterBar:ControlConfiguration>
+          </smartFilterBar:controlConfiguration>
+        </smartFilterBar:SmartFilterBar>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <smartTable:SmartTable id="stAudit" entitySet="AuditEntries" smartFilterId="sfbAudit"
+        tableType="ResponsiveTable" useVariantManagement="false" useExportToExcel="true"
+        enableAutoBinding="true" header="{i18n>audit.title}" showRowCount="true" demandPopin="true"
+        requestAtLeastFields="ID,createdAt,authorName,action,recordName,detailsText"
+        beforeRebindTable=".onBeforeRebind" class="sapUiResponsiveContentPadding">
+        <Table id="tblAudit" growing="true" growingThreshold="30" growingScrollToLoad="true"
+          sticky="ColumnHeaders,HeaderToolbar" itemPress=".onItemPress" updateFinished=".onUpdateFinished">
+          <noData>
+            <IllustratedMessage illustrationType="sapIllus-NoSearchResults" title="{i18n>audit.empty}"
+              description="{i18n>audit.emptyHint}" enableVerticalResponsiveness="true"/>
+          </noData>
+        </Table>
+      </smartTable:SmartTable>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

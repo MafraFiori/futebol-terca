@@ -1,0 +1,53 @@
+<!-- Criar grupo (multi-grupo, #50; seção 11.5). Abre sozinha para quem ainda não
+     está em nenhum grupo (guard), sem menu. São três campos sem entidade por trás
+     (o grupo nasce pela action createGroup), então formulário simples do sap.m,
+     no mesmo card das telas públicas. -->
+<mvc:View controllerName="futebol.player.controller.CreateGroup"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:core="sap.ui.core">
+  <Page showHeader="false" backgroundDesign="Transparent" class="ftAuthPage">
+    <FlexBox justifyContent="Center" alignItems="Center" class="ftAuthCenter">
+      <f:Card class="ftAuthCard">
+        <f:header>
+          <card:Header title="{i18n>createGroup.title}" subtitle="{= ${session>/hasGroup} ? ${i18n>createGroup.subtitleMore} : ${i18n>createGroup.subtitle} }" iconSrc="sap-icon://group" iconDisplayShape="Circle"/>
+        </f:header>
+        <f:content>
+          <VBox class="ftAuthBody" width="100%">
+            <!-- Convites para esta conta (#51): entrar num grupo que já existe. -->
+            <VBox visible="{= ${newGroup>/invitations}.length > 0 }" width="100%" class="sapUiSmallMarginBottom">
+              <Title text="{i18n>createGroup.invitations}" level="H3"/>
+              <List items="{newGroup>/invitations}" showSeparators="Inner" backgroundDesign="Transparent">
+                <CustomListItem>
+                  <HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginTopBottom">
+                    <Text text="{newGroup>groupName}"/>
+                    <Button text="{i18n>createGroup.join}" type="Emphasized" press=".onJoin"/>
+                  </HBox>
+                </CustomListItem>
+              </List>
+              <Text text="{i18n>createGroup.orCreate}" class="sapUiSmallMarginTop"/>
+            </VBox>
+            <Text text="{i18n>createGroup.intro}" class="sapUiSmallMarginBottom" visible="{= !${newGroup>/invitations}.length }"/>
+            <Label text="{i18n>createGroup.name}" labelFor="groupName" required="true"/>
+            <Input id="groupName" value="{newGroup>/name}" maxLength="60" placeholder="{i18n>createGroup.namePlaceholder}" submit=".onCreate"/>
+            <Label text="{i18n>createGroup.weekday}" labelFor="weekday" class="sapUiSmallMarginTop"/>
+            <Select id="weekday" selectedKey="{newGroup>/weekday}" width="100%">
+              <core:Item key="1" text="{i18n>weekday.1}"/>
+              <core:Item key="2" text="{i18n>weekday.2}"/>
+              <core:Item key="3" text="{i18n>weekday.3}"/>
+              <core:Item key="4" text="{i18n>weekday.4}"/>
+              <core:Item key="5" text="{i18n>weekday.5}"/>
+              <core:Item key="6" text="{i18n>weekday.6}"/>
+              <core:Item key="7" text="{i18n>weekday.7}"/>
+            </Select>
+            <Label text="{i18n>createGroup.time}" labelFor="time" class="sapUiSmallMarginTop"/>
+            <TimePicker id="time" value="{newGroup>/time}" valueFormat="HH:mm" displayFormat="HH:mm" width="100%"/>
+            <Text text="{i18n>createGroup.after}" class="sapUiSmallMarginTop"/>
+            <Button text="{i18n>createGroup.submit}" type="Emphasized" width="100%" press=".onCreate" class="sapUiSmallMarginTop"/>
+            <Link text="{i18n>createGroup.logout}" press=".onLogout" class="sapUiSmallMarginTop ftAuthLink" visible="{= !${session>/hasGroup} }"/>
+            <Link text="{i18n>profile.deleteAccount}" press=".onOpenDeleteAccount" class="sapUiSmallMarginTop ftAuthLink" visible="{= !${session>/hasGroup} }"/>
+            <Link text="{i18n>createGroup.back}" press=".onBack" class="sapUiSmallMarginTop ftAuthLink" visible="{= !!${session>/hasGroup} }"/>
+          </VBox>
+        </f:content>
+      </f:Card>
+    </FlexBox>
+  </Page>
+</mvc:View>

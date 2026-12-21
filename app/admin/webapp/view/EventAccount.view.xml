@@ -1,0 +1,95 @@
+<!-- Prestação de contas do evento (issue #28; seção 7.0.1): arrecadado
+     (cobranças aprovadas) x custo real (despesas do caixa ligadas ao evento)
+     = sobra ou falta. Lança despesa ali mesmo, já com o evento, e copia ou
+     manda no WhatsApp o resumo pronto (só totais, sem nomes). A página liga
+     em /Events(id); os números são campos calculados do evento. -->
+<mvc:View controllerName="futebol.admin.controller.EventAccount"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+  xmlns:smartTable="sap.ui.comp.smarttable"
+  height="100%">
+  <f:DynamicPage id="page" busyIndicatorDelay="200">
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:breadcrumbs>
+          <Breadcrumbs>
+            <Link text="{i18n>route.events}" press=".onGoEvents"/>
+            <Link text="{title}" press=".onGoEvent"/>
+          </Breadcrumbs>
+        </f:breadcrumbs>
+        <f:heading>
+          <Title text="{i18n>account.title}: {title}" level="H2" wrapping="true"/>
+        </f:heading>
+        <f:actions>
+          <Button id="btnCopyAccount" text="{i18n>account.copy}" icon="sap-icon://copy" press=".onCopy"/>
+          <Button id="btnShareAccount" text="{i18n>account.share}" icon="sap-icon://share-2" press=".onShare"/>
+          <Button id="btnAccountSplit" text="{i18n>split.action}" icon="sap-icon://split"
+            visible="{= ${eventCategory} === 'SOCIAL' &amp;&amp; ${chargeMode} === 'SPLIT' &amp;&amp; ${paymentTiming} === 'AFTER' &amp;&amp; !${splitAmount} &amp;&amp; (${status} === 'CLOSED' || ${status} === 'COMPLETED') }"
+            press=".onSplitCosts"/>
+          <Button id="btnAccountExpense" text="{i18n>cashflow.newExpense}" icon="sap-icon://add" type="Emphasized"
+            press=".onNewExpense" visible="{= ${status} !== 'CANCELLED' }"/>
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
+    <f:header>
+      <f:DynamicPageHeader pinnable="false">
+        <FlexBox wrap="Wrap" alignItems="Start">
+          <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+            <Label text="{i18n>account.income}"/>
+            <ObjectNumber id="accIncome" number="{path: 'accountIncome', formatter: '.money'}" emphasized="true" state="Success"/>
+            <Text text="{i18n>account.payments} {accountPaid}" class="ftHint"/>
+          </VBox>
+          <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+            <Label text="{i18n>account.expenses}"/>
+            <ObjectNumber id="accExpenses" number="{path: 'accountExpenses', formatter: '.money'}" emphasized="true" state="Error"/>
+          </VBox>
+          <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+            <Label text="{i18n>account.balance}"/>
+            <ObjectNumber id="accBalance" number="{path: 'accountBalance', formatter: '.money'}" emphasized="true"
+              state="{path: 'accountCriticality', formatter: '.formatter.criticalityState'}"/>
+            <ObjectStatus id="accResult" text="{accountResult}" inverted="true"
+              state="{path: 'accountCriticality', formatter: '.formatter.criticalityState'}"/>
+          </VBox>
+          <VBox class="sapUiMediumMarginEnd sapUiSmallMarginBottom" visible="{= ${accountOpen} > 0 }">
+            <Label text="{i18n>account.receivable}"/>
+            <ObjectNumber id="accReceivable" number="{path: 'accountReceivable', formatter: '.money'}" emphasized="true" state="Warning"/>
+            <Text text="{i18n>account.openCharges} {accountOpen}" class="ftHint"/>
+          </VBox>
+          <VBox class="sapUiSmallMarginBottom" visible="{= ${accountOpen} > 0 }">
+            <Label text="{i18n>account.projected}"/>
+            <ObjectNumber id="accProjected" number="{path: 'accountProjected', formatter: '.money'}"/>
+          </VBox>
+        </FlexBox>
+      </f:DynamicPageHeader>
+    </f:header>
+    <f:content>
+      <VBox>
+        <MessageStrip id="accAvailable" text="{accountAvailable}" visible="{= !!${accountAvailable} }" type="Success" showIcon="true" class="sapUiSmallMarginBottom"/>
+        <MessageStrip text="{i18n>account.hint}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
+        <smartTable:SmartTable id="stAccountExpenses" entitySet="Expenses" tableType="ResponsiveTable"
+          useVariantManagement="false" useExportToExcel="true" enableAutoBinding="false"
+          header="{i18n>account.expenseList}" showRowCount="true" demandPopin="true" useInfoToolbar="Off"
+          beforeRebindTable=".onBeforeRebindExpenses" ignoredFields="eventTitle,event_ID,cashMonth"
+          requestAtLeastFields="ID,description,amount">
+          <Table growing="true" growingThreshold="40">
+            <noData>
+              <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                title="{i18n>account.noExpenses}" description="{i18n>account.noExpensesHint}" enableVerticalResponsiveness="true"/>
+            </noData>
+          </Table>
+        </smartTable:SmartTable>
+        <smartTable:SmartTable id="stAccountCharges" entitySet="Charges" tableType="ResponsiveTable"
+          useVariantManagement="false" useExportToExcel="true" enableAutoBinding="false" class="sapUiMediumMarginTop"
+          header="{i18n>account.chargeList}" showRowCount="true" demandPopin="true" useInfoToolbar="Off"
+          beforeRebindTable=".onBeforeRebindCharges" ignoredFields="eventTitle"
+          requestAtLeastFields="ID,playerName,amount,status">
+          <Table growing="true" growingThreshold="40">
+            <noData>
+              <IllustratedMessage illustrationType="sapIllus-NoEntries" illustrationSize="Dot"
+                title="{i18n>account.noCharges}" enableVerticalResponsiveness="true"/>
+            </noData>
+          </Table>
+        </smartTable:SmartTable>
+      </VBox>
+    </f:content>
+  </f:DynamicPage>
+</mvc:View>

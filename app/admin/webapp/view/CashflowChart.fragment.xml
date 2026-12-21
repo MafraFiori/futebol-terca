@@ -1,0 +1,11 @@
+<!-- Entradas x saídas por mês (issue #21). Colunas lado a lado; o filtro da
+     página (evento, mês) vale aqui também. O banco soma: CashflowEntries é
+     agregável (srv/annotations/cashflow.cds). -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:smartChart="sap.ui.comp.smartchart">
+  <smartChart:SmartChart id="scCashflow" entitySet="CashflowEntries" smartFilterId="sfbCashflow"
+    enableAutoBinding="true" chartType="column" header="{i18n>cashflow.chart}" height="22rem"
+    useVariantManagement="false" useChartPersonalisation="false" showFullScreenButton="true"
+    showDrillButtons="false" showDrillBreadcrumbs="false" showDetailsButton="false"
+    showSemanticNavigationButton="false" showDownloadButton="false" showChartTypeSelectionButton="false"
+    showLegendButton="true" noData="{i18n>cashflow.chartEmpty}"/>
+</core:FragmentDefinition>

@@ -1,0 +1,53 @@
+# Backup diário do banco (issue #37; seção 9.5). O dump é restaurado num Postgres
+# descartável para provar que funciona, criptografado com GPG e guardado 30 dias
+# como artifact.
+#
+# ATENÇÃO: o repositório é público, então qualquer conta do GitHub consegue baixar
+# o artifact. A única proteção dos dados (CPF, e-mail) é a BACKUP_PASSPHRASE: use
+# uma senha aleatória longa (README, "Backup e renovação do banco").
+name: Backup
+
+on:
+  schedule:
+    - cron: '23 8 * * *' # 05h23 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banco # nunca junto com a renovação
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Conferir os secrets
+        id: config
+        run: |
+          if [ -z "$RENDER_API_KEY" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Secrets RENDER_API_KEY e BACKUP_PASSPHRASE não configurados: SEM BACKUP"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ok
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ok
+        with:
+          node-version: 24
+      - name: Dump, teste de restauração e criptografia
+        if: steps.config.outputs.ok
+        run: node scripts/render-db.js backup "futebol-$(date -u +%Y%m%d-%H%M).dump.gpg"
+      - uses: actions/upload-artifact@v4
+        if: steps.config.outputs.ok
+        with:
+          name: backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: '*.dump.gpg'
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

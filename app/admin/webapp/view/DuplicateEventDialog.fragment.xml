@@ -1,0 +1,18 @@
+<!-- Duplicar (issue #25): a cópia nasce rascunho na data escolhida, com os prazos
+     deslocados e as faixas de preço; o padrão é uma semana depois. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="duplicateDialog" title="{i18n>event.duplicate}" contentWidth="24rem" stretch="{device>/system/phone}">
+    <VBox class="sapUiSmallMargin">
+      <Label text="{i18n>event.duplicateDate}" labelFor="duplicateDate" required="true"/>
+      <DatePicker id="duplicateDate" value="{detailView>/duplicateDate}" valueFormat="yyyy-MM-dd" displayFormat="medium" width="100%"/>
+      <Text text="{i18n>event.duplicateHint}" class="sapUiSmallMarginTop"/>
+    </VBox>
+    <beginButton>
+      <Button id="btnConfirmDuplicate" text="{i18n>event.duplicate}" type="Emphasized"
+        enabled="{= !!${detailView>/duplicateDate} }" press=".onConfirmDuplicate"/>
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>action.cancel}" press=".onCloseDuplicate"/>
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

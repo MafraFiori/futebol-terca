@@ -1,0 +1,16 @@
+<!-- Ratear custo depois do evento (issue #39): divide o gasto real. Modelo "split". -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="splitDialog" title="{i18n>split.action}" contentWidth="26rem">
+    <VBox class="sapUiSmallMargin">
+      <Text text="{split>/intro}" wrapping="true" class="sapUiSmallMarginBottom"/>
+      <Label text="{i18n>split.total}" required="true" labelFor="splitTotal"/>
+      <Input id="splitTotal" description="R$" fieldWidth="60%" valueLiveUpdate="true"
+        value="{path: 'split>/totalCost', type: 'sap.ui.model.type.Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 2}, constraints: {minimum: 0}}"/>
+      <Text text="{split>/hint}" wrapping="true" class="ftHint"/>
+    </VBox>
+    <beginButton>
+      <Button id="btnSplitSave" text="{i18n>split.action}" type="Emphasized" enabled="{= Number(${split>/totalCost}) > 0 }" press=".onSplitSave"/>
+    </beginButton>
+    <endButton><Button text="{i18n>action.cancel}" press=".onSplitCancel"/></endButton>
+  </Dialog>
+</core:FragmentDefinition>
