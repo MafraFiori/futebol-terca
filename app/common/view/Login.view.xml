@@ -26,6 +26,7 @@
             <Button text="{i18n>auth.login.submit}" type="Emphasized" width="100%" press=".onLogin" class="sapUiSmallMarginTop"/>
             <Link text="{i18n>auth.login.forgot}" press=".onGoForgot" class="sapUiSmallMarginTop ftAuthLink"/>
             <Link text="{i18n>auth.login.signUp}" press=".onGoSignUp" class="sapUiTinyMarginTop ftAuthLink"/>
+            <Link text="{i18n>auth.privacy}" href="/privacidade" target="_blank" class="sapUiTinyMarginTop ftAuthLink"/>
           </VBox>
         </f:content>
       </f:Card>

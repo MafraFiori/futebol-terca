@@ -44,6 +44,7 @@
             <Text text="{i18n>auth.passwordRule}" class="sapUiTinyMarginTop"/>
             <Button text="{i18n>auth.signUp.submit}" type="Emphasized" width="100%" press=".onSignUp" class="sapUiSmallMarginTop"/>
             <Link text="{i18n>auth.signUp.haveAccount}" press=".onGoLogin" class="sapUiSmallMarginTop ftAuthLink"/>
+            <Link text="{i18n>auth.privacy}" href="/privacidade" target="_blank" class="sapUiTinyMarginTop ftAuthLink"/>
           </VBox>
         </f:content>
       </f:Card>

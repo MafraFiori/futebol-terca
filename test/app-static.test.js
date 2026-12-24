@@ -51,3 +51,13 @@ test("GET /health: 200 com o banco no ar, sem cache", async () => {
   expect(res.data).toEqual({ status: "ok" });
   expect(res.headers["cache-control"]).toBe("no-store");
 });
+
+test("GET /privacidade: política de privacidade pública, sem login e sem script", async () => {
+  const res = await GET("/privacidade");
+  expect(res.status).toBe(200);
+  expect(res.headers["content-type"]).toMatch(/text\/html/);
+  expect(res.headers["cache-control"]).toBe("no-cache");
+  expect(res.data).toContain("Política de privacidade");
+  expect(res.data).toContain("LGPD");
+  expect(res.data).not.toMatch(/<script/);
+});

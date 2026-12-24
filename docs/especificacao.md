@@ -1471,6 +1471,7 @@ Como só pode existir **um** banco free ativo por workspace, a troca é sequenci
 - Senhas com bcrypt (custo 12); tokens de convite/reset armazenados como hash.
 - Comprovantes visíveis só para o dono e para admins.
 - HTTPS (nativo no Render), cookies `Secure`, `helmet`, rate limit, auditoria de ações de admin.
+- **Política de privacidade pública** em `/privacidade` (`app/common/privacidade.html`, estática, sem login e sem script): quais dados, finalidade, base legal, quem vê, terceiros (Render, Gmail, GitHub, CDN do UI5), retenção e como exercer os direitos pelo app. O login, o cadastro e o convite têm o link, e o Google exige esse endereço para publicar o app OAuth do e-mail (#7). Ao mudar o texto, atualizar a data no topo.
 
 ### 10.3 Roadmap sugerido
 | Sprint | Entregas |

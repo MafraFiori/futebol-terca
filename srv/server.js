@@ -216,6 +216,12 @@ function serveApps(app) {
   for (const [path, dir] of Object.entries(APPS)) {
     app.use(path, express.static(join(cds.root, dir), { setHeaders: staticHeaders }));
   }
+  // Política de privacidade pública, sem login: link do aceite da LGPD e da tela
+  // de consentimento do Google (#7). Endereço curto, igual em dev e produção.
+  app.get('/privacidade', (_req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(join(cds.root, 'app/common/privacidade.html'));
+  });
   // Em produção a raiz abre o app do jogador. Em dev fica a página do CAP, que lista os serviços.
   if (cds.env.production) app.get('/', (_req, res) => res.redirect('/player/'));
 }

@@ -39,6 +39,7 @@
               </smartForm:SmartForm>
               <Button text="{= ${invite>/hasAccount} ? ${i18n>auth.invite.submitAccount} : ${i18n>auth.invite.submit} }" type="Emphasized" width="100%" press=".onAccept" class="sapUiSmallMarginTop"/>
               <Link text="{i18n>auth.login.forgot}" press=".onGoForgot" visible="{invite>/hasAccount}" class="sapUiSmallMarginTop ftAuthLink"/>
+              <Link text="{i18n>auth.privacy}" href="/privacidade" target="_blank" class="sapUiTinyMarginTop ftAuthLink"/>
             </VBox>
           </VBox>
         </f:content>
