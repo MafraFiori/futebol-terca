@@ -45,7 +45,7 @@ Em desenvolvimento, `MAIL_PROVIDER=console` só mostra os e-mails no log. Para e
 
 1. No [Google Cloud Console](https://console.cloud.google.com/), entre com a conta do grupo e crie um projeto.
 2. **APIs e serviços → Biblioteca:** ative a **Gmail API**.
-3. **Tela de consentimento OAuth:** tipo *Externo*, com a própria conta do grupo como usuária de teste. Depois clique em **Publicar app** para ficar *Em produção*. Em *Teste*, o refresh token expira em 7 dias.
+3. **Tela de consentimento OAuth** (Google Auth Platform): tipo *Externo*. Em **Branding**, preencha a página inicial (`https://<seu-serviço>.onrender.com`) e a política de privacidade (`https://<seu-serviço>.onrender.com/privacidade`), sem logotipo (logo exige verificação). Depois, em **Público**, clique em **Publicar app** para ficar *Em produção*: sem os dois links o botão fica bloqueado, e em *Teste* o Google só aceita os usuários de teste e o refresh token expira em 7 dias.
 4. **Credenciais → Criar credenciais → ID do cliente OAuth:** tipo *Aplicativo da Web*, com o URI de redirecionamento `https://developers.google.com/oauthplayground`. Guarde o *client ID* e o *client secret*.
 5. No [OAuth Playground](https://developers.google.com/oauthplayground): na engrenagem, marque *Use your own OAuth credentials* e cole o ID e o segredo. Autorize o escopo `https://www.googleapis.com/auth/gmail.send` com a conta do grupo e clique em *Exchange authorization code for tokens*. Copie o **refresh token**.
 6. No Render (ou no `.env` para testar localmente): `MAIL_PROVIDER=gmail`, `MAIL_FROM`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN`.
