@@ -1,5 +1,5 @@
 # futebol-terca
-App para organizar o futebol de terça (SAP CAP + UI5 freestyle)
+**Dez ou Dois**: app para organizar a pelada do seu grupo (SAP CAP + UI5 freestyle)
 
 ## Rodar localmente
 

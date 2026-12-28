@@ -45,7 +45,7 @@ services:
         sync: false
       - key: MAIL_PROVIDER
         value: gmail
-      - key: MAIL_FROM # ex.: Futebol de Terça <futeboldeterca.xxx@gmail.com>
+      - key: MAIL_FROM # ex.: Dez ou Dois <futeboldeterca.xxx@gmail.com>
         sync: false
       - key: GMAIL_CLIENT_ID
         sync: false

@@ -18,7 +18,7 @@ import { currentGroup } from './group-scope.js';
 const { SELECT, UPDATE, INSERT } = cds.ql;
 
 /** Marca do app: telas públicas e e-mails da conta (senha, confirmação de e-mail). */
-export const APP_BRAND = Object.freeze({ groupName: 'Futebol de Terça', accentColor: '#1B8A3A' });
+export const APP_BRAND = Object.freeze({ groupName: 'Dez ou Dois', accentColor: '#1B8A3A' });
 
 export async function branding(_req, res) {
   res.set('Cache-Control', 'no-cache');
