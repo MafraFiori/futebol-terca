@@ -717,6 +717,12 @@ Exibido com 1 casa decimal e em estrelas (0–5).
 **Tema e identidade**
 - Tema **SAP Horizon** (`sap_horizon` claro / `sap_horizon_dark` escuro, seguindo a preferência do sistema via `sap-ui-theme=sap_horizon_auto` ou um switch no menu do avatar).
 - Cor de destaque "verde gramado" (ex.: `#1B8A3A`) via **CSS custom properties** do Horizon (`--sapBrandColor`, `--sapButton_Emphasized_Background`) num `css/theme.css` em `app/common`, sem precisar do Theme Designer.
+- **Visual "Gramado moderno" (#57):** o Horizon foi customizado só por variáveis CSS e poucas classes em `app/common/css/theme.css`, para ter cara de app esportivo:
+  - cabeçalho escuro (`--ftNight`) com faixa verde-limão (`--ftLime`), igual em todos os grupos;
+  - fonte **Barlow Condensed** (SIL OFL, `app/common/fonts/`, hospedada no app por causa do `font-src 'self'`) nos títulos, cabeçalhos de card e números grandes; o texto corrido segue na 72;
+  - botões em pílula e cards, campos e diálogos mais arredondados (`--sap*_BorderCornerRadius`);
+  - barras de progresso em limão; fundo levemente esverdeado no tema claro;
+  - o azul-SAP de botões, abas, campos, seleção e menu vira a cor do grupo (`--ftAccent`; no escuro, um tom clareado, `--ftAccentLight`). O azul "informativo" (avisos) continua azul.
 - Logo do grupo no `ToolHeader`, ícones `sap-icon://` consistentes (jogo = `soccer`, churrasco = `meal`, pagamento = `money-bills`, votação = `favorite`).
 - **Mobile-first:** densidade *cozy* no celular; o `SideNavigation` vira menu recolhido (hambúrguer) em telas pequenas.
 
