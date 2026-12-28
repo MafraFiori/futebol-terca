@@ -40,13 +40,228 @@ html.sapUiTheme-sap_horizon:root {
   --sapList_Hover_SelectionBackground: color-mix(in srgb, var(--ftAccent) 15%, white);
 }
 
-/* Título do ToolHeader sem quebrar em telas estreitas. */
-.ftAppTitle {
-  font-weight: bold;
+/* ---------- Visual "Gramado moderno" (#57) ----------
+ * Cara de app esportivo sem sair do Horizon: só variáveis CSS e poucas classes.
+ * A cor do grupo (--ftAccent) continua mandando nos botões e na seleção; o
+ * verde-limão e o cabeçalho escuro são fixos, iguais em todos os grupos.
+ */
+
+/* Barlow Condensed (SIL OFL 1.1, fonts/OFL-barlow-condensed.txt): títulos e
+ * números com cara de placar. Fica no próprio app (font-src 'self' da CSP). */
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2");
 }
 
-html.sapUiTheme-sap_horizon .ftAppTitle {
-  color: var(--ftAccentHover);
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+}
+
+:root:root {
+  --ftNight: #0E1A12;          /* cabeçalho: noite de jogo, verde quase preto */
+  --ftLime: #A8D81E;           /* destaque esportivo (barras, faixa do cabeçalho) */
+  --ftAccentLight: color-mix(in srgb, var(--ftAccent) 55%, white); /* cor do grupo no tema escuro */
+  --ftDisplayFont: "Barlow Condensed", "72-Bold", "72-Boldfull", "72", "72full", Arial, sans-serif;
+
+  /* Títulos do UI5 (sap.m.Title, cabeçalhos de página e de objeto) na fonte de placar. */
+  --sapFontHeaderFamily: var(--ftDisplayFont);
+  --sapObjectHeader_Title_FontFamily: var(--ftDisplayFont);
+
+  /* Formas mais redondas: botões em pílula, cards e diálogos mais suaves. */
+  --sapButton_BorderCornerRadius: 1.5rem;
+  --sapButton_Segment_BorderCornerRadius: 1.5rem;
+  --sapField_BorderCornerRadius: 0.5rem;
+  --sapElement_BorderCornerRadius: 1rem;
+  --sapGroup_BorderCornerRadius: 1rem;
+  --sapTile_BorderCornerRadius: 1.25rem;
+  --sapPopover_BorderCornerRadius: 1rem;
+
+  /* Barras de progresso (vagas, presença) em limão. */
+  --sapProgress_Value_Background: var(--ftLime);
+  --sapProgress_Value_BorderColor: var(--ftLime);
+  --sapProgress_Value_InformationBackground: var(--ftLime);
+  --sapProgress_Value_InformationBorderColor: var(--ftLime);
+  --sapProgress_InformationBackground: var(--sapProgress_Background);
+  --sapProgress_InformationBorderColor: var(--sapProgress_BorderColor);
+}
+
+/* Tema claro: fundo levemente esverdeado, para os cards brancos saltarem. */
+html.sapUiTheme-sap_horizon:root {
+  --sapBackgroundColor: #F1F4EF;
+  --sapShell_Background: #F1F4EF;
+}
+
+/* O azul-SAP dos botões, abas, campos e seleção vira a cor do grupo (o azul
+ * "informativo", de aviso, continua azul). Claro: o tom mais escuro, legível no branco. */
+html.sapUiTheme-sap_horizon:root {
+  --sapButton_TextColor: var(--ftAccentHover);
+  --sapButton_Hover_TextColor: var(--ftAccentHover);
+  --sapButton_Active_TextColor: var(--ftAccentHover);
+  --sapButton_IconColor: var(--ftAccentHover);
+  --sapButton_Lite_TextColor: var(--ftAccentHover);
+  --sapButton_Lite_Hover_TextColor: var(--ftAccentHover);
+  --sapButton_Neutral_TextColor: var(--ftAccentHover);
+  --sapButton_Neutral_Hover_TextColor: var(--ftAccentHover);
+  --sapButton_Neutral_Active_TextColor: var(--ftAccentHover);
+  --sapButton_Selected_TextColor: var(--ftAccentHover);
+  --sapButton_Handle_Selected_TextColor: var(--ftAccentHover);
+  --sapContent_Selected_TextColor: var(--ftAccentHover);
+  --sapContent_Selected_ForegroundColor: var(--ftAccentHover);
+  --sapContent_BusyColor: var(--ftAccentHover);
+  --sapLink_Visited_Color: var(--ftAccentHover);
+  --sapTab_ForegroundColor: var(--ftAccentHover);
+  --sapTab_IconColor: var(--ftAccentHover);
+  --sapTab_Selected_TextColor: var(--ftAccentHover);
+  --sapShell_Navigation_SelectedColor: var(--ftAccentHover);
+  --sapShell_Navigation_Selected_TextColor: var(--ftAccentHover);
+  --sapShell_Navigation_Active_TextColor: var(--ftAccentHover);
+  --sapScrollBar_SymbolColor: var(--ftAccentHover);
+  --sapButton_Active_BorderColor: var(--ftAccent);
+  --sapButton_Lite_Active_BorderColor: var(--ftAccent);
+  --sapButton_Neutral_Active_BorderColor: var(--ftAccent);
+  --sapButton_Selected_BorderColor: var(--ftAccent);
+  --sapButton_Selected_Hover_BorderColor: var(--ftAccent);
+  --sapField_Hover_BorderColor: var(--ftAccent);
+  --sapField_Active_BorderColor: var(--ftAccent);
+  --sapTab_Selected_Background: var(--ftAccent);
+  --sapButton_Track_Selected_Background: var(--ftAccent);
+  --sapButton_Track_Selected_BorderColor: var(--ftAccent);
+  --sapSlider_Selected_Background: var(--ftAccent);
+  --sapSlider_Selected_BorderColor: var(--ftAccent);
+  --sapSlider_Active_HandleBorderColor: var(--ftAccent);
+  --sapContent_Selected_MeasureIndicatorColor: var(--ftAccent);
+}
+
+/* Escuro: textos num tom clareado da cor do grupo, para ler no grafite. */
+html.sapUiTheme-sap_horizon_dark:root {
+  --sapButton_TextColor: var(--ftAccentLight);
+  --sapButton_Hover_TextColor: var(--ftAccentLight);
+  --sapButton_Active_TextColor: var(--ftAccentLight);
+  --sapButton_IconColor: var(--ftAccentLight);
+  --sapButton_Lite_TextColor: var(--ftAccentLight);
+  --sapButton_Lite_Hover_TextColor: var(--ftAccentLight);
+  --sapButton_Neutral_TextColor: var(--ftAccentLight);
+  --sapButton_Neutral_Hover_TextColor: var(--ftAccentLight);
+  --sapButton_Neutral_Active_TextColor: var(--ftAccentLight);
+  --sapButton_Selected_TextColor: var(--ftAccentLight);
+  --sapButton_Handle_Selected_TextColor: var(--ftAccentLight);
+  --sapContent_Selected_TextColor: var(--ftAccentLight);
+  --sapContent_Selected_ForegroundColor: var(--ftAccentLight);
+  --sapContent_BusyColor: var(--ftAccentLight);
+  --sapLink_Visited_Color: var(--ftAccentLight);
+  --sapTab_ForegroundColor: var(--ftAccentLight);
+  --sapTab_IconColor: var(--ftAccentLight);
+  --sapTab_Selected_TextColor: var(--ftAccentLight);
+  --sapShell_Navigation_SelectedColor: var(--ftAccentLight);
+  --sapShell_Navigation_Selected_TextColor: var(--ftAccentLight);
+  --sapShell_Navigation_Active_TextColor: var(--ftAccentLight);
+  --sapScrollBar_SymbolColor: var(--ftAccentLight);
+  --sapButton_Active_BorderColor: var(--ftAccent);
+  --sapButton_Lite_Active_BorderColor: var(--ftAccent);
+  --sapButton_Neutral_Active_BorderColor: var(--ftAccent);
+  --sapButton_Selected_BorderColor: var(--ftAccent);
+  --sapButton_Selected_Hover_BorderColor: var(--ftAccent);
+  --sapField_Hover_BorderColor: var(--ftAccent);
+  --sapField_Active_BorderColor: var(--ftAccent);
+  --sapTab_Selected_Background: var(--ftAccent);
+  --sapButton_Track_Selected_Background: var(--ftAccent);
+  --sapButton_Track_Selected_BorderColor: var(--ftAccent);
+  --sapSlider_Selected_Background: var(--ftAccent);
+  --sapSlider_Selected_BorderColor: var(--ftAccent);
+  --sapSlider_Active_HandleBorderColor: var(--ftAccent);
+  --sapContent_Selected_MeasureIndicatorColor: var(--ftAccent);
+}
+
+/* Tema escuro: limão mais vivo, que aparece bem no grafite. */
+html.sapUiTheme-sap_horizon_dark:root {
+  --ftLime: #C8F03C;
+}
+
+/* Cabeçalho escuro nos dois temas, com uma faixa limão embaixo. As variáveis
+ * valem só dentro dele: ícones, título e botões ficam claros. */
+.sapTntToolPage .sapTntToolHeader {
+  --sapShellColor: var(--ftNight);
+  --sapShell_InteractiveTextColor: #FFFFFF;
+  --sapShell_TextColor: #FFFFFF;
+  --sapTitleColor: #FFFFFF;
+  --sapTextColor: #FFFFFF;
+  --sapButton_Lite_TextColor: #FFFFFF;
+  --sapButton_Lite_Hover_Background: rgba(255, 255, 255, 0.12);
+  --sapButton_Lite_Active_Background: rgba(255, 255, 255, 0.2);
+  --sapContent_IconColor: #FFFFFF;
+  --sapContent_FocusColor: var(--ftLime);
+  box-shadow: inset 0 -3px 0 var(--ftLime);
+}
+
+/* Barrinha do item selecionado no menu lateral: o UI5 usa o azul fixo, sem
+ * variável, então o fundo é redeclarado com a cor do grupo. */
+.sapTntNLISelected:not(.sapTntNLIDisabled),
+.sapTntNLCollapsed .sapTntNLISelected:not(.sapTntNLIDisabled):not(.sapTntNLINoHoverEffect):hover {
+  background: 0 100% / 0.25rem 100% no-repeat linear-gradient(0deg, var(--ftAccent), var(--ftAccent)),
+    var(--sapList_SelectionBackgroundColor);
+}
+
+/* Nome do grupo no cabeçalho, sem quebrar em telas estreitas. */
+.ftAppTitle.sapMTitle {
+  font-family: var(--ftDisplayFont);
+  font-weight: 700;
+  font-size: 1.375rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+}
+
+/* Títulos de página e de card na fonte de placar; um pouco maiores, porque a
+ * condensada ocupa menos espaço que a 72. */
+.sapMTitle,
+.sapFCardTitle,
+.sapMDialogTitleGroup .sapMTitle {
+  font-family: var(--ftDisplayFont);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.sapMTitle.sapMTitleStyleH1,
+.sapMTitle.sapMTitleStyleH2 {
+  font-size: 1.75rem;
+}
+
+/* O Card do UI5 fixa a fonte em ".sapFCardHeader .sapFCardHeaderText .sapFCardTitle". */
+.sapFCardHeader .sapFCardHeaderText .sapFCardTitle {
+  font-family: var(--ftDisplayFont);
+  font-weight: 700;
+  font-size: 1.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Números grandes dos cards (valores, contadores) também com cara de placar. */
+.sapMNCValueScr,
+.sapMNCValue,
+.ftBalanceValue .sapMObjectNumberText {
+  font-family: var(--ftDisplayFont);
+  font-weight: 700;
+}
+
+/* Cards com sombra mais suave e sem borda dura. */
+.sapFCard {
+  box-shadow: 0 0.125rem 0.75rem rgba(14, 26, 18, 0.08);
+}
+
+html.sapUiTheme-sap_horizon_dark .sapFCard {
+  box-shadow: 0 0.125rem 0.75rem rgba(0, 0, 0, 0.4);
+}
+
+/* Botão principal com mais presença. */
+.sapMBtnEmphasized {
+  font-weight: 700;
 }
 
 /* ---------- Telas públicas: login, esqueci a senha, redefinir, convite (#9) ---------- */
