@@ -10,7 +10,8 @@ import { currentGroup } from './group-scope.js';
 
 const { SELECT } = cds.ql;
 
-const DEFAULT_GROUP = 'Futebol de Terça';
+// Reserva quando quem chama não informa o grupo: o nome do app (APP_BRAND, branding.js).
+const DEFAULT_GROUP = 'Dez ou Dois';
 export const TEMPLATES = 'futebol.EmailTemplates';
 
 /** Variáveis aceitas nos modelos, com o que cada uma traz (ajuda na tela do admin). */

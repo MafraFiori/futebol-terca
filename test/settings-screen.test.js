@@ -81,6 +81,7 @@ test("restrições do sorteio", async () => {
 // Multi-grupo (#50): sem sessão (tela de login), a marca é a do app; logado, a do grupo.
 test("identidade: marca do app sem sessão, do grupo com sessão; logo só de admin e só imagem", async () => {
   await PATCH(`${A}/Settings(1)`, { groupName: "Pelada FC", accentColor: "#AA3300" }, S.admin);
+  expect(APP_BRAND.groupName).toBe("Dez ou Dois"); // nome do app, não o de um grupo
   expect((await axios.get("/branding")).data).toEqual({ ...APP_BRAND, hasLogo: false });
   expect((await axios.get("/branding", S.ana)).data).toEqual({ groupName: "Pelada FC", accentColor: "#AA3300", hasLogo: false });
   expect((await axios.get("/branding/logo", S.ana)).status).toBe(404);

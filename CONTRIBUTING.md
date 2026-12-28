@@ -1,4 +1,4 @@
-# Guia de onboarding — App Futebol de Terça
+# Guia de onboarding — App Dez ou Dois
 
 Bem-vindo ao projeto! Este guia explica o que instalar, como rodar o projeto e como trabalhamos no dia a dia. Leia uma vez do começo ao fim e volte aqui sempre que tiver dúvida.
 

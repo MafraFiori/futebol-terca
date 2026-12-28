@@ -158,7 +158,7 @@ describe("MIME", () => {
 describe("modelos", () => {
   test("convite traz o link, a validade e escapa o nome", async () => {
     const { subject, html } = await invitation({ name: "<b>Zé</b>", link: "https://app/player/#/convite/abc", days: 7 });
-    expect(subject).toBe("Convite para o Futebol de Terça");
+    expect(subject).toBe("Convite para o Dez ou Dois");
     expect(html).toContain('href="https://app/player/#/convite/abc"');
     expect(html).toContain("7 dias");
     expect(html).toContain("&lt;b&gt;Zé&lt;/b&gt;");

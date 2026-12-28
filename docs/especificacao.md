@@ -1,4 +1,6 @@
-# Especificação Técnica — App "Futebol de Terça"
+# Especificação Técnica — App "Dez ou Dois"
+
+> **Nome:** o app se chama **Dez ou Dois** ("dez minutos ou dois gols"). **Futebol de Terça** é o nome do primeiro grupo; cada grupo tem o seu (seção 7.0, Geral). Com sessão num grupo, a tela mostra o nome do grupo; nas telas públicas e nos e-mails da conta, o do app. O repositório e o endereço no Render continuam `futebol-terca`.
 
 - **Stack:** SAP CAP (Node.js) · SAPUI5 Fiori **freestyle** com **Smart Controls** (OData V2) · PostgreSQL · Render · GitHub
 - **Versão:** 1.6 (multi-grupo) · **Data:** 21/12/2026
